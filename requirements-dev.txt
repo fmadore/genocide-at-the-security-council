@@ -4,7 +4,7 @@
 pytest>=9.2.0,<10
 ruff>=0.17.6,<0.18
 # Property-based tests (tests/test_properties.py).
-hypothesis>=6.170.17,<7
+hypothesis>=6.170.24,<7
 # Coverage, reported on every pytest run and never enforced (pyproject.toml).
 # coverage itself is named because the config uses `patch = ["subprocess"]`,
 # which older releases do not have.
