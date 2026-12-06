@@ -182,7 +182,7 @@ def test_annotation_server_is_loopback_pinned_and_always_stopped() -> None:
 
 def test_each_annotation_profile_declares_a_reasoning_ladder() -> None:
     text = read(CLUSTER / "env.sh")
-    for ladder in ("low,medium,xhigh", "low,high,max", "low,high"):
+    for ladder in ("low,medium,xhigh", "low,high,xhigh", "low,high,max", "low,high"):
         assert ladder in text
     assert 'VLLM_REASONING_LOCATION:-enable_thinking' in text
 
@@ -193,10 +193,26 @@ def test_annotation_profiles_pin_every_selected_checkpoint() -> None:
         "Qwen/Qwen3.8-27B": "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
         "deepseek-ai/DeepSeek-V4-Flash-0731": "7872f01b1d1fe23eabc4c98b48bffcef5a386062",
         "google/gemma-4-31B-it": "842da3794eaa0b77d5f08bae87a17459d91ff475",
+        "Qwen/Qwen4-35B-A3B-FP8": "4d35041fcd017a5608bd83bb65388757919d029c",
     }
     for model, revision in expected.items():
         assert model in text
         assert revision in text
+
+
+def test_qwen4_is_served_from_its_own_pinned_environment() -> None:
+    """No released vLLM loads qwen4_moe. Its server must not replace the one the
+    published runs record, and the wheel it uses must be pinned by hash."""
+    env = read(CLUSTER / "env.sh")
+    assert "venv-vllm-qwen4" in env and "requirements-vllm-qwen4.txt" in env
+    pins = read(ROOT / "requirements-vllm-qwen4.txt")
+    assert "#sha256=" in pins and "937ab3837e9b19af5e79681c800e3c2edd3920e5" in pins
+    assert "vllm==" in read(ROOT / "requirements-vllm.txt")
+    for name in ("setup_env.sh", "setup_annotation_env.sh"):
+        assert "${VLLM_REQUIREMENTS:-requirements-vllm.txt}" in read(CLUSTER / name)
+    for name in ("serve_annotation.sh", "submit_annotate.sh"):
+        text = read(CLUSTER / name)
+        assert "--trust-remote-code" in text and "--language-model-only" in text
 
 
 def test_annotation_smoke_output_cannot_be_a_committed_run() -> None:

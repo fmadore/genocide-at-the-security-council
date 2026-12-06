@@ -86,6 +86,8 @@ report_gpu
     --enable-prefix-caching
   )
   [[ "$VLLM_QUANTIZATION" != none ]] && SERVE+=(--quantization "$VLLM_QUANTIZATION")
+  [[ "$VLLM_TRUST_REMOTE_CODE" == 1 ]] && SERVE+=(--trust-remote-code)
+  [[ "$VLLM_LANGUAGE_MODEL_ONLY" == 1 ]] && SERVE+=(--language-model-only)
   exec srun "${SERVE[@]}"
 ) &
 SERVER_PID=$!

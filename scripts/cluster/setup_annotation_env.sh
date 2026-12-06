@@ -19,5 +19,6 @@ fi
 source "$VLLM_VENV/bin/activate"
 python -m pip install --upgrade pip wheel
 echo "==> installing the pinned inference server"
-python -m pip install -r "$REPO/requirements-vllm.txt"
+# requirements-vllm.txt unless the profile needs its own server (env.sh).
+python -m pip install -r "$REPO/${VLLM_REQUIREMENTS:-requirements-vllm.txt}"
 python -c "import vllm; print(f'==> vLLM {vllm.__version__}')"

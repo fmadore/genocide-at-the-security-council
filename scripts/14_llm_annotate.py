@@ -358,6 +358,9 @@ def runtime_record(args: argparse.Namespace) -> dict[str, object]:
             "prefix_caching": True,
             "speculative_decoding": None,
             "moe_backend": os.environ.get("VLLM_MOE_BACKEND") or None,
+            # Absent from runs made before the qwen4 profile, which served neither.
+            "trust_remote_code": os.environ.get("VLLM_TRUST_REMOTE_CODE") == "1",
+            "language_model_only": os.environ.get("VLLM_LANGUAGE_MODEL_ONLY") == "1",
         },
         "reasoning": {
             "parameter": "enable_thinking" if args.reasoning_location == "enable_thinking" else "reasoning_effort",

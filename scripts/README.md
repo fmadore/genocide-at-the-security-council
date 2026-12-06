@@ -168,6 +168,24 @@ UNSC_ANNOTATION_MODEL=gemma VLLM_TENSOR_PARALLEL_SIZE=2 UNSC_RUN_ID=<date>-gemma
 python scripts/15_usage.py && python scripts/export_web.py
 ```
 
+A third instrument, **Qwen4-35B-A3B** (profile `qwen4`, December 2026), is declared but
+not yet run. It is served from the official FP8 checkpoint on one H100, and from a vLLM
+of its own: no vLLM release loads `qwen4_moe` yet, so `requirements-vllm-qwen4.txt` pins
+the per-commit wheel of the merge that added it, by hash, into `venv-vllm-qwen4`. The
+profile must be named before `env.sh` is sourced, which every command below does:
+
+```bash
+UNSC_ANNOTATION_MODEL=qwen4 bash scripts/cluster/setup_annotation_env.sh
+UNSC_ANNOTATION_MODEL=qwen4 bash scripts/cluster/download_annotation_model.sh
+UNSC_ANNOTATION_MODEL=qwen4 UNSC_RUN_ID=<date>-qwen4-smoke \
+  UNSC_LIMIT=12 UNSC_SMOKE=1 sbatch --partition=dev --time=01:30:00 \
+  scripts/cluster/submit_annotate.sh
+# Then a --limit 25 pilot, then the batch plan in docs/CLUSTER.md with --model qwen4.
+```
+
+The vLLM recipe lists the H100 as supported, not verified, and the wheel is built for
+CUDA 13.2; the smoke job is where either would fail.
+
 15 then computes where the two instruments disagree — per-field agreement with PABAK
 beside a withheld kappa, the per-referent cross-instrument F1, Krippendorff's α under MASI
 for `function`, per-occurrence `contested` flags — and refuses a comparison made against a

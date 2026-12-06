@@ -1,0 +1,18 @@
+# Serving environment for the `qwen4` annotation profile only, installed into
+# its own virtualenv (venv-vllm-qwen4) so that the published Qwen3.8 and Gemma
+# runs keep the vLLM in requirements-vllm.txt.
+#
+# No released vLLM serves Qwen4 (`qwen4_moe`). Support is PR #71659, merged to
+# main on 5 December 2026 as 937ab3837e9b19af5e79681c800e3c2edd3920e5, after the
+# 0.35.0 branch was cut; vLLM's own recipe points at the `vllm/vllm-openai:qwen4`
+# Docker image instead. This is that commit's published wheel, pinned by URL and
+# by hash, so a run records `0.35.0rc1.dev267+g937ab3837` as its vLLM version.
+# Replace it with the first release that carries qwen4_moe once one exists,
+# and treat that as a change of instrument (a new run id).
+#
+# The wheel is built against CUDA 13.2 (torch 2.14.0): the compute nodes' driver
+# must support it, which setup_annotation_env.sh cannot check from the login
+# node. The smoke job is the first place that would fail.
+vllm @ https://wheels.vllm.ai/937ab3837e9b19af5e79681c800e3c2edd3920e5/vllm-0.35.0rc1.dev267%2Bg937ab3837-cp38-abi3-manylinux_2_28_x86_64.whl#sha256=20e5dd54339e21f1fc4675534f26b73b3a24610f376c622ca1698f47bb1e4f69
+# The checkpoint's reference tokenizer (loaded with --trust-remote-code) needs it.
+tiktoken==0.14.0
