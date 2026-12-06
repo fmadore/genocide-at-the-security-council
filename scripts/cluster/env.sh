@@ -53,6 +53,15 @@ load_dotenv
 VENV="${UNSC_VENV:-/workdir/$USER/unsc/venv}"
 EXTRAS_VENV="${UNSC_EXTRAS_VENV:-/workdir/$USER/unsc/venv-extras}"
 VLLM_VENV="${UNSC_VLLM_VENV:-/workdir/$USER/unsc/venv-vllm}"
+VLLM_REQUIREMENTS="${UNSC_VLLM_REQUIREMENTS:-requirements-vllm.txt}"
+# Qwen4 needs a vLLM no release carries yet (requirements-vllm-qwen4.txt), so its
+# server gets an environment of its own and the pinned one stays untouched.
+# Chosen here, not in configure_annotation_model, because serve_annotation.sh
+# and download_annotation_model.sh activate the server before configuring it.
+if [[ "${UNSC_ANNOTATION_MODEL:-}" == qwen4 ]]; then
+  VLLM_VENV="${UNSC_VLLM_VENV:-/workdir/$USER/unsc/venv-vllm-qwen4}"
+  VLLM_REQUIREMENTS="${UNSC_VLLM_REQUIREMENTS:-requirements-vllm-qwen4.txt}"
+fi
 LLM_CLIENT_PACKAGES="${UNSC_LLM_CLIENT_PACKAGES:-/workdir/$USER/unsc/llm-client}"
 
 # Hugging Face cache — /workdir (3 TB), never /home (15 GB).
@@ -139,6 +148,36 @@ configure_annotation_model() {
       VLLM_REASONING_LEVELS="${VLLM_REASONING_LEVELS:-low,medium,xhigh}"
       VLLM_REASONING_LOCATION="${VLLM_REASONING_LOCATION:-chat_template_kwargs}"
       ;;
+    # Qwen4-35B-A3B, released 4 December 2026: a sparse MoE (35B total, 3B
+    # active) with a 20B n-gram embedding table that vLLM keeps in host memory.
+    # The official FP8 checkpoint is served, because its 39.7 GB of GPU-resident
+    # weights fit one H100 with room for the cache; the bf16 one (72.7 GB) does
+    # not. FP8 is therefore part of this instrument, not a deployment choice.
+    #
+    # Same transport as `qwen`: `reasoning_effort` in chat_template_kwargs, at
+    # xhigh so that its run compares with the published Qwen3.8 run. The model
+    # accepts xhigh, high, low and off.
+    #
+    # Remote code: the checkpoint's reference tokenizer is Python in the model
+    # repository (tokenization_qwen4.py, encoding_qwen4.py) and vLLM's recipe
+    # serves it with --trust-remote-code. It is read from the pinned revision in
+    # the offline cache, so the code that runs is fixed by the SHA below.
+    #
+    # Text only: --language-model-only skips the vision encoder this corpus never
+    # uses and leaves its memory to the cache. No MTP speculative decoding, which
+    # the recipe enables for speed: the other profiles run without it, and the
+    # manifest records `speculative_decoding: null`.
+    qwen4)
+      VLLM_MODEL_ID="${VLLM_MODEL_ID:-Qwen/Qwen4-35B-A3B-FP8}"
+      VLLM_MODEL_REVISION="${VLLM_MODEL_REVISION:-4d35041fcd017a5608bd83bb65388757919d029c}"
+      VLLM_REASONING_PARSER="${VLLM_REASONING_PARSER:-qwen4}"
+      VLLM_REASONING_EFFORT="${VLLM_REASONING_EFFORT:-xhigh}"
+      VLLM_REASONING_LEVELS="${VLLM_REASONING_LEVELS:-low,high,xhigh}"
+      VLLM_REASONING_LOCATION="${VLLM_REASONING_LOCATION:-chat_template_kwargs}"
+      VLLM_QUANTIZATION="${VLLM_QUANTIZATION:-fp8}"
+      VLLM_TRUST_REMOTE_CODE="${VLLM_TRUST_REMOTE_CODE:-1}"
+      VLLM_LANGUAGE_MODEL_ONLY="${VLLM_LANGUAGE_MODEL_ONLY:-1}"
+      ;;
     # `DeepSeek-V4.1-Flash` is deliberately NOT a fourth profile here, and the
     # reason is recorded so the question is not reopened from the model card
     # alone. Assessed 16 September 2026:
@@ -182,8 +221,15 @@ configure_annotation_model() {
       VLLM_REASONING_LEVELS="${VLLM_REASONING_LEVELS:-low,high}"
       VLLM_REASONING_LOCATION="${VLLM_REASONING_LOCATION:-enable_thinking}"
       ;;
-    *) echo "ERROR: unknown UNSC_ANNOTATION_MODEL '$profile' (qwen, deepseek, gemma)." >&2; exit 2 ;;
+    *) echo "ERROR: unknown UNSC_ANNOTATION_MODEL '$profile' (qwen, qwen4, deepseek, gemma)." >&2; exit 2 ;;
   esac
+  # The server environment is chosen when this file is sourced; a profile set
+  # only afterwards would serve qwen4 from the pinned vLLM, which cannot load it.
+  if [[ "$profile" == qwen4 && "$VLLM_REQUIREMENTS" == requirements-vllm.txt ]]; then
+    echo "ERROR: qwen4 cannot be served by requirements-vllm.txt; set" \
+      "UNSC_ANNOTATION_MODEL=qwen4 before sourcing env.sh." >&2
+    exit 2
+  fi
   # Jobs share GPU nodes. On one fixed port a second job's server could not
   # bind, and its readiness check found the first job's server instead: on
   # 2 November 2026 Gemma's batches asked Qwen's server for Gemma, and two Qwen
@@ -200,6 +246,8 @@ configure_annotation_model() {
   fi
   VLLM_TENSOR_PARALLEL_SIZE="${VLLM_TENSOR_PARALLEL_SIZE:-1}"
   VLLM_QUANTIZATION="${VLLM_QUANTIZATION:-none}"
+  VLLM_TRUST_REMOTE_CODE="${VLLM_TRUST_REMOTE_CODE:-0}"
+  VLLM_LANGUAGE_MODEL_ONLY="${VLLM_LANGUAGE_MODEL_ONLY:-0}"
   VLLM_GPU_MEMORY_UTILIZATION="${VLLM_GPU_MEMORY_UTILIZATION:-0.90}"
   VLLM_TEMPERATURE="${VLLM_TEMPERATURE:-0.0}"
   VLLM_TOP_P="${VLLM_TOP_P:-1.0}"
@@ -221,19 +269,18 @@ configure_annotation_model() {
   # nvcc on first use and so also dies on a node that has a driver and no CUDA
   # toolkit. Forcing 0 selects vLLM's built-in FP8 path from the pinned wheels.
   #
-  # Neither served profile is affected today: Qwen and Gemma are both bf16 and
-  # never ask for it. The profile this protects is `deepseek`, whose checkpoint
-  # is FP8 with FP4 experts — exactly the case that triggers the build. The
-  # failure was found on this cluster by the sibling `festus-transcribe`
-  # repository rather than here, because no FP8 model has been served yet, and
-  # it is set now so that the first one does not rediscover it inside a job.
+  # Qwen and Gemma are bf16 and never ask for it. The profiles it protects are
+  # `qwen4`, an FP8 MoE checkpoint and the first FP8 model served here, and
+  # `deepseek`, FP8 with FP4 experts. The failure was found on this cluster by
+  # the sibling `festus-transcribe` repository, and it is set so that this
+  # repository's first FP8 job does not rediscover it.
   export VLLM_USE_DEEP_GEMM="${VLLM_USE_DEEP_GEMM:-0}"
 
   export VLLM_MODEL_ID VLLM_MODEL_REVISION VLLM_REASONING_PARSER
   export VLLM_REASONING_EFFORT VLLM_REASONING_LOCATION VLLM_PORT
   export VLLM_REASONING_LEVELS
   export VLLM_MAX_MODEL_LEN VLLM_TENSOR_PARALLEL_SIZE VLLM_QUANTIZATION
-  export VLLM_MAX_NUM_SEQS
+  export VLLM_MAX_NUM_SEQS VLLM_TRUST_REMOTE_CODE VLLM_LANGUAGE_MODEL_ONLY
   export VLLM_GPU_MEMORY_UTILIZATION VLLM_BASE_URL
   export VLLM_TEMPERATURE VLLM_TOP_P
 }

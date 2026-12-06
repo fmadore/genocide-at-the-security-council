@@ -153,7 +153,8 @@ and [`scripts/README.md`](scripts/README.md).
 The published instrument is `Qwen/Qwen3.8-27B` and the comparison instrument
 is `google/gemma-4-31B-it`, both served locally through vLLM at pinned Hugging
 Face revisions. `deepseek-ai/DeepSeek-V4-Flash-0731` remains a declared but
-unused profile.
+unused profile, and `Qwen/Qwen4-35B-A3B-FP8` (profile `qwen4`) is declared and not
+yet run.
 
 ## Licence and citation
 

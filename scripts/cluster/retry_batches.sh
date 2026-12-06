@@ -20,7 +20,7 @@
 # writer on a batch that is still running is stopped by 14's writer lock.
 #
 # Options, with their environment equivalents and defaults:
-#   --model        qwen | gemma | deepseek               UNSC_ANNOTATION_MODEL
+#   --model        qwen | qwen4 | gemma | deepseek       UNSC_ANNOTATION_MODEL
 #   --run-id       the base run id                       UNSC_RUN_ID
 #   --plan         the batch plan the run was made from  UNSC_BATCH_PLAN
 #   --indices      array indices, e.g. 3,7 or 0-16       UNSC_RETRY_INDICES
@@ -64,7 +64,7 @@ done
 
 die() { echo "ERROR: $*" >&2; exit 2; }
 ID='^[A-Za-z0-9][A-Za-z0-9._-]*$'
-[[ -n "$MODEL" ]] || die "--model is required: qwen, gemma or deepseek"
+[[ -n "$MODEL" ]] || die "--model is required: qwen, qwen4, gemma or deepseek"
 [[ "$RUN_ID" =~ $ID ]] || die "--run-id is required: the base run id, without -batch-N"
 [[ -n "$PLAN" ]] || die "--plan is required"
 [[ "$INDICES" =~ ^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$ ]] \
