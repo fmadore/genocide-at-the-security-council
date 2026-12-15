@@ -1350,7 +1350,23 @@
 		font-family: var(--sans);
 		font-size: var(--step-0);
 		line-height: 1.55;
-		max-width: var(--measure);
+	}
+
+	/* The sentence and what is known about it, side by side: the detail is as
+	   wide as the list, and stacked it left its right half empty. */
+	@media (min-width: 64rem) {
+		.detail {
+			display: grid;
+			grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+			grid-template-rows: auto 1fr;
+			column-gap: var(--sp-7);
+			align-items: start;
+		}
+
+		.detail dl {
+			grid-column: 2;
+			grid-row: 1 / span 2;
+		}
 	}
 
 	.detail dl {
@@ -1500,7 +1516,7 @@
 	}
 
 	.hint {
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-2);

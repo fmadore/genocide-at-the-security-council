@@ -200,11 +200,15 @@
 		}
 	}
 
+	/* Takes what the group leaves of the line, and drops under it only where that
+	   is too little to read. */
 	.says {
+		flex: 1 1 20rem;
+		min-width: 0;
 		margin: 0;
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-3);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 	}
 </style>

@@ -226,7 +226,7 @@
 	.problem {
 		flex-basis: 100%;
 		margin: 0;
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 		font-family: var(--sans);
 		font-size: var(--step--2);
 		color: var(--ink-3);

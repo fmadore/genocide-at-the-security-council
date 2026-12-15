@@ -20,7 +20,7 @@
 		referentMap
 	} from '#lib/concordance.js';
 	import { USAGE_TERM } from '#lib/usage.js';
-	import { visible } from '#lib/reader.js';
+	import { registerTally, visible } from '#lib/reader.js';
 	import { Resource } from '#lib/resource.svelte.js';
 	import { readScope, speechInScope } from '#lib/scope.js';
 	import { occurrenceItem, speechItem } from '#lib/basket.js';
@@ -52,7 +52,11 @@
 	const meetingRecord = new Resource<Meeting>();
 	const record = $derived(meetingRecord.value);
 	const failure = $derived(meetingRecord.failure);
-	let registers = $state<Record<string, string>>({});
+	/* Null until the word list has arrived, and when it could not be read: the marks
+	   are then plain ochre. Read as an empty list, every one of them was drawn and
+	   counted as the core word. */
+	let registers = $state<Record<string, string> | null>(null);
+	let registersFailed = $state(false);
 	let open = new SvelteSet<string>();
 	let showAddress = $state(false);
 	let copyState = $state<'idle' | 'copied' | 'failed'>('idle');
@@ -121,7 +125,7 @@
 				registers = Object.fromEntries(index.terms.map((t) => [t.term, t.register]));
 			})
 			.catch(() => {
-				registers = {};
+				registersFailed = true;
 			});
 	});
 
@@ -259,29 +263,20 @@
 
 	// The register names the mark's rule; `app.css` owns what each one looks
 	// like, so the drawing lives in one place rather than in an inline colour.
-	const registerFor = (terms: string[]) => registers[terms[0]!] ?? 'core';
+	// Overlapping terms share a mark, in the register of the phrase that holds it.
+	const registerFor = (terms: string[]) =>
+		registers ? (registers[terms[0]!] ?? 'core') : undefined;
 
-	/**
-	 * The marginal apparatus: what is marked in this record, counted by register,
-	 * and how much of it was spoken in another language before it was written
-	 * down in this one.
-	 *
-	 * Ordered by the lexicon's own order rather than by size, so the same
-	 * registers sit in the same places from one meeting to the next.
-	 */
-	const ORDER = ['core', 'legal', 'preventive', 'commemorative', 'contentious', 'accountability'];
+	/** What a mark says on hover: its terms, then every register they belong to. */
+	const markTitle = (terms: string[]) => {
+		const names = terms.map(termLabel).join(', ');
+		const known = registers;
+		if (!known) return names;
+		return `${names} · ${[...new Set(terms.map((t) => known[t] ?? 'core'))].join(', ')}`;
+	};
 
-	const marksHere = $derived.by(() => {
-		const tally: Record<string, number> = {};
-		for (const speech of record?.speeches ?? []) {
-			for (const [term, spans] of Object.entries(speech.hits)) {
-				if (filterTerm && term !== filterTerm) continue;
-				const register = registers[term] ?? 'core';
-				tally[register] = (tally[register] ?? 0) + spans.length;
-			}
-		}
-		return ORDER.filter((r) => tally[r]).map((r) => ({ register: r, n: tally[r]! }));
-	});
+	/* The key to the marks: each register, its terms here, and how many matches. */
+	const marksHere = $derived(registerTally(record?.speeches ?? [], registers ?? {}, filterTerm));
 
 	/* --- The whole debate, under the reading set the masthead selected -------
 	   R9 promotes this route from an escape hatch to a destination: the record
@@ -411,25 +406,35 @@
 		<!-- The apparatus, under the header, as a full-width band on the twelve
 		     column grid: the register legend is the key to every mark below it and
 		     has to be readable before the record is. From 64rem it is the column
-		     beside the record instead — the one width the record's measure leaves
-		     unused, so no plate gives anything up for it. First in the source
-		     either way, so it is read before the record. -->
+		     beside the record instead, about a third of the page. First in the
+		     source either way, so it is read before the record. -->
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex (From 64rem the notes are a column that scrolls on its own, and a keyboard has to be able to scroll it.) -->
 		<aside class="apparatus grid" tabindex="0">
 			<div class="note">
 				<span class="label">Highlights in this record</span>
-				{#if marksHere.length}
+				{#if !marksHere.length}
+					<p class="prose">No term from the word list is highlighted under the current filter.</p>
+				{:else if registers}
 					<ul class="tally-list">
 						{#each marksHere as entry (entry.register)}
 							<li>
-								<span class="swatch" data-register={entry.register}></span>
-								<span class="name">{entry.register}</span>
+								<!-- The mark itself rather than a square of its colour: the key
+								     shows what to look for in the text, and cannot drift from it. -->
+								<mark data-register={entry.register}>{entry.register}</mark>
+								<span class="terms">{entry.terms.map(termLabel).join(', ')}</span>
 								<span class="n">{count(entry.n)}</span>
 							</li>
 						{/each}
 					</ul>
-				{:else}
-					<p class="prose">No term from the word list is highlighted under the current filter.</p>
+					<p class="prose overlap">
+						Where one term sits inside another, both are counted and the highlight takes the colour
+						of the longer one.
+					</p>
+				{:else if registersFailed}
+					<p class="prose">
+						The word families could not be loaded, so the highlights are not coloured by family.
+						Reload the page to try again.
+					</p>
 				{/if}
 			</div>
 
@@ -538,7 +543,7 @@
 			<button class="ghost" onclick={openAll}>Open every speech</button>
 		</div>
 
-		<!-- The record itself, at the prose measure, under the apparatus band. -->
+		<!-- The record itself, at its own measure, under or beside the apparatus. -->
 		<ol class="speeches">
 			{#each record.speeches as speech (speech.id)}
 				{@const hits = Object.entries(speech.hits).filter(([t]) => !filterTerm || t === filterTerm)}
@@ -587,7 +592,7 @@
 										data-register={registerFor(segment.terms)}
 										title={segment.exact
 											? `Selected occurrence ${wantedOccurrence}`
-											: `${segment.terms.map(termLabel).join(', ')} · ${registerFor(segment.terms)}`}
+											: markTitle(segment.terms)}
 									>
 										{segment.text}
 									</mark>
@@ -666,7 +671,7 @@
 	header h1 {
 		font-size: var(--step-3);
 		margin: var(--sp-2) 0 0;
-		max-width: 28ch;
+		max-width: var(--measure);
 	}
 
 	.meta {
@@ -810,16 +815,16 @@
 		cursor: default;
 	}
 
-	/* The record is a column of prose, not a plate: with the apparatus lifted
-	   out of the margin the list would otherwise run the full twelve columns and
-	   fling every speaker's tags to the far edge. The 2.9rem is the number
-	   column the speech text is already indented past. */
+	/* The record is a column of prose, not a plate, and it carries the widest
+	   measure on the site: it is what the page is for. The 2.9rem is the number
+	   column the speech text is indented past. */
 	.speeches {
+		--record: 52rem;
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		min-width: 0;
-		max-width: calc(var(--measure) + 2.9rem);
+		max-width: calc(var(--record) + 2.9rem);
 	}
 
 	/* Where a deep link parks a speech: under everything stuck to the top of the
@@ -930,7 +935,7 @@
 		margin: 0 0 0 2.9rem;
 		font-size: var(--step--1);
 		color: var(--ink-3);
-		max-width: var(--measure);
+		max-width: var(--record);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		display: -webkit-box;
@@ -953,7 +958,15 @@
 		font-size: var(--step-0);
 		line-height: 1.68;
 		white-space: pre-wrap;
-		max-width: var(--measure);
+		max-width: var(--record);
+	}
+
+	/* A size up where the column is wide enough for it, so the wider measure
+	   still sets to about 85 characters. */
+	@media (min-width: 64rem) {
+		.text {
+			font-size: var(--step-1);
+		}
 	}
 
 	.pause {
@@ -994,18 +1007,14 @@
 		border-top: var(--hair) solid var(--ink);
 	}
 
-	/* From 64rem the record and its notes stand side by side. The record keeps
-	   its measure, which no width improves, and at 1440px that left 706px of
-	   empty column beside it, all on one side (review of 19 September 2026).
-	   The notes take that column and stay beside the record as it scrolls: the
-	   register key is then next to the marks it explains for the whole of a
-	   24,000px debate, rather than a screen above the first of them. They take
-	   the space the prose cannot use, which is the opposite of the margin the
-	   plates gave up: no figure is narrowed by them. */
+	/* From 64rem the record and its notes stand side by side, the record taking
+	   about two thirds. The notes stay beside it as it scrolls: the key is then
+	   next to the marks it explains for the whole of a 24,000px debate, rather
+	   than a screen above the first of them. */
 	@media (min-width: 64rem) {
 		.reader {
 			display: grid;
-			grid-template-columns: minmax(0, calc(var(--measure) + 2.9rem)) minmax(16rem, 1fr);
+			grid-template-columns: minmax(0, 54.9rem) minmax(16rem, 1fr);
 			grid-template-areas:
 				'header header'
 				'toolbar toolbar'
@@ -1050,6 +1059,7 @@
 		/* The sidebar already scrolls, so the roll does not scroll inside it:
 		   two scrollbars, the inner one floating mid-column at the roll's 22rem. */
 		.apparatus .roll {
+			max-width: none;
 			max-height: none;
 			overflow-y: visible;
 		}
@@ -1073,11 +1083,16 @@
 
 	.prose {
 		margin: 0;
-		max-width: var(--measure);
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		line-height: 1.5;
 		color: var(--ink-2);
+	}
+
+	.prose.overlap {
+		margin-top: var(--sp-2);
+		font-size: var(--step--2);
+		color: var(--ink-3);
 	}
 
 	/* Capped rather than run to the full six columns: a count set against the far
@@ -1087,17 +1102,26 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: var(--sp-1);
-		max-width: 22rem;
+		gap: var(--sp-2);
+		max-width: 28rem;
 		font-family: var(--sans);
 		font-size: var(--step--1);
 	}
 
 	.tally-list li {
 		display: grid;
-		grid-template-columns: 0.625rem minmax(0, 1fr) auto;
+		grid-template-columns: 8rem minmax(0, 1fr) auto;
 		gap: var(--sp-2);
-		align-items: center;
+		align-items: baseline;
+	}
+
+	.tally-list mark {
+		justify-self: start;
+	}
+
+	.tally-list .terms {
+		font-size: var(--step--2);
+		color: var(--ink-2);
 	}
 
 	.tally-list .n {
@@ -1141,29 +1165,6 @@
 		grid-column: 1 / -1;
 		color: var(--ink-3);
 		font-size: var(--step--2);
-	}
-
-	/* The same six data colours the marks in the text carry. */
-	.swatch {
-		width: 0.625rem;
-		height: 0.625rem;
-		background: var(--ink);
-	}
-
-	.swatch[data-register='legal'] {
-		background: var(--reg-legal);
-	}
-	.swatch[data-register='preventive'] {
-		background: var(--reg-preventive);
-	}
-	.swatch[data-register='commemorative'] {
-		background: var(--reg-commemorative);
-	}
-	.swatch[data-register='contentious'] {
-		background: var(--reg-contentious);
-	}
-	.swatch[data-register='accountability'] {
-		background: var(--reg-accountability);
 	}
 
 	/* One note among the others in the band: the band's own rule opens all six,

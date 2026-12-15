@@ -324,7 +324,7 @@
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-3);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 	}
 
 	/* The one family: the typewriter face is the citation's, and this is a gloss

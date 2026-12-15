@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exactSpan, segments, visible, type Selection } from './reader';
+import { exactSpan, registerTally, segments, visible, type Selection } from './reader';
 import type { Speech } from './types';
 
 // The speaker line is the first 15 characters; "prevention of genocide" is 31–53.
@@ -82,5 +82,37 @@ describe('what the reader shows', () => {
 
 	it('shows everything for a speech with no speaker line', () => {
 		expect(joined(visible(speech({ body_start: 0 }), null, none, false))).toBe(text);
+	});
+});
+
+describe('the key to the marks', () => {
+	const registers = {
+		genocide: 'core',
+		prevention_of_genocide: 'preventive',
+		massacre: 'descriptive'
+	};
+
+	it('accounts for every match, the descriptive register included', () => {
+		// S/PV.2774 highlighted "massacre" and its key did not list it (issue 58).
+		const here = [speech(), speech({ hits: { massacre: [[0, 3]], genocide: [[5, 9]] } })];
+		const key = registerTally(here, registers, null);
+		expect(key).toEqual([
+			{ register: 'core', terms: ['genocide'], n: 2 },
+			{ register: 'preventive', terms: ['prevention_of_genocide'], n: 1 },
+			{ register: 'descriptive', terms: ['massacre'], n: 1 }
+		]);
+		const matches = here.flatMap((s) => Object.values(s.hits)).flat().length;
+		expect(key.reduce((sum, entry) => sum + entry.n, 0)).toBe(matches);
+	});
+
+	it('keeps to the term on screen', () => {
+		expect(registerTally([speech()], registers, 'genocide')).toEqual([
+			{ register: 'core', terms: ['genocide'], n: 1 }
+		]);
+	});
+
+	it('puts a register it does not know last rather than dropping it', () => {
+		const key = registerTally([speech()], { ...registers, genocide: 'new' }, null);
+		expect(key.map((entry) => entry.register)).toEqual(['preventive', 'new']);
 	});
 });

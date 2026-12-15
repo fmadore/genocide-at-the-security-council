@@ -1847,7 +1847,7 @@
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-2);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 	}
 
 	.chips {
@@ -1960,7 +1960,7 @@
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-2);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 	}
 
 	.empty {

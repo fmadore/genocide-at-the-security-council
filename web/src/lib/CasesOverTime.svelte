@@ -312,14 +312,14 @@
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-3);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 	}
 
 	.table-note {
 		margin: var(--sp-2) 0;
 		font-size: var(--step--1);
 		color: var(--ink-2);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 	}
 
 	/* On its own line, so the counts above it still align on the right. */

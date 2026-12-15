@@ -335,6 +335,6 @@
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-3);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 	}
 </style>

@@ -9,6 +9,7 @@
  */
 
 import { occurrenceOf, speechOf } from './data';
+import { REGISTER_ORDER } from './theme';
 import type { Speech } from './types';
 
 /** A run of the text: plain where `terms` is empty, marked otherwise. */
@@ -119,4 +120,45 @@ export function visible(
 		dropped = end;
 	}
 	return out;
+}
+
+/** One line of the reader's key: a register, the terms under it, their matches. */
+export interface RegisterTally {
+	register: string;
+	terms: string[];
+	n: number;
+}
+
+/**
+ * What is marked in this record, by register.
+ *
+ * In the order every figure lists the registers, so the same ones sit in the
+ * same places from one meeting to the next, and a register that order does not
+ * know comes last rather than being dropped: the key has to account for every
+ * mark in the text. Matches are counted per term, as everywhere on the site, so
+ * a passage two terms cover counts once under each.
+ */
+export function registerTally(
+	speeches: readonly Pick<Speech, 'hits'>[],
+	registers: Readonly<Record<string, string>>,
+	only: string | null
+): RegisterTally[] {
+	const tally = new Map<string, { terms: Set<string>; n: number }>();
+	for (const speech of speeches) {
+		for (const [term, spans] of Object.entries(speech.hits)) {
+			if ((only && term !== only) || !spans.length) continue;
+			const register = registers[term] ?? 'core';
+			const entry = tally.get(register) ?? { terms: new Set<string>(), n: 0 };
+			entry.terms.add(term);
+			entry.n += spans.length;
+			tally.set(register, entry);
+		}
+	}
+	const place = (register: string) => {
+		const at = (REGISTER_ORDER as readonly string[]).indexOf(register);
+		return at < 0 ? REGISTER_ORDER.length : at;
+	};
+	return [...tally]
+		.sort(([a], [b]) => place(a) - place(b) || a.localeCompare(b))
+		.map(([register, { terms, n }]) => ({ register, terms: [...terms].sort(), n }));
 }
