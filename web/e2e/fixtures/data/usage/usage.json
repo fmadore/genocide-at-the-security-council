@@ -506,7 +506,7 @@
 				"year": 1994,
 				"referent": "rwanda_1994",
 				"count": 2,
-				"contested": 0
+				"contested": 1
 			},
 			{
 				"year": 1994,
@@ -518,7 +518,7 @@
 				"year": 1995,
 				"referent": "bosnia_srebrenica",
 				"count": 1,
-				"contested": 0
+				"contested": 1
 			}
 		]
 	},

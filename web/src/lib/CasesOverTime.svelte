@@ -8,6 +8,11 @@
 	 * change in the cases with a change in the no-case share without a second
 	 * scale on the same plot. A bar opens that case in that year in the
 	 * concordance.
+	 *
+	 * Where a comparison run was made, the tooltip and the table say how many of
+	 * a count it labelled differently. The bars do not: a mark on the stack would
+	 * read as a second model placing those occurrences in another case, and the
+	 * count covers a difference in any label.
 	 */
 	import type { BarSeriesOption, EChartsOption, LineSeriesOption } from 'echarts';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -42,6 +47,12 @@
 
 	const plan = $derived(timelinePlan(data));
 	let chart = $state<Chart | null>(null);
+
+	/** "4 differ", or nothing where the two runs agree or only one was made. */
+	const differing = (contested: number[] | null, at: number): string => {
+		const n = contested?.[at] ?? 0;
+		return n ? `${count(n)} ${n === 1 ? 'differs' : 'differ'}` : '';
+	};
 
 	const option: EChartsOption = $derived.by(() => {
 		const p = $colours;
@@ -83,23 +94,32 @@
 				axisPointer: { type: 'shadow' },
 				// One box for the whole year, whichever panel is hovered: the named
 				// cases, what the pooled remainder holds, and the no-case share with
-				// the count it is a share of.
+				// the count it is a share of. Each count is followed by how many of it
+				// the second model labelled differently, and a last line says in what.
 				formatter: (params: unknown) => {
 					const [first] = params as { dataIndex: number }[];
 					const at = first?.dataIndex ?? 0;
 					const lines = plan.series
 						.filter((s) => s.counts[at])
-						.map((s) =>
-							s.id === OTHER_CASES
-								? `Other cases: ${count(s.counts[at]!)} (${plan.pooled[at]!.map((o) => `${o.label} ${count(o.count)}`).join(', ')})`
-								: `${s.label}: ${count(s.counts[at]!)}`
-						);
+						.map((s) => {
+							const differ = differing(s.contested, at);
+							const held =
+								s.id === OTHER_CASES
+									? ` (${plan.pooled[at]!.map((o) => `${o.label} ${count(o.count)}`).join(', ')})`
+									: '';
+							return `${s.label}: ${count(s.counts[at]!)}${differ && `, ${differ}`}${held}`;
+						});
+					const key = plan.series.some((s) => differing(s.contested, at))
+						? [
+								'<em>differ: the second model gave at least one different label, not always for the case</em>'
+							]
+						: [];
 					const share = plan.noCaseShare[at];
 					const noCase =
 						share === null || share === undefined
 							? `Applied to no case: ${count(plan.noCase[at] ?? 0)} of ${count(plan.eligible[at] ?? 0)} (share withheld)`
 							: `Applied to no case: ${percent(share)} of ${count(plan.eligible[at] ?? 0)}`;
-					return [`<strong>${plan.years[at]}</strong>`, ...lines, noCase].join('<br>');
+					return [`<strong>${plan.years[at]}</strong>`, ...lines, noCase, ...key].join('<br>');
 				}
 			},
 			axisPointer: { link: [{ xAxisIndex: 'all' }] },
@@ -209,10 +229,10 @@
 >
 	{#snippet reading()}
 		<p>
-			Each bar stacks one year's occurrences by the case the model assigned, each leading case in
-			its own colour and the rest pooled. The line below is the share the model applied to no case:
-			the Convention, a tribunal or office name, or a general formula. Select a bar to read that
-			case in that year.
+			Each bar stacks one year's occurrences by the case the model assigned, leading cases in their
+			own colours, the rest pooled. The line below is the share applied to no case: the Convention,
+			a tribunal or office name, or a general formula. {#if plan.compared}The tooltip and table
+				count occurrences a second model labelled differently.{/if} Select a bar to read its passages.
 		</p>
 	{/snippet}
 	{#snippet caveat()}
@@ -220,7 +240,8 @@
 			These are a model's labels, not yet checked against a human reading. Before 1992 a year holds
 			few occurrences, so one wrong label moves it; the share is withheld below {count(
 				data.minimum_occurrences
-			)} occurrences.
+			)} occurrences. {#if plan.compared}A disagreement may concern any label, not only the case; it
+				measures stability between models, not error.{/if}
 		</p>
 	{/snippet}
 	{#snippet more()}
@@ -249,6 +270,13 @@
 		     same concordance view a click on the bar opens. -->
 		<details class="data-table">
 			<summary><Icon icon={ChevronRight} />View the stacked counts as a table</summary>
+			{#if plan.compared}
+				<p class="table-note">
+					<em>Differ</em> counts the occurrences to which the second model,
+					<code>{data.comparison.model}</code>, gave at least one different label, not always for
+					the case. Nothing is added where no difference was recorded.
+				</p>
+			{/if}
 			<ScrollRegion label="Cases over time table">
 				<table>
 					<thead>
@@ -262,8 +290,10 @@
 					</thead><tbody>
 						{#each plan.years as year, at (year)}<tr>
 								<td>{year}</td>{#each plan.series as s (s.id)}{@const n =
-										s.counts[at] ?? 0}{@const to = n ? href(s.id, year) : null}<td class="num">
+										s.counts[at] ?? 0}{@const to = n ? href(s.id, year) : null}{@const differ =
+										differing(s.contested, at)}<td class="num">
 										{#if to}<a href={to}>{count(n)}</a>{:else}{count(n)}{/if}
+										{#if differ}<span class="differ">{differ}</span>{/if}
 									</td>{/each}<td class="num">
 									{plan.noCaseShare[at] == null
 										? `withheld (${count(plan.noCase[at] ?? 0)} of ${count(plan.eligible[at] ?? 0)})`
@@ -283,5 +313,19 @@
 		font-size: var(--step--1);
 		color: var(--ink-3);
 		max-width: var(--measure);
+	}
+
+	.table-note {
+		margin: var(--sp-2) 0;
+		font-size: var(--step--1);
+		color: var(--ink-2);
+		max-width: var(--measure);
+	}
+
+	/* On its own line, so the counts above it still align on the right. */
+	.differ {
+		display: block;
+		color: var(--ink-3);
+		white-space: nowrap;
 	}
 </style>

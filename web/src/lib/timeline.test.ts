@@ -15,7 +15,7 @@ import {
 	timelineLink,
 	timelinePlan
 } from './timeline';
-import type { Usage, UsageReferent, UsageTimeline } from './types';
+import type { Usage, UsageComparison, UsageReferent, UsageTimeline } from './types';
 
 const referent = (id: string, kind = 'case'): UsageReferent => ({
 	id,
@@ -31,7 +31,11 @@ const referent = (id: string, kind = 'case'): UsageReferent => ({
 	superseded_by: ''
 });
 
-function corpus(timeline: UsageTimeline, minimum = 4): Usage {
+function corpus(
+	timeline: UsageTimeline,
+	minimum = 4,
+	state: UsageComparison['state'] = 'computed'
+): Usage {
 	return {
 		referents: [
 			referent('rwanda'),
@@ -42,6 +46,7 @@ function corpus(timeline: UsageTimeline, minimum = 4): Usage {
 			referent('other', 'reserved')
 		],
 		minimum_occurrences: minimum,
+		comparison: { state },
 		timeline
 	} as unknown as Usage;
 }
@@ -94,6 +99,43 @@ describe('the stacked cases', () => {
 	it('chooses the leaders over the whole run, so a colour means one case throughout', () => {
 		const plan = timelinePlan(DATA, 1);
 		expect(plan.series.map((s) => s.id)).toEqual(['rwanda', OTHER_CASES]);
+	});
+});
+
+describe('the disagreement counts', () => {
+	const timeline: UsageTimeline = {
+		...DATA.timeline,
+		cells: [
+			cell(1994, 'rwanda', 5, 2),
+			cell(1994, 'genocide_convention_law', 1, 1),
+			cell(1994, 'holocaust', 1, 1),
+			cell(1996, 'bosnia', 1),
+			cell(1996, 'gaza', 1, 1),
+			cell(1996, 'other', 1, 1)
+		]
+	};
+
+	it('stand beside each count, year by year, for a leading case', () => {
+		const plan = timelinePlan(corpus(timeline), 3);
+		expect(plan.compared).toBe(true);
+		expect(plan.series.find((s) => s.id === 'rwanda')!.contested).toEqual([2, 0, 0]);
+		expect(plan.series.find((s) => s.id === 'bosnia')!.contested).toEqual([0, 0, 0]);
+		expect(plan.series.find((s) => s.id === 'gaza')!.contested).toEqual([0, 0, 1]);
+	});
+
+	it('are summed over what the remainder pools, the no-case categories left out', () => {
+		// Bosnia leads (first by name of the cases tied on one), so Gaza joins
+		// `other` in 1996 and the two disagreements add up. The Convention's in
+		// 1994 is counted nowhere.
+		const plan = timelinePlan(corpus(timeline), 2);
+		expect(plan.series.map((s) => s.id)).toEqual(['rwanda', 'bosnia', OTHER_CASES]);
+		expect(plan.series.at(-1)).toMatchObject({ counts: [1, 0, 2], contested: [1, 0, 2] });
+	});
+
+	it('are null without a comparison run, never zeros that read as agreement', () => {
+		const plan = timelinePlan(corpus(DATA.timeline, 4, 'none'), 3);
+		expect(plan.compared).toBe(false);
+		expect(plan.series.map((s) => s.contested)).toEqual([null, null, null, null]);
 	});
 });
 

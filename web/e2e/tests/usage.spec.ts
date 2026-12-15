@@ -55,6 +55,12 @@ const contestedOf = (page: Page) =>
 		has: page.getByRole('heading', { name: 'The contested passages', level: 2 })
 	});
 
+/** The cases stacked year by year. */
+const timelineOf = (page: Page) =>
+	page.locator('figure.figure').filter({
+		has: page.getByRole('heading', { name: 'Cases over time', level: 2 })
+	});
+
 test(
 	'the page says whose reading this is before it draws anything',
 	{ tag: '@a11y' },
@@ -568,6 +574,36 @@ test(
 	}
 );
 
+test(
+	'cases over time says how many of each count the second model labelled differently',
+	{ tag: '@a11y' },
+	async ({ page }) => {
+		await openUsage(page);
+		const figure = timelineOf(page);
+		await figure.getByText('View the stacked counts as a table').click();
+		await expect(figure.locator('.table-note')).toContainText('gemini-3-pro-2026-07-15');
+
+		// The count keeps its link and its own accessible name; the disagreement is
+		// text beside it. A year without the case carries neither.
+		const rwanda = figure.locator('tbody tr', { hasText: '1994' }).locator('td').nth(1);
+		await expect(rwanda.getByRole('link')).toHaveText('2');
+		await expect(rwanda.locator('.differ')).toHaveText('1 differs');
+		const after = figure.locator('tbody tr', { hasText: '1995' }).locator('td').nth(1);
+		await expect(after).toHaveText('0');
+
+		// The tooltip says the same, with what a difference is.
+		const plot = figure.locator('.chart svg');
+		await plot.scrollIntoViewIfNeeded();
+		const box = (await plot.boundingBox())!;
+		await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.4);
+		await expect(figure.locator('.chart')).toContainText(': 2, 1 differs');
+		await expect(figure.locator('.chart')).toContainText('at least one different label');
+		await page.mouse.move(0, 0);
+
+		await expectNoAxeViolations(page);
+	}
+);
+
 test('a build with no second opinion shows none of it', { tag: '@a11y' }, async ({ page }) => {
 	const body = await readFile(
 		new URL('../fixtures/data/usage/usage.json', import.meta.url),
@@ -616,6 +652,10 @@ test('a build with no second opinion shows none of it', { tag: '@a11y' }, async 
 	await expect(page.locator('section.experiment .second-opinion')).toHaveCount(0);
 	await expect(page.getByRole('heading', { name: 'Second opinion' })).toHaveCount(0);
 	await expect(contestedOf(page)).toHaveCount(0);
+	await timelineOf(page).getByText('View the stacked counts as a table').click();
+	await expect(timelineOf(page).locator('table')).toBeVisible();
+	await expect(timelineOf(page).locator('.table-note, .differ')).toHaveCount(0);
+	await expect(timelineOf(page)).not.toContainText('second model');
 
 	// And the filter, even with a cell open: an empty shell is not the honest
 	// shape here, an absence is.
