@@ -5,6 +5,7 @@ version: 2
 updates:
   - package-ecosystem: pip
     directory: /
+    assignees: [fmadore]
     schedule:
       interval: weekly
     groups:
@@ -27,6 +28,7 @@ updates:
         versions: ['>=0.6']
   - package-ecosystem: npm
     directory: /web
+    assignees: [fmadore]
     schedule:
       interval: weekly
     groups:
@@ -41,5 +43,6 @@ updates:
         versions: ['>=7']
   - package-ecosystem: github-actions
     directory: /
+    assignees: [fmadore]
     schedule:
       interval: weekly
