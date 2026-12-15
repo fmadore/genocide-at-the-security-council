@@ -31,7 +31,7 @@ that copied another meeting; the 18 speeches of S/PV.873 appended to S/PV.906, w
 a colophon; one S/PV.1379 speech that ran on into Mali's statement) were reported
 to the dataset's authors and fixed in version 6.0.
 
-The complete pin—Dataverse file identifiers, sizes, and MD5 checksums—is in
+The complete pin — Dataverse file identifiers, sizes, and MD5 checksums — is in
 [`config/dataset-pin.json`](../config/dataset-pin.json).
 `scripts/00_fetch_data.py` rejects any file whose checksum differs.
 
@@ -42,8 +42,8 @@ in OCR, speech segmentation, identifiers, affiliations, and speaker categories.
 This makes longitudinal comparisons more coherent than joining two corpora
 produced with different methods.
 
-The canonical pipeline retains the text distributed by the dataset. It does not
-therefore perform local OCR. A future OCR pass could provide targeted quality
+The canonical pipeline retains the text distributed by the dataset and therefore
+performs no local OCR. A future OCR pass could provide targeted quality
 control for problematic documents without silently replacing the source text.
 
 ## Adaptation to the project schema
@@ -94,7 +94,7 @@ manually maintained membership file.
 
 The historical `config/entities.csv` file no longer participates in either
 classification. Step 11 may still use it to obtain an ISO3 code and centroid for
-map display, using Unicode-normalized case-insensitive names and the reviewed
+map display, using Unicode-normalised case-insensitive names and the reviewed
 geography-only aliases in `scripts/lib/entities.py`. A missing match leaves the
 actor unmapped; enrichment never renames an actor, changes its source type, or
 merges its totals with another source label. A non-state source classification
@@ -151,7 +151,7 @@ found 4,133 and 7,747 there with `genocid*`; v8 adds the accented *génocidaires
   meetings the source marks as closed, and 27 are other meetings whose record
   holds no speech (computed from `data/derived/meetings.parquet` on 2 November
   2026). Only the 9,919 meetings with speeches enter any count.
-- `other` means “no source indicator,” not “civil society.”
+- `other` means "no source indicator", not "civil society".
 - Geographic fields are optional and incomplete enrichments, never an
   aggregation key.
 

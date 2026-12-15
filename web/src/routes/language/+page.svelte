@@ -713,7 +713,7 @@
 			</label>
 			<span class="unit-note">
 				{count(data.frames.occurrences)} occurrences of
-				<em>{data.frames.term}</em>, ±{data.frames.window} characters read round each
+				<em>{data.frames.term}</em>, ±{data.frames.window} characters read around each
 			</span>
 		{/snippet}
 
@@ -1147,9 +1147,9 @@
 		{/snippet}
 		{#snippet caveat()}
 			<p>
-				These sets of speeches differ enormously in size, which is why each heading prints its
-				count; a list from fifty speeches is a sketch. Comparing two periods mixes who was speaking
-				with when: membership and the agenda both turn over.
+				These sets of speeches differ widely in size, which is why each heading prints its count; a
+				list from fifty speeches is a sketch. Comparing two periods mixes who was speaking with
+				when: membership and the agenda both turn over.
 			</p>
 		{/snippet}
 		{#snippet more()}

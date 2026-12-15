@@ -20,7 +20,7 @@ The section numbers (§1.1, §3, §4, §5, §6, §7, §7.3, §7.5) and the item 
 | Gold sample | Redrawn on 3 November 2026 from the merged Qwen run: 469 rows over 458 occurrences, in three frames of the same sizes as before. **0 of 469 rows coded**; it can now be frozen. The evaluation rules are a proposal ([EVALUATION_PLAN.md](EVALUATION_PLAN.md)). |
 | Semantic map | Experimental. Restored at every build from the pinned release `semantic-2026-11-03`, a map of corpus v6.0 (§4). |
 | Citable release | None yet. [RELEASING.md](RELEASING.md) explains how to cut one. |
-| Reviews | All code from the reviews of 19 and 24 September 2026 is in ([ROADMAP.md](ROADMAP.md)); what remains waits on a person or the cluster. The review of 8 October 2026 is being worked through ([REVIEW_2026-10-08.md](REVIEW_2026-10-08.md)). |
+| Reviews | All code from the reviews of 19 and 24 September 2026 is in ([ROADMAP.md](ROADMAP.md)); what remains waits on a person or the cluster. The reviews of 8 October 2026 ([REVIEW_2026-10-08.md](REVIEW_2026-10-08.md)) and 9 November 2026 ([REVIEW_2026-11-09.md](REVIEW_2026-11-09.md)) are being worked through. |
 
 The site remains experimental, and the human-validation gate (§1.1) is open. No
 figure resting on model labels is validated.
@@ -44,12 +44,12 @@ figure resting on model labels is validated.
 The object is vocabulary in the English UN verbatim record, not private
 deliberation, untranslated speech, legal adjudication or inferred intent.
 Every quantitative claim needs versioned inputs, an explicit unit, numerator and
-denominator, artifact provenance, an evidence path, a stated limitation and a
+denominator, artefact provenance, an evidence path, a stated limitation and a
 test of its data contract. Model agreement measures stability, not accuracy;
 agreement between the lexicon and a model is triangulation, not human validation.
 [CLAIMS.md](CLAIMS.md) lists each kind of published figure and its status.
 
-Keep the numbered Python pipeline, plain artifact files, static SvelteKit hosting
+Keep the numbered Python pipeline, plain artefact files, static SvelteKit hosting
 and lazy evidence loading. No backend, accounts, orchestration framework or model
 registry is currently justified. Open weights on university hardware are the
 chosen inference path because weights and runtime can be recorded and pinned.
@@ -160,7 +160,7 @@ Before a release that claims validated results: complete the human audit and
 source checks; rebuild from a clean checkout; reconcile analytical hashes apart
 from timestamps and commit metadata; verify the payload and production browser
 journeys; align published prose with the rebuilt figures; archive the audit and
-reproducible artifacts. Citation metadata is in CITATION.cff. Code is MIT,
+reproducible artefacts. Citation metadata is in CITATION.cff. Code is MIT,
 project-authored derived work CC BY 4.0, and source speech text remains CC0
 (LICENSE-DATA.md).
 
@@ -226,9 +226,9 @@ evaluation.
 `config/semantic-release.json` pins the release archive, its manifest and the
 corpus by SHA-256. A content fingerprint binds the embedded bodies, so an
 equivalent Parquet file written by another Arrow version is accepted; only a pin
-matching the artifact's manifest may authorise it. Clean deployments restore and
+matching the artefact's manifest may authorise it. Clean deployments restore and
 verify the release before exporting, so the map survives cache eviction without
-another GPU run. Re-embedding waits on the 24 trimmed openings (ROADMAP open
+another GPU run. Re-embedding waits on the 16 trimmed openings (ROADMAP open
 item 8).
 
 Topic labels remain deferred. UMAP distance is not diplomatic position or shared
@@ -296,7 +296,7 @@ meeting-clustered, and variation across control seeds is not sampling uncertaint
 
 **Robustness diagnostics (S1/S5).** Step 18 (`make robustness`) deletes each
 meeting in turn from the matched genocide keyness comparison and compares the
-current and earlier tokenizers; step 19 adds collocate and speaker profiles with
+current and earlier tokenisers; step 19 adds collocate and speaker profiles with
 whole-meeting deletion effects and conditional 95% intervals from meeting-block
 resampling; step 10 and step 18's lemma mode compare surface and lemma rankings.
 The rules for reading them:
@@ -306,16 +306,16 @@ The rules for reading them:
   rematching.
 - The resampling intervals assume hypothetical exchangeable meetings; they do not
   measure uncertainty in exhaustive historical counts or rerun matching. An
-  interval needs 20 nonempty meetings per arm and five word-supporting meetings
+  interval needs 20 non-empty meetings per arm and five word-supporting meetings
   per arm, and is withheld if more than 5% of draws are undefined. LogDice gets
   deletion ranges, not intervals.
-- Exact type overlap between tokenizers or between surface and lemma lists does
+- Exact type overlap between tokenisers or between surface and lemma lists does
   not measure semantic equivalence. Surface tables remain the published
   vocabulary; lemma results are diagnostics.
 - The definitional `genocide`/`genocidal` effects are properties of target
   selection, not discoveries.
 
-The last full run of these diagnostics (10 September 2026) predates the tokenizer
+The last full run of these diagnostics (10 September 2026) predates the tokeniser
 and matched-control changes of 24 September (ROADMAP RV3, RV32); its figures are in
 git history and in `data/derived/{lexical_robustness,extended_robustness}/` when
 built. It found vocabulary concentrated in single meetings and 25 speaker–word rows
@@ -335,7 +335,7 @@ comparisons with agenda and actor/year controls, and government-change overlays.
 Translation sensitivity cannot recover unmediated vocabulary. E1 joins to votes,
 vetoes and resolutions need a hand-verified pilot and must preserve document
 identity; association is not causation. E2's former pre-1992 extension is
-superseded by the 1946–2024 corpus; independent cross-corpus replication remains
+superseded by the 1946–2026 corpus; independent cross-corpus replication remains
 deferred and must pin sources and report overlap discrepancies.
 
 ## 7. Interface and evidence contracts
@@ -370,7 +370,7 @@ model-enriched payload measurements remain open.
 
 Withhold sub-minimum rate slices, never merge speakers because they share an ISO3,
 and never present a centroid as the location of a speech. Charts and the accessible
-table must use the same artifact and arithmetic; the map is optional navigation.
+table must use the same artefact and arithmetic; the map is optional navigation.
 
 ### 7.5 Export contract
 

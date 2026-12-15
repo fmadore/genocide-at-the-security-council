@@ -134,14 +134,14 @@
 			id: '11_countries.py',
 			does: 'Calculates speaker counts, rates and membership breakdowns.',
 			checks:
-				'Rates use each affiliation’s own speech totals; rates below the declared minimum are withheld. Map positions identify affiliations.',
+				"Rates use each affiliation's own speech totals; rates below the declared minimum are withheld. Map positions identify affiliations.",
 			artefact: 'countries/countries.json',
 			state: 'verified',
 			says: 'Automatic checks'
 		},
 		{
 			id: '12_speaker_keyness.py',
-			does: 'Compares a delegation’s vocabulary with that of other speakers.',
+			does: "Compares a delegation's vocabulary with that of other speakers.",
 			checks:
 				'Matches on year, agenda and speaker group; reports coverage and variation across repeated draws of comparison speeches.',
 			artefact: 'countries/speaker_keyness.json',
@@ -152,7 +152,7 @@
 			id: '13_gold_sample.py',
 			does: 'Selects passages for independent coding by two human readers.',
 			checks:
-				'Stores the sample, each coder’s decisions and any later resolution of disagreements separately. The Usage page reports coding progress.',
+				"Stores the sample, each coder's decisions and any later resolution of disagreements separately. The Usage page reports coding progress.",
 			artefact: 'annotations/genocide/annotations.csv',
 			state: 'open',
 			says: 'Human review pending'
@@ -525,7 +525,7 @@
 	</p>
 	<h3 id="machine-readable">Machine-readable data and MCP</h3>
 	<p>
-		Every table and verbatim meeting file this dashboard loads is published as static files under
+		Every table and verbatim meeting file this dashboard loads is published statically under
 		<code>data/</code>. Agents, scripts and custom Model Context Protocol (MCP) servers can discover
 		endpoints, schemas, join keys and epistemic status through
 		<a href={resolve('/llms.txt')}><code>llms.txt</code></a>,

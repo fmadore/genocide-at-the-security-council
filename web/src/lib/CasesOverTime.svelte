@@ -209,10 +209,10 @@
 >
 	{#snippet reading()}
 		<p>
-			Each bar stacks one year's occurrences by the case the model assigned, the leading cases in
-			their own colour and the rest pooled. The line below is the share the model applied to no
-			case: the Convention, a tribunal's or an office's name, a general formula. Select a bar to
-			read that case in that year.
+			Each bar stacks one year's occurrences by the case the model assigned, each leading case in
+			its own colour and the rest pooled. The line below is the share the model applied to no case:
+			the Convention, a tribunal or office name, or a general formula. Select a bar to read that
+			case in that year.
 		</p>
 	{/snippet}
 	{#snippet caveat()}

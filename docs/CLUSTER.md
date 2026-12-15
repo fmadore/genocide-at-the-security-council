@@ -66,7 +66,7 @@ one, so 07 and 10 deliberately do not request one.
 
 **Locked** (`/workdir/$USER/unsc/venv`) is `requirements.lock` installed with
 `--require-hashes`, and nothing else. Everything that produces a published figure
-runs here, so those artifacts come from exactly the environment CI validates.
+runs here, so those artefacts come from exactly the environment CI validates.
 
 **Extras** (`/workdir/$USER/unsc/venv-extras`) is `requirements.txt` plus
 `requirements-cluster.txt`, resolved freely. It has to be free: `umap-learn`
@@ -300,12 +300,12 @@ The server explicitly sets `--max-num-seqs` from `VLLM_MAX_NUM_SEQS` (default 4)
 matching the annotation client's usual concurrency. On 8 September, job 760377
 failed during startup because vLLM chose 1,024 sequences while the hybrid Qwen
 model had only 311 available Mamba cache blocks. The bounded setting preserves
-the configured context and 0.90 GPU-memory fraction. Both serving entrypoints
+the configured context and 0.90 GPU-memory fraction. Both serving entry points
 use it, and new runtime records include it. Increase it only after checking
 cache capacity on the target hardware; existing run identities must not silently
 absorb a changed serving configuration.
 
-The default context is now 131,072 tokens. A pinned-tokenizer audit of all 4,133
+The default context is now 131,072 tokens. A pinned-tokeniser audit of all 4,133
 current genocide-bearing speeches on 8 September found a maximum of 79,392
 tokens for prompt plus the full requested output allowance. The former 65,536
 window rejected the second probe speech before generation. The H100 reported
@@ -430,9 +430,8 @@ At that rate a 250-speech batch takes about 12 hours, which does fit the
 24-hour wall, and the whole corpus about four days at two tasks at a time. The
 cards are slower per token *and* cannot keep four speeches in flight, so the
 loss compounds. Weighed against a `GPU` queue measured in days rather than
-weeks, the annotation profiles stay on H100s. Do not re-run this experiment;
-re-run it only if the H100 node is lost for a longer period than a corpus pass
-would take.
+weeks, the annotation profiles stay on H100s. Re-run this experiment only if
+the H100 node is lost for longer than a corpus pass would take.
 
 A caution on the estimates that led here: `--test-only` predicted a four-day
 wait for a CPU job on `normal` that in fact started within the minute. Treat
@@ -614,7 +613,7 @@ lemmatised: it matches surface forms, and folding `genocides` into `genocide`
 before step 03 would move every published count and restart that audit.
 
 Step 10 now writes a content-validated layer: each row includes a SHA-256 of
-the speech body, and the manifest records the tokenizer, schema and parquet
+the speech body, and the manifest records the tokeniser, schema and parquet
 checksum. Steps 05 and 18 reject old, incomplete, altered or misaligned layers.
 The older 106,302-speech layer must be regenerated before use on the current
 corpus. `--limit` writes a smoke layer and a separate smoke note.
@@ -634,7 +633,7 @@ for a full-corpus layer. The CSV comparison reports exact type membership and
 ranks; `lemma_forms.csv` records every changed surface/lemma pair in the selected
 speeches. `lemma_meeting_influence.csv` and `lemma_deletion_effects.parquet`
 retain the corresponding meeting-deletion checks for the lemma ranking.
-The comparison CSV includes target/control counts before and after lemmatization
+The comparison CSV includes target/control counts before and after lemmatisation
 and a `partly_lemmatized` flag for forms with changed and unchanged occurrences.
 This exposes potentially misleading residual forms without treating every
 context-dependent split as a tagging error.

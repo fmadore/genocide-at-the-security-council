@@ -402,7 +402,7 @@
 	></div>
 	{#if failed}
 		<p class="state" role="status">
-			The map did not load ({failed}). Every speaker it would show is in the table, which is the
+			The map did not load ({failed}). Every speaker it would show is in the table, which holds the
 			same data in the same order.
 		</p>
 	{:else if lostContext}

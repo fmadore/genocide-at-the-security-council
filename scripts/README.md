@@ -331,7 +331,7 @@ What follows from that, worth knowing before you start:
   `kwic/index.json`, and no view hardcodes a term. A new term appears in the selects, the
   chronology measures and the co-occurrence network on its own.
 - **The contract should not need editing either.** It tracks one representative term file
-  rather than all twenty-two, and the lexicon-keyed collections — `terms`, `measures`,
+  rather than every term, and the lexicon-keyed collections — `terms`, `measures`,
   `series`, speech `hits` — are contracted on presence and type only,
   precisely so an ordinary lexicon edit does not read as a breaking change. Run
   `python -m pytest tests/test_contract.py` to prove it rather than assuming it; if it does
@@ -348,7 +348,7 @@ What follows from that, worth knowing before you start:
 | [`lib/artifacts.py`](lib/artifacts.py) | Atomic files/directories, hashes and provenance manifests. |
 | [`lib/contract.py`](lib/contract.py) | The payload's shape, and whether it still has it. Enforced at the export seam. |
 | [`lib/frames.py`](lib/frames.py) | Parquet read/write; `body()` reconstructs a speech minus its form of address. |
-| [`lib/sakamoto.py`](lib/sakamoto.py) | Step 01's adapter from the Sakamoto-Matsuoka v6 tables to the canonical speech and meeting columns, refusing unknown booleans and integers. |
+| [`lib/sakamoto.py`](lib/sakamoto.py) | Step 01's adapter from the Sakamoto–Matsuoka v6 tables to the canonical speech and meeting columns, refusing unknown booleans and integers. |
 | [`lib/text.py`](lib/text.py) | Line endings, the opening form of address, sentence segmentation, case collisions. |
 | [`lib/entities.py`](lib/entities.py) | Source-derived affiliation types; optional legacy ISO3/centroid enrichment without renaming. |
 | [`lib/council.py`](lib/council.py) | Council membership by year; the P5 / E10 / non-member / UN / non-state split. |
@@ -434,9 +434,9 @@ state sharing a living one's code.
 
 - **Validate loudly.** A script that cannot assert its output is correct should exit
   non-zero rather than write a plausible-looking artefact. `01` asserts row count, token
-  sum, join completeness and date parsing against the published codebook; `02` refuses to
-  run on a speaker missing from the crosswalk, or a Council year that does not add up to
-  five permanent and ten elected members.
+  sum, join completeness and date parsing against the published codebook; `02` asserts the
+  analytical word-count denominator against `EXPECTED_WORDS` and derives entity types and
+  speaker groups strictly from the source's flags.
 - **No magic constants in scripts.** Lexicons, aliases and thresholds live in `config/`
   under version control, so a changed number is a reviewable diff.
 - **Record parameters and lineage in outputs.** Every stage records settings, input and

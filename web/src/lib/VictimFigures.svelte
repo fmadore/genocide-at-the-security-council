@@ -150,7 +150,7 @@
 	title="Who is named as the victim"
 	question="Which peoples do speakers name as the victims of a genocide, decade by decade?"
 	source="15_usage.py → usage/usage.json"
-	note="Cells count occurrences whose victim group, as the AI model wrote it, falls in that group."
+	note="Cells count occurrences whose victim group, as the model wrote it, falls in that group."
 	download={{
 		name: ['unsc', 'usage', 'victims-by-decade'],
 		table: () =>
@@ -165,15 +165,15 @@
 >
 	{#snippet reading()}
 		<p>
-			Each row is a people the AI model named as the victim, grouped across spellings: "the Jewish
+			Each row is a people the model named as the victim, grouped across spellings: "the Jewish
 			people" and "Jews" count together. Rows are ranked over the whole period. Groups that name no
 			particular people, such as civilians, sit under the rule, in italics.
 		</p>
 	{/snippet}
 	{#snippet caveat()}
 		<p>
-			An AI model wrote each victim label, and an AI-drafted table grouped them. {checked} Read the quotations
-			before relying on a count.
+			A language model wrote each victim label, and an AI-drafted table grouped them. {checked} Read the
+			quotations before relying on a count.
 		</p>
 	{/snippet}
 	{#snippet more()}
@@ -182,10 +182,9 @@
 				occurrences, from {count(leader.actors)} delegations.
 			</p>{/if}
 		<p>
-			A label the table does not yet group is left out of every row; the figure beside this one
-			counts those labels. The table, <code>annotations/lexicon/victim_groups.csv</code>, keeps the
-			place a speaker named in the original label: "Palestinians in Gaza" are counted as
-			Palestinians.
+			A label the table does not yet group is left out of every row; the figure below counts those
+			labels. The table, <code>annotations/lexicon/victim_groups.csv</code>, keeps the place a
+			speaker named in the original label: "Palestinians in Gaza" are counted as Palestinians.
 		</p>
 	{/snippet}
 
@@ -232,7 +231,7 @@
 	{/snippet}
 	{#snippet caveat()}
 		<p>
-			An AI model decided whether a passage names a victim, and an AI-drafted table sorted the
+			A language model decided whether a passage names a victim, and an AI-drafted table sorted the
 			labels. {checked}
 		</p>
 	{/snippet}
@@ -284,7 +283,7 @@
 	title="Which delegations name which people"
 	question="Which delegations name which peoples as the victims of a genocide?"
 	source="15_usage.py → usage/usage.json"
-	note="Cells count occurrences in which that delegation names that people, as grouped from the AI model's labels."
+	note="Cells count occurrences in which that delegation names that people, as grouped from the model's labels."
 	download={{
 		name: ['unsc', 'usage', 'victims-by-delegation'],
 		table: () =>
@@ -308,8 +307,8 @@
 	{/snippet}
 	{#snippet caveat()}
 		<p>
-			An AI model wrote each victim label, and an AI-drafted table grouped them. {checked} A count is
-			a naming, not an endorsement of the claim.
+			A language model wrote each victim label, and an AI-drafted table grouped them. {checked} A count
+			is a naming, not an endorsement of the claim.
 		</p>
 	{/snippet}
 

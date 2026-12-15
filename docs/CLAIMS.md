@@ -2,7 +2,7 @@
 
 A guide for reviewers and collaborators. It lists each kind of figure the website
 publishes, what the figure rests on, and how far it can be trusted today. State on
-8 October 2026.
+15 December 2026.
 
 ## Three kinds of status
 
@@ -82,7 +82,8 @@ prompt v3, every occurrence covered, no human check.
 | Which genocide each delegation means | The model's `referent` for each occurrence, counted per delegation; only occurrences the model called a use of the word, with a located evidence quote | Model-derived, unvalidated |
 | When each delegation first said it | The earliest dated occurrence per delegation and referent for three milestones: first use, first assertion, first rejection. Once a comparison run is published, referents whose labels are unstable between the two models are withheld. | Model-derived, unvalidated. A first is a minimum over dates, so one wrong label moves it; the list of firsts has not been checked ([VALIDATION.md](VALIDATION.md), check 6a). |
 | Who rejects the word | The model's `speaker_position: rejects`, counted per delegation | Model-derived, unvalidated. **Decided by FM, 9 October 2026:** until the gold sample measures how often `rejects` is right, the figure shows plain counts per delegation, without the "unusual" markers and without ordering by rejection share. The markers return only when `rejects` passes the threshold in [EVALUATION_PLAN.md](EVALUATION_PLAN.md). The prompt's rule that sends "allegations of genocide" to `rejects` is itself under review ([INSTRUMENT_V4_PROPOSAL.md](INSTRUMENT_V4_PROPOSAL.md)). |
-| Cases over time | Per year, the model's `referent` for each occurrence it called a use of the word, with a located evidence quote; beside it, the share of those occurrences it applied to no case (`concrete_case: no`: a legal category, a title or mandate, a general formula). Each cell counts how many of its occurrences the second model labelled differently. | Model-derived, unvalidated. Years before 1992 rest on few occurrences. |
+| Cases over time | Per year, the model's `referent` for each occurrence it called a use of the word, with a located evidence quote; beside it, the share of those occurrences it applied to no case (`concrete_case: no`: a legal category, a title or mandate, a general formula). The CSV download also carries, for each cell, how many of its occurrences the second model labelled differently. | Model-derived, unvalidated. Years before 1992 rest on few occurrences. |
+| Who is named as the victim; Naming a people, or not; Which delegations name which people | The model's `victim_group` label for each occurrence, grouped across spellings through `annotations/lexicon/victim_groups.csv`, counted by decade, by naming kind, and by delegation | Model-derived, unvalidated. Both the victim labels and the grouping table (`victim_groups.csv`, drafted by AI and not yet checked by a person) are unvalidated. |
 | The contested passages | Where the second model (Gemma 4 31B, the same prompt) labels an occurrence differently | Model-derived. Published since 11 October 2026. It measures stability between two models, never accuracy. |
 | Agreement and accuracy tables | The coded gold sample | Waiting: nothing coded |
 
@@ -96,9 +97,9 @@ prompt v3, every occurrence covered, no human check.
 
 Every CSV download and image carries its provenance: the step that produced it,
 the analysis hash, the commit and the input checksums. Downloads of model-derived
-figures name the model and run, and carry a status line straight after the title,
-on the CSV and on the image alike, saying that the labels are unvalidated and, while
-a run leaves occurrences out, that it is partial (review of 8 October 2026, A1). Anyone quoting such a download should
+figures name the model and run, and carry a status line directly below the title
+(on both the CSV and the image) stating that the labels are unvalidated and, where
+a run leaves occurrences out, partial (review of 8 October 2026, A1). Anyone quoting such a download should
 quote its status with it.
 
 ## When this guide changes

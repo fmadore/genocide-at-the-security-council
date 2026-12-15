@@ -7,7 +7,7 @@ database: every view reads static JSON written by the pipeline.
 npm ci
 npm run dev      # http://localhost:5173/genocide-at-the-security-council/
 npm run check    # svelte-check
-npm run lint     # prettier + eslint
+npm run lint     # prettier + eslint + figure word-budget & provenance checks
 npm test         # vitest — unit tests over the modules the views compute with
 npm run test:coverage # the same, with a coverage report in coverage/ (reported, no threshold)
 npm run test:e2e # Playwright — Chromium journeys over tiny fixtures
@@ -24,8 +24,8 @@ Playwright starts its local server with `E2E_FIXTURES=1`; it never reads or copi
 production payload. Install Chromium once with `npx playwright install chromium`. The CI
 job installs Chromium and runs the suite after the unit, formatting, lint, and type gates.
 Fixture-server tests block service workers so request interception can exercise the visible
-failure-and-retry path deterministically; production service-worker/offline coverage is a
-separate remaining roadmap journey.
+failure-and-retry path deterministically; production service-worker and offline reader recovery
+is covered separately by `npm run test:e2e:sw` (`playwright.sw.config.ts`).
 
 ## Every figure explains itself
 
@@ -40,8 +40,8 @@ be placed on a page without supplying four things.
 | `caveat`   | What it does **not** show, or what would be wrong to conclude from it      |
 | `source`   | The script and the file behind it, so any number can be traced back        |
 
-`caveat` is the one that earns its place. The 2014 chart says a share of speeches is not a
-measure of intensity; the register chart says its lines overlap and must not be stacked;
+`caveat` is the one that earns its place. The overview contrast says a share of speeches is not a
+measure of intensity; the decade decomposition says its split depends on the grouping;
 the month grid says its brightest cells are the tribunal reporting calendar; the keyness
 table says the unmatched column is not a result. Each of those is a wrong reading that the
 figure would otherwise invite.
@@ -55,18 +55,20 @@ state changes, but changes with the analytical content or declared configuration
 
 ## Views
 
-| Route               | What it is for                                                                                                                                                      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                 | The question in fifteen seconds: headline figures, the raw-versus-rate contrast, register shares                                                                    |
-| `/chronology`       | Every term and register over 32 years or 128 quarters in four units, with change points, participant-type breakdowns and 35 reference dates, plus the monthly views |
-| `/language`         | Collocates as effect-size-against-significance, the same table as a dot plot, two speakers side by side, matched keyness, the co-occurrence matrix                  |
-| `/actors`           | 601 speakers against their own denominators: the ranking, the locator map, the membership composition and the per-speaker matched keyness                           |
-| `/concordance`      | All 79,569 lines, filterable by term, speaker, participant type, agenda, meeting, year and month, with context sorting and CSV export                               |
-| `/reader/[meeting]` | The full verbatim record with matches highlighted by register                                                                                                       |
-| `/methods`          | How every number was made, and what is still unverified                                                                                                             |
+| Route               | What it is for                                                                                                                                                                                                               |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                 | The question in fifteen seconds: headline figures, the raw-versus-rate contrast, and the vocabulary word by word                                                                                                             |
+| `/chronology`       | The reading set year by year, every lexicon term over 81 years (1946–2026) or 322 quarters in four units, decade decomposition, change points, participant-type and agenda splits, 59 reference dates, and the monthly views |
+| `/language`         | Grammatical frames around _genocide_, collocates as effect-size-against-significance, term profiles, two speakers side by side, matched keyness, and the co-occurrence matrix                                                |
+| `/actors`           | Every source affiliation against its own denominator: reading sets by delegation, the ranking and locator map, membership standing, silence when others say it, and per-speaker matched keyness                              |
+| `/concordance`      | All 90,261 lines across 28 terms, filterable by term, referent, speaker, participant type, agenda, meeting, year and month, with context sorting, evidence basket and CSV export                                             |
+| `/usage`            | Model-derived exploratory layer: delegation × referent matrix, first-use diffusion, cases over time, victim figures, contested passages between two models, and rejection counts                                             |
+| `/semantic`         | Experimental 2D semantic map and nearest-speech retrieval over all 182,684 speeches                                                                                                                                          |
+| `/reader/[meeting]` | The full verbatim record with matches highlighted                                                                                                                                                                            |
+| `/methods`          | How every number was made, what is still unverified, and links to the machine-readable data catalogue and MCP guide                                                                                                          |
 
 Controls that change an analytical reading are reflected in the URL on Chronology, Actors,
-Language and Concordance. A copied address therefore restores the same measures, periods,
+Language, Concordance, Usage and Semantic. A copied address therefore restores the same measures, periods,
 comparisons and filters. Hover, chart zoom, map-row focus and other transient presentation
 state stay local to the browser session.
 
@@ -151,7 +153,7 @@ up with its own periods, a month grid that is not rectangular, membership bands 
 sum to their own denominator, a chronology event with no link to its primary record. A
 failed request is evicted from the cache, which is the only reason the concordance's retry
 can succeed. `contract.test.ts` checks the other direction — that every field the dashboard
-fetches for, and the kind it fetches it as, is one the pipeline actually writes.
+fetches, and the kind it fetches it as, is one the pipeline actually writes.
 
 `base` is `/genocide-at-the-security-council` for project Pages. Override with `BASE_PATH=''`
 to serve from a domain root. Internal links use `resolve()` rather than string-joining the

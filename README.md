@@ -141,11 +141,11 @@ versioned for provenance of the retired corpus. `current_run.txt` selects the
 `2026-11-03-qwen-131k` run, an unvalidated preview that covers all 4,576
 speeches and 8,611 occurrences; `comparison_run.txt` names the Gemma run
 `2026-11-03-gemma4` as the second opinion, which leaves out seven documented
-speeches. Both were merged on 3 November 2026: the September runs
-(`2026-09-08-qwen-131k`, `2026-09-09-gemma4`) were asked about v5.0, and
+speeches. Both were merged on 3 November 2026. The September runs
+(`2026-09-08-qwen-131k`, `2026-09-09-gemma4`) were asked about v5.0:
 [`tools/carry_over_runs.py`](tools/carry_over_runs.py) carries their labels to
-v6.0 where the text around each occurrence is unchanged; the remaining speeches
-were asked again in top-up batches on Festus. A run must cover every current occurrence (the
+v6.0 where the text around each occurrence is unchanged, and the remaining
+speeches were asked again in top-up batches on Festus. A run must cover every current occurrence (the
 population in `config/lexicon.counts.json`) unless its coverage gap is
 authorised in `allow_partial_run.txt`, which is now empty;
 see [`model_annotations/README.md`](model_annotations/README.md)

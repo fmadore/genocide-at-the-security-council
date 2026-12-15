@@ -232,9 +232,9 @@
 	{#snippet caveat()}
 		<p>
 			The split depends on the grouping: agenda items are the corpus's hand-coded categories, and
-			another grouping divides the same change differently. A group present in one decade only
-			counts entirely as composition. Muted rows rest on fewer than {THIN_USING} speeches using the word
-			in a decade; the record ends {endText}.
+			another grouping divides the same change differently. A group in one decade only counts
+			entirely as composition. Muted rows rest on fewer than {THIN_USING} speeches using the word in a
+			decade{#if end}; the record runs to {endText}{/if}.
 		</p>
 	{/snippet}
 	{#snippet more()}

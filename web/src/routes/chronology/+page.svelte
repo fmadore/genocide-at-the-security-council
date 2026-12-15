@@ -245,7 +245,7 @@
 		value === null ? '—' : heat.unit === 'speech_rate' ? percent(value) : decimal(value);
 
 	const unitName = $derived(
-		heat.unit === 'speech_rate' ? 'share of the month’s speeches' : 'per 100k words'
+		heat.unit === 'speech_rate' ? "share of the month's speeches" : 'per 100k words'
 	);
 
 	/** Every cell says which of the three things it is, rather than only a number. */
@@ -1176,8 +1176,7 @@
 		{#snippet caveat()}
 			<p>
 				Raw counts depend on both term use and the volume of speech. Rates help compare periods, but
-				do not adjust for changes in the agenda or speakers. Combined reading sets have speech
-				counts and shares, but no occurrence total.
+				do not adjust for changes in the agenda or speakers.
 			</p>
 		{/snippet}
 		{#snippet more()}
@@ -1295,8 +1294,11 @@
 			{/each}
 			{#if unavailable.length}
 				<p class="warn">
-					{unavailable.map(measureLabel).join(', ')} cannot be shown in this unit, because it carries
-					no occurrence count of its own. Switch to a share-based unit to see it.
+					{unavailable.map(measureLabel).join(', ')} cannot be shown in this unit, because {unavailable.length ===
+					1
+						? 'it carries'
+						: 'they carry'} no occurrence count of {unavailable.length === 1 ? 'its' : 'their'} own. Switch
+					to a share-based unit to see {unavailable.length === 1 ? 'it' : 'them'}.
 				</p>
 			{/if}
 		</section>

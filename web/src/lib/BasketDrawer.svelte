@@ -162,8 +162,8 @@
 
 	{#if items.length === 0}
 		<p class="empty">
-			Nothing here yet. Add an occurrence from the concordance or the reader, and it will keep the
-			sentence, the speaker and the record it came from.
+			Nothing here yet. Add an occurrence from the concordance or the reader to keep the sentence,
+			the speaker and the record it came from.
 		</p>
 	{:else}
 		<ul>

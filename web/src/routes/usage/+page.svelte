@@ -499,7 +499,7 @@
 				<dd>
 					{count(artefact.model.abstention.verdict_uncertain)} validity decisions &middot;
 					{count(artefact.model.abstention.referent_unclear)} cases or concepts &middot;
-					{count(artefact.model.abstention.position_unclear)} speaker position
+					{count(artefact.model.abstention.position_unclear)} speaker positions
 				</dd>
 			</div>
 			<div>
@@ -766,11 +766,10 @@
 		{#snippet reading()}
 			<p>
 				Rows are affiliations; columns are cases or concepts. A stronger shade means more assigned
-				mentions or a larger share, depending on the unit. Column labels sort the rows highest
-				counts first, and row labels sort the columns the same way; cells open passages. The final
-				columns cover general or legal discussion. Shares are withheld below {count(
-					artefact.minimum_occurrences
-				)} eligible occurrences.
+				mentions or a larger share, depending on the unit. Column labels sort rows by highest count,
+				and row labels sort columns the same way; cells open passages. The final columns cover
+				general or legal discussion. Shares are withheld below {count(artefact.minimum_occurrences)} eligible
+				occurrences.
 			</p>
 		{/snippet}
 		{#snippet caveat()}
@@ -892,7 +891,7 @@
 				{count(evidence.length)}
 				{evidence.length === 1 ? 'occurrence' : 'occurrences'}{#if contested}, of {count(
 						allEvidence.length
-					)} behind this pairing{/if}, oldest first. The speaker_position is the model's; the
+					)} behind this pairing{/if}, oldest first. The speaker position is the model's; the
 				sentence is the record's.
 			</p>
 			<ol class="quotations">

@@ -383,7 +383,7 @@
 		fullscreen
 		onfullscreenchange={() => contrastFigure?.resize()}
 		title={FIGURES[0]!.title}
-		question="Did the Council come to talk about genocide more, or simply to talk more?"
+		question="Did the Council come to talk about genocide more, or only to talk more?"
 		source="04_series.py → series/annual.json, series/change_points.json"
 		download={{
 			name: ['unsc', 'occurrences-and-share'],
@@ -534,7 +534,7 @@
 				<a href={resolve('/actors')}>
 					<strong>Actors</strong>
 					<span>
-						Who used it, measured against each speaker’s own speeches, with Council membership.
+						Who used it, measured against each speaker's own speeches, with Council membership.
 					</span>
 				</a>
 			</li>

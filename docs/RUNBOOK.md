@@ -32,9 +32,8 @@ can also be started by hand from the Actions tab ("Run workflow").
    website and publishes it.
 
 A rebuild without the derived cache takes about 25 minutes; the job stops after
-45. Until review item B12 (8 October 2026) is fixed, the deploy does not wait for
-the test workflow ("Checks"), so a change that fails the tests can still deploy.
-Check that "Checks" passed too.
+45. The deploy job waits for both the build and the test workflow ("Checks") to
+succeed, so a change that fails the tests will not deploy.
 
 ## Find the failing step
 
@@ -93,9 +92,9 @@ checks its SHA-256 checksums.
 - **Checksum or corpus mismatch:** never edit the pin to match a different file.
   A new semantic map needs a new embedding run, a new release and a reviewed
   change to the pin ([CLUSTER.md](CLUSTER.md), [PLAN.md](PLAN.md#4-optional-topics-and-embeddings)).
-  A corpus change that alters any speech's text, such as restoring the 24
+  A corpus change that alters any speech's text, such as restoring the 16
   trimmed openings, will cause this, which is why that fix waits for the next
-  embedding run (ROADMAP open item 6).
+  embedding run (ROADMAP open item 8).
 
 ## A pipeline step refuses to continue
 
@@ -117,13 +116,13 @@ Common refusals:
 | Step 01 | population totals | The corpus files are not the pinned ones. Check the pin and the download. |
 | Step 03 | counts differ from `config/lexicon.counts.json` | The lexicon changed without its committed counts. Follow "Changing the lexicon" in the pipeline guide. |
 | Step 03 | a pattern edited without its version bump | Run `python tools/lock_lexicon.py` after bumping the term's `pattern_since`, as the pipeline guide explains. |
-| Step 15 | a run that does not cover the population | Only the run named in `model_annotations/genocide/allow_partial_run.txt` may be partial; check `current_run.txt`. Until review item B6 is fixed, running step 15 directly ignores that file; use `make`. |
+| Step 15 | a run that does not cover the population | Only the run named in `model_annotations/genocide/allow_partial_run.txt` may be partial; check `current_run.txt`. |
 | Step 15 | an incompatible run (lexicon, referents, prompt) | The committed run no longer matches the corpus or the prompt archive. Do not edit the run; restore the input it was made against. |
 | `export_web.py` | the payload contract | A data file's shape changed without `tests/contract/payload.json` being updated in the same change. |
 
 ## The website build fails
 
-The steps `npm --prefix web ci` and `npm --prefix web run build` failing points to
+A failure in `npm --prefix web ci` or `npm --prefix web run build` points to
 the website code or its dependencies, not the data. Locally:
 
 ```bash
@@ -140,9 +139,9 @@ Revert the commit that broke the build (`git revert <commit>`) and push to
 
 ## What not to do
 
-- Do not run `make clean` in your working copy: until review item B10 is fixed,
-  it deletes files the public build cannot recreate, such as the cluster
-  embeddings and the raw model responses.
+- Do not run `make wipe-data` in your working copy unless you mean to delete
+  files the public build cannot recreate, such as the cluster embeddings and the
+  raw model responses; `make clean` removes only what `make payload` rebuilds.
 - Do not edit a committed model run or its manifest to make a step pass.
 - Do not change `config/dataset-pin.json` or `config/semantic-release.json` to
   match a file that differs from the pinned one.

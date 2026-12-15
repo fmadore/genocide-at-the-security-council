@@ -180,8 +180,7 @@ state should quote its status with it.
 
 The project is maintained by its author. The website is rebuilt from the pinned
 corpus on every change to `main`. Corrections can be proposed through the GitHub
-repository. A
-change of lexicon pattern, corpus version or model run changes the derived data;
+repository. A change of lexicon pattern, corpus version or model run changes the derived data;
 each is versioned (lexicon version, dataset pin, run identifier) and recorded in
 every manifest, and [VALIDATION.md](VALIDATION.md) logs the checks made. Older
 derived data are not kept online; a citable release will be the way to keep a
@@ -285,7 +284,7 @@ complete grid from the first quarter of the record to the last: 322 quarters,
 *ethnic cleansing*, *crimes against humanity* or *war crimes* and do not use
 `genocid*`, with its own counts, rates and Wilson bounds.
 
-`series/monthly.json` follows the same rule on a year x month grid of whole
+`series/monthly.json` follows the same rule on a year × month grid of whole
 years. Its `record` adds `first_period` and `last_period`, the first and last
 months with speeches, and `coverage.months_outside_record` counts grid months
 outside them (6: July to December 2026), which are unrecorded rather than
@@ -370,7 +369,7 @@ lexicon version and its `analysis_hash`, and a `provenance` field naming
 it changes when an input or configuration does, as every other file's does.
 
 Every CSV download begins with comment lines starting `#` (read as comments by
-pandas and R): the site, the figure, the artifact and the script that wrote it,
+pandas and R): the site, the figure, the artefact and the script that wrote it,
 the lexicon version, the analysis hash, the commit, the inputs and
 configurations with their checksums, the filters on screen, which rows the file
 holds, and the licence.

@@ -220,7 +220,7 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 			'Speaker affiliation totals, genocide speech shares, Wilson intervals, and Council membership breakdowns.',
 		key_fields: ['countries', 'minimum_speeches'],
 		caveat:
-			'Affiliations reflect the source dataset’s labels and do not represent timeless national positions.'
+			"Affiliations reflect the source dataset's labels and do not represent timeless national positions."
 	},
 	{
 		id: 'speaker_keyness',
@@ -243,7 +243,7 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		validated: true,
 		produced_by: '20_actor_year.py',
 		description:
-			'Annual table per source affiliation (`country_org`), year, speech total, and genocide occurrence count.',
+			'Annual table per source affiliation (country_org), year, speech total, and genocide occurrence count.',
 		key_fields: ['country_org', 'year', 'measure', 'speeches', 'occurrences']
 	},
 	{
@@ -314,7 +314,7 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		validated: false,
 		produced_by: '15_usage.py',
 		description:
-			'Per-occurrence LLM labels, supporting evidence quotes, rationales, and comparison-model disagreements (`contested`, `alt`).',
+			'Per-occurrence LLM labels, supporting evidence quotes, rationales, and comparison-model disagreements (contested, alt).',
 		key_fields: [
 			'id',
 			'occurrence_id',
@@ -421,7 +421,7 @@ export function llmsText(): string {
 		'',
 		`- Data catalogue (all endpoints, schemas, join keys, and epistemic status): ${canonicalUrl('/data-catalog.json')}`,
 		`- Build manifest (timestamps, git commit, SHA-256 checksums): ${dataUrl('manifest.json')}`,
-		`- MCP integration guide & starter server: ${REPOSITORY}/blob/main/docs/MCP.md`,
+		`- MCP integration guide and starter server: ${REPOSITORY}/blob/main/docs/MCP.md`,
 		`- Starter Python MCP server + Agent Skill (\`SKILL.md\`): ${REPOSITORY}/tree/main/examples/mcp-starter`,
 		'',
 		'## Key static data endpoints',

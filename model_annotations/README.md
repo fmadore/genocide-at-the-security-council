@@ -88,7 +88,7 @@ reads it. Nothing rebuilds it — not a pipeline re-run, not CI, not the deploy.
 That is a constraint, not a filing preference. The GitHub Pages deploy rebuilds all derived
 data from the pinned corpus, and it never starts a GPU model. A model run therefore has
 to arrive the way the human annotations arrive: already present, committed, reviewable as a
-diff. A run kept under `data/` would be git-ignored, missing from the deploy, and unciteable.
+diff. A run kept under `data/` would be git-ignored, missing from the deploy, and uncitable.
 
 The rule this whole store exists to keep is stated in `docs/PLAN.md` §5:
 
@@ -138,7 +138,7 @@ This directory exists because the digest is the whole provenance. Every run reco
 SHA-256 of the prompt file's raw bytes on its manifest and on each of its rows, and 15
 publishes that prompt verbatim beside the labels it produced — so before this directory
 existed there was exactly one file the digest could be compared against, and editing
-`PROMPT.md` made every committed run un-aggregatable at once. Two improvements were declined
+`PROMPT.md` made every committed run impossible to aggregate at once. Two improvements were declined
 on 2 September 2026 for that price alone. Now a run resolves *by digest* against `PROMPT.md`
 and every file here, and only a wording this repository no longer holds is refused.
 

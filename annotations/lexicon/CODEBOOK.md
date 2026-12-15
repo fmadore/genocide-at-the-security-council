@@ -73,7 +73,7 @@ Choose exactly one:
 Examples: “We consider these acts genocide” is `not_quoted`; “the witness called it
 ‘genocide’” is `direct_quotation`; “the Commission described the acts as genocide” is
 `attributed_or_reported`. Quotation does not determine position: naming the source of a
-characterization says where it came from and nothing about whether this speaker adopts it. A
+characterisation says where it came from and nothing about whether this speaker adopts it. A
 speaker may quote a claim in order to endorse it, to reject it, or to leave it standing
 unjudged, and those are three values of `speaker_position` with one value here.
 
@@ -107,18 +107,18 @@ says no case is in view. Make the decision here, once.
 
 Choose exactly one:
 
-- `asserts`: advances or endorses the characterization, or treats it as established. Also a
+- `asserts`: advances or endorses the characterisation, or treats it as established. Also a
   legal status the speaker treats as settled — “those convicted of genocide by the ICTR”,
   “known génocidaires” — because a speaker who reasons from a finding has adopted it.
-- `rejects`: disputes, denies or refuses the characterization, including marking the label as
+- `rejects`: disputes, denies or refuses the characterisation, including marking the label as
   false while reporting it.
 - `conditional`: presents it as a possibility, risk, threshold or warning rather than as an
-  established characterization.
+  established characterisation.
 - `reports_without_position`: use **only** when the passage names the actor doing the
-  characterizing **and** the speaker neither adopts nor rejects it. Both halves are required.
-  If the characterizing actor is not named, the speaker is speaking in their own voice. If
+  characterising **and** the speaker neither adopts nor rejects it. Both halves are required.
+  If the characterising actor is not named, the speaker is speaking in their own voice. If
   the speaker endorses what they report, that is `asserts`; if they disown it, `rejects`.
-- `no_position`: `concrete_case` is `no`, so there is no characterization of a case to take a
+- `no_position`: `concrete_case` is `no`, so there is no characterisation of a case to take a
   position on. Use this exactly when `concrete_case` is `no`, and never otherwise.
 - `unclear`: evidence supports no reliable choice.
 - `not_applicable`: false positives only.
@@ -133,14 +133,14 @@ Convention while discussing ratification is `no_position` with `concrete_case: n
 
 **Distancing.** Ask what the hedge scopes over. Over the *label* — scare quotes, “so-called”,
 “supposed”, “what X calls genocide”, “allegations of genocide” — the speaker is holding the
-characterization at arm's length as somebody else's and declining it: `rejects`. Marking a
+characterisation at arm's length as somebody else's and declining it: `rejects`. Marking a
 label as false is a position, not the absence of one. Over a *person or an act*, with the
 category untouched — “alleged genocide financier”, “accused of genocide” — that is an unproven
 charge inside a category the speaker treats as real: `asserts`. The two model runs split
 almost exactly along this line on the 78 occurrences the frames codebook marks as distancing.
 
 **Commemoration is assertion.** A commemorative formula — an anniversary, a remembrance, “we
-honour the victims of the genocide” — treats the characterization as established, so its
+honour the victims of the genocide” — treats the characterisation as established, so its
 position is `asserts` even where the passage accuses no one.
 
 ## Who, whom, and how much
@@ -155,19 +155,19 @@ position is `asserts` even where the passage accuses no one.
   none. Both are copied from the passage and never inferred from the case: “genocide in
   Rwanda” with neither perpetrator nor victims named leaves both empty, and that is data.
 - `own_state_accused`: `yes`, `no`, or `not_applicable`. Whether the speaker's own State or
-  organisation is the one accused, or the one that would be accused if the characterization
+  organisation is the one accused, or the one that would be accused if the characterisation
   stood. A denial by the accused State is `yes`: the accusation is what is being denied.
 - `salience`: `passing`, `substantive`, or `not_applicable`. `passing` where the word appears
   in a list, a formula or an aside the passage does not argue about — the four-crime
   responsibility-to-protect formula and the triad “genocide, war crimes and crimes against
-  humanity” are passing. `substantive` where the characterization is what the passage is
+  humanity” are passing. `substantive` where the characterisation is what the passage is
   doing.
 
 ## Rhetorical function
 
 Choose one or more labels separated by `|`, without spaces or repeated labels:
 
-- `accusation_or_qualification`: names or legally characterizes conduct.
+- `accusation_or_qualification`: names or legally characterises conduct.
 - `warning_or_prevention`: warns of risk or urges prevention/protection.
 - `commemoration`: remembers victims, anniversaries, or historical events.
 - `accountability`: concerns investigation, prosecution, punishment, or impunity — a
@@ -251,7 +251,7 @@ keep in step.
 
 ## Evidence span
 
-`evidence_start` and `evidence_end` are zero-based offsets in the normalized speech body,
+`evidence_start` and `evidence_end` are zero-based offsets in the normalised speech body,
 with the end exclusive. Select the shortest passage that supports quotation,
 `concrete_case`, `speaker_position`, function and referent, while containing the matched
 term span. The minimum is the clause carrying the modal or the attribution — whatever it is
@@ -264,7 +264,7 @@ fields to `not_applicable` stops at the evidence and at the rationale: record th
 a use. Three rows of the first model run answered this field with the literal string
 `not_applicable`; `14` and `16` now refuse such a row rather than write it.
 
-Positive example: include “could amount to genocide” rather than only “genocide,” because
+Positive example: include “could amount to genocide” rather than only “genocide”, because
 the modal phrase is what makes the position `conditional`. Negative example: do not select the whole
 speech merely because it contains background context. Ambiguous example: when attribution
 begins in the preceding sentence, include both sentences and record why in `comment`.
@@ -301,7 +301,7 @@ own; the `coverage` frame guarantees that every period and usage cue is seen at 
 `model_strata` frame is a purposive over-sample of the labels the published model run assigns
 rarely — `rejects`, a referent on a speech older than the first year in its `years` column, `other`,
 `reports_without_position` and `conditional` — and exists so that a rare class has enough rows
-to be measured. The draw of 24 September 2026 holds 120, 80 and 269 rows, 469 in all over 453
+to be measured. The draw of 3 November 2026 holds 120, 80 and 269 rows, 469 in all over 458
 distinct occurrences; the ten occurrences behind the prompt's worked examples are outside every
 frame.
 

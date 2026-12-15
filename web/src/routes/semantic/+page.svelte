@@ -489,9 +489,9 @@
 				{/if}
 				In a coarser test on a sample of {map.meta.evaluation.points.toLocaleString()} speeches, the flat
 				map lost {(100 * map.meta.evaluation.neighbours_lost_share).toFixed(1)}% of each speech's {map
-					.meta.evaluation.k ?? 25} nearest within that sample. Neighbours within a sample this small
-				are far apart in the full map, so this figure describes the map's broad layout, not which points
-				sit side by side. Separately, the fast similarity search recovered {(
+					.meta.evaluation.k ?? 25} nearest neighbours within that sample. Neighbours within a sample
+				this small are far apart in the full map, so this figure describes the map's broad layout, not
+				which points sit side by side. Separately, the fast similarity search recovered {(
 					100 * map.meta.evaluation.ann_recall_at_10
 				).toFixed(1)}% of the ten closest speeches found by an exact search. These checks assess the
 				calculations, not the quality of the model's interpretation. Model: {map.meta.model_repo}.

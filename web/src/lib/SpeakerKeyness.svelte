@@ -188,7 +188,7 @@
 	{/snippet}
 
 	{#if plan.missing}
-		<p class="refusal">That speaker is not in this data.</p>
+		<p class="refusal">That speaker is not in the data.</p>
 	{:else if plan.refusal}
 		<div class="refusal">
 			<p>

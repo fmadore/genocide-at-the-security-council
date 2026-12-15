@@ -102,7 +102,7 @@ export const STRUCTURED_DATA_JSON = JSON.stringify({
 			'@id': `${canonicalUrl('/')}#analytical-data`,
 			name: `${SITE_NAME} — analytical data`,
 			description:
-				'Derived tables supporting the site’s analysis of genocide-related vocabulary in UN Security Council debates, 1946–2026.',
+				"Derived tables supporting the site's analysis of genocide-related vocabulary in UN Security Council debates, 1946–2026.",
 			url: canonicalUrl('/'),
 			license: 'https://creativecommons.org/licenses/by/4.0/',
 			creator,

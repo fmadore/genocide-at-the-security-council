@@ -24,7 +24,7 @@ what an identifier covers cannot pass unnoticed.
 `genocide/annotations.csv` is the gold sample that evaluates the model-assisted usage layer.
 `scripts/13_gold_sample.py` draws the candidates from every `genocide` occurrence in the
 canonical corpus except the ten the prompt's worked examples are cut from, and writes them to
-`data/interim/genocide_gold_*.csv`: on 24 September 2026, 469 rows over 453 distinct
+`data/interim/genocide_gold_*.csv`: on 3 November 2026, 469 rows over 458 distinct
 occurrences. Two coders code every one of them independently; the agreement between them is
 what the model's scores are read against, so a case coded once is not yet gold.
 
@@ -73,7 +73,7 @@ these passages, and the gold sample is what that model is scored against.
 
 **Sending the page to a coder.** `python tools/coding_page.py --coder <ID>` writes
 `data/interim/genocide_coding_<ID>.html` with that identifier fixed in the page. It is one
-file of about 5 MB that opens with a double click and needs no connection: send it by e-mail
+file of about 5 MB that opens with a double click and needs no connection: send it by email
 or a shared folder. Without `--coder` the page offers FM, JG and the adjudicator. The
 research assistant codes as `RA1`. Step 15 compares whichever two coders the annotation
 file holds (`gold_estimates.coder_pair`), so `RA1` beside FM or beside JG is read as the
@@ -101,7 +101,7 @@ step 15 reports every gold figure with and without them
 
 **A model label can be a sampling stratum, exactly as the cue is.** The optional third frame
 is cut from `model_annotations/`, and what it says about an occurrence is that it is worth a
-coder's time—never what the coder should write. Nothing under this directory is read while a
+coder's time — never what the coder should write. Nothing under this directory is read while a
 candidate is being drawn, and nothing here is written by the pipeline: `prior_review.csv`
 changes only when someone runs `tools/prior_review.py --write` and commits the diff.
 

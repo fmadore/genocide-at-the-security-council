@@ -57,9 +57,9 @@ committed as a file; what it found and nothing above already tracks is items
    was released; the array ran without it. `scripts/probe_sampling.py`, greedy
    against the model card's sampling over about 100 speeches, still measures
    what the comparison run's sampling setting costs.
-8. **Re-embed and re-pin the semantic map** when the 24 trimmed openings are
+8. **Re-embed and re-pin the semantic map** when the 16 trimmed openings are
    restored (RV2), and re-run step 10 so the lemma layer carries the new
-   tokenizer (RV3). The same run writes the map's local fidelity among every
+   tokeniser (RV3). The same run writes the map's local fidelity among every
    point (`evaluation.local`, RV72), which needs the embeddings; the page shows
    it once a release carries it.
 
