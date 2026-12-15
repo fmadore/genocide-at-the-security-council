@@ -35,7 +35,7 @@ accelerate>=1.16.0,<2
 # Used directly by scripts/lib/download_models.py, not only via transformers.
 # transformers has required 2.4 or later since 5.25, and sentence-transformers
 # 6.3.0 accepts 2 (checked against PyPI on 15 December 2026).
-huggingface_hub>=2.4.0,<3
+huggingface_hub>=2.7.0,<3
 
 # --- Topics (step 07) ------------------------------------------------------
 # scikit-learn provides NMF, TF-IDF and — since 1.3 — HDBSCAN, so the separate
