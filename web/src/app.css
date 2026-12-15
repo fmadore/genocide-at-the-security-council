@@ -86,10 +86,13 @@
 	--sp-10: 8rem;
 
 	/* ---- measure & page ------------------------------------------------ */
-	/* The only prose width on the site: ~68 characters of the grotesk at 1rem.
-	   There is no second measure: the apparatus lost its margin column on
-	   14 September 2026 and sits under the plate on the grid. */
-	--measure: 38rem;
+	/* Two caps, and neither is a layout. `--measure` is for running prose at
+	   1rem and up; `--measure-notes` is for a short note at label size under a
+	   full-width plate. Evidence, metadata and technical text take neither: they
+	   are composed on the grid, so a cap never leaves half the page empty
+	   (issue 58). */
+	--measure: 48rem;
+	--measure-notes: 60rem;
 	/* The page is wide because the plates are: twelve columns at 90rem. */
 	--page: 90rem;
 	--gutter: var(--sp-5);
@@ -297,17 +300,24 @@ p {
 	text-wrap: pretty;
 }
 
-/* One prose width. Apply to any element that sets a paragraph. */
-.measure {
-	max-width: var(--measure);
-}
-
 /* The twelve-column grid the plates and the notes sit on. Children place
    themselves with `grid-column`; nothing else about the grid is negotiable. */
 .grid {
 	display: grid;
 	grid-template-columns: repeat(12, minmax(0, 1fr));
 	column-gap: var(--col-gap);
+}
+
+/* A section's heading and introduction beside its content, rather than above
+   it: four columns and eight. Exactly two children; stacked below 64rem, in the
+   same order. */
+@media (min-width: 64rem) {
+	.side-head {
+		display: grid;
+		grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+		column-gap: var(--sp-7);
+		align-items: start;
+	}
 }
 
 a {
@@ -336,23 +346,29 @@ mark {
 	-webkit-box-decoration-break: clone;
 }
 
+/* The register, as a rule under the tint and not inside it: several of the hues
+   fall under 3:1 on the ochre, and all of them clear it on the page's ground. A
+   border rather than an inset shadow, so a forced-colour mode draws it too. */
+mark[data-register] {
+	border-bottom: 3px solid var(--reg-core);
+}
 mark[data-register='legal'] {
-	box-shadow: inset 0 -2px 0 var(--reg-legal);
+	border-bottom-color: var(--reg-legal);
 }
 mark[data-register='preventive'] {
-	box-shadow: inset 0 -2px 0 var(--reg-preventive);
+	border-bottom-color: var(--reg-preventive);
 }
 mark[data-register='commemorative'] {
-	box-shadow: inset 0 -2px 0 var(--reg-commemorative);
+	border-bottom-color: var(--reg-commemorative);
 }
 mark[data-register='contentious'] {
-	box-shadow: inset 0 -2px 0 var(--reg-contentious);
+	border-bottom-color: var(--reg-contentious);
 }
 mark[data-register='accountability'] {
-	box-shadow: inset 0 -2px 0 var(--reg-accountability);
+	border-bottom-color: var(--reg-accountability);
 }
 mark[data-register='descriptive'] {
-	box-shadow: inset 0 -2px 0 var(--reg-descriptive);
+	border-bottom-color: var(--reg-descriptive);
 }
 
 /* A selection is reversed out, ink for paper: the mark keeps its tint for
@@ -596,8 +612,7 @@ hr {
    at all. The site pays for that twice. The three colour layers collapse into
    one, which is correct and not ours to fight: a reader who has asked for two
    colours has asked for two colours. But the inset rule that marks a pressed
-   cell, the current section, a found word's register and a contested reading is
-   a shadow, and a shadow here is simply not drawn — so the state disappears
+   cell, the current section and a contested reading is a shadow, and a shadow here is simply not drawn — so the state disappears
    rather than changing colour.
 
    What follows restores the distinctions, in system keywords so the reader's
@@ -616,13 +631,6 @@ hr {
 	.segmented > [aria-current='true'] {
 		background: Highlight;
 		color: HighlightText;
-	}
-
-	/* A marked word keeps the UA's own Mark pair; what it loses is the register
-	   rule under it. A border in the text colour keeps the fact that the word
-	   carries one — which register stays in its title and in the figure's key. */
-	mark[data-register] {
-		border-bottom: 2px solid CanvasText;
 	}
 
 	/* A disabled control must not read as an available one: `GrayText` is the

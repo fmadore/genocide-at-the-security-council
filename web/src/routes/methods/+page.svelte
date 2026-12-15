@@ -542,9 +542,6 @@
 </article>
 
 <style>
-	/* One prose measure for the whole site, so the text here sets to the same
-	   width as the text beside every figure. The ledger is the one thing allowed
-	   out of it, because a table is not prose. */
 	.prose > * {
 		max-width: var(--measure);
 	}
@@ -567,6 +564,51 @@
 
 	h3 {
 		margin-top: var(--sp-5);
+	}
+
+	/* The section headings in a column of their own, where they can be skimmed,
+	   and the text beside them at the prose measure. The ledger takes the whole
+	   width, because a table is not prose. */
+	@media (min-width: 64rem) {
+		.prose {
+			display: grid;
+			grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+			column-gap: var(--sp-7);
+			align-items: start;
+		}
+
+		.prose > * {
+			grid-column: 2;
+		}
+
+		.prose > h1,
+		.prose > .standfirst,
+		.prose > :global(.table-scroll) {
+			grid-column: 1 / -1;
+		}
+
+		.prose > h2 {
+			grid-column: 1;
+		}
+
+		.prose > h2 + * {
+			margin-top: var(--sp-7);
+		}
+
+		dl {
+			display: grid;
+			grid-template-columns: 10rem minmax(0, 1fr);
+			gap: var(--sp-3) var(--sp-5);
+			margin-top: 0;
+		}
+
+		dd {
+			margin: 0;
+		}
+	}
+
+	dt {
+		font-weight: 600;
 	}
 
 	/* A ledger, not prose: what each step establishes, the artefact it leaves,

@@ -185,8 +185,8 @@
 		stroke-width: 2;
 	}
 
-	.curve[data-milestone='rejects_or_denies'],
-	.swatch[data-milestone='rejects_or_denies'] i {
+	.curve[data-milestone='rejects'],
+	.swatch[data-milestone='rejects'] i {
 		stroke: var(--ink);
 		border-top-color: var(--ink);
 		border-top-style: dashed;
@@ -206,7 +206,7 @@
 		fill: var(--reg-contentious);
 	}
 
-	.step[data-milestone='rejects_or_denies'] {
+	.step[data-milestone='rejects'] {
 		fill: var(--ink);
 	}
 

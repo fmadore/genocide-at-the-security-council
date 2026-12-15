@@ -220,7 +220,7 @@ quarantined six-hue data ramp — twenty-two tokens, each declared in both theme
 - **Mark Ochre** (`{colors.mark}`): the flat tint behind every found word, the wordmark's `<mark>`, and the filled share in the unit field's key. The only warm colour on the page. Ink on it is 13:1; in dark it deepens to the same ochre at 7.4:1.
 
 ### Secondary — the register layer (data only)
-- **Legal Teal** (`{colors.reg-legal}`), **Preventive Olive** (`{colors.reg-preventive}`), **Commemorative Iris** (`{colors.reg-commemorative}`), **Contentious Brick** (`{colors.reg-contentious}`), **Accountability Amber** (`{colors.reg-accountability}`), **Descriptive Mulberry** (`{colors.reg-descriptive}`): the six discursive registers. They appear as chart strokes, as the inset underline under a marked word carrying a register, and as a 0.625rem square swatch before a chip's words. The seventh register, *core*, resolves to ink on purpose: the core word is the text itself.
+- **Legal Teal** (`{colors.reg-legal}`), **Preventive Olive** (`{colors.reg-preventive}`), **Commemorative Iris** (`{colors.reg-commemorative}`), **Contentious Brick** (`{colors.reg-contentious}`), **Accountability Amber** (`{colors.reg-accountability}`), **Descriptive Mulberry** (`{colors.reg-descriptive}`): the six discursive registers. They appear as chart strokes, as the 3px rule under a marked word carrying a register, and as a 0.625rem square swatch before a chip's words. The seventh register, *core*, resolves to ink on purpose: the core word is the text itself.
 
 ### Tertiary — provenance states
 - **Computed Green** (`{colors.state-ok}`), **Mixed Amber** (`{colors.state-warn}`), **Model Red** (`{colors.state-bad}`): resolved independently of the register ramp. They appear only as a small square before the provenance word in the masthead's page origin and in a plate's head, so the row reads as a key rather than as a row of warnings. Model Red also carries a download failure line.
@@ -255,10 +255,10 @@ quarantined six-hue data ramp — twenty-two tokens, each declared in both theme
 ### Hierarchy
 - **Display** (700, 3.25rem, line-height 1, -0.025em): the page title only; drops to 2.75rem below 40rem. Carries the `<mark>` in the wordmark's word.
 - **Numeral** (700, 2.75rem, -0.02em, tabular lining figures): a headline number in the tally, set as type under a faint-ink term and over a faint-ink base.
-- **Headline** (700, 1.5rem, line-height 1.1): a plate's title, capped at 40rem, its own anchor and underlined on hover.
+- **Headline** (700, 1.5rem, line-height 1.1): a plate's title, capped at the prose measure, its own anchor and underlined on hover.
 - **Title** (700, 1.25rem, line-height 1.1): section headings and the basket dialog's name.
-- **Body** (400, 1rem, line-height 1.5): running prose, capped at the one prose measure of 38rem (~68 characters). A standfirst sets the same face at 1.125rem in quiet ink.
-- **Record** (400, 1rem, line-height 1.68): the long-form reading role, used only by the Reader, the one surface read at length. The same face and measure as Body, looser leading, and a 0.75rem pause wherever the verbatim record starts a paragraph (the record marks one with a single line break, never a blank line). Each speech is a heading, so the debate can be skimmed by speaker.
+- **Body** (400, 1rem, line-height 1.5): running prose, capped at the prose measure of 48rem (~86 characters). A standfirst sets the same face at 1.125rem in quiet ink.
+- **Record** (400, 1rem and 1.125rem from 64rem, line-height 1.68): the long-form reading role, used only by the Reader, the one surface read at length. The same face as Body, its own 52rem measure (~85 characters at the larger size), looser leading, and a 0.75rem pause wherever the verbatim record starts a paragraph (the record marks one with a single line break, never a blank line). Each speech is a heading, so the debate can be skimmed by speaker.
 - **Label** (600, 0.875rem, letter-spacing 0, sentence case): the apparatus voice — "How to read this", "What it does not show", "Source", "Reading set", a control's name, a table header, the running-head label.
 - **Symbol** (Courier Prime 400, 0.875rem, tabular figures): meeting symbols such as `S/PV.3137`, the script-and-artefact source line, inline code.
 
@@ -281,19 +281,24 @@ Spacing is a named 4px-based scale from 0.25rem to 8rem (`sp-1`…`sp-10`); a
 value not on the scale is a bug. Plates are separated by 6rem (`sp-9`); main
 runs 1.5rem of padding at the top and 6rem at the bottom.
 
-Prose is capped at one measure only: 38rem, about 68 characters of the grotesk
-at 1rem. The plate ignores the measure — the evidence gets every column — and
-its apparatus returns to it: two notes of six columns each at 48rem, narrowing
-to five columns with the second at `7 / span 5` from 64rem, with the overflow
-disclosure running full width beneath both. The tally's four numbers run twelve
+A wide window is for the evidence (issue 58, 15 December 2026). There are two
+caps and neither is a layout: running prose stops at 48rem (`--measure`), and a
+short note at label size under a full-width plate at 60rem (`--measure-notes`).
+Evidence, metadata and technical text take neither; they are composed on the
+grid. From 64rem a quotation stands beside what is known about it, seven columns
+to five, and a section's heading and introduction stand beside its content, four
+columns to eight (`.side-head`; Methods does the same with its headings). Below
+64rem the same things stack in source order. The plate takes every column, and
+its two notes run six columns each from 48rem, with the overflow disclosure
+running full width beneath both. The tally's four numbers run twelve
 columns stacked, six at 40rem, three at 64rem. The overview title takes nine of
 twelve from 64rem.
 
 Breakpoints observed: 30rem (the reading set turns on its side), 40rem (type
 and unit-field row length), 44rem (the exit index collapses to one column),
 48rem (apparatus pairs; the Language page's two profiles face each other; the running head drops its label; the masthead's
-sections become one sideways row below it), 64rem (gutter, apparatus fives, 48
-squares to a row; the Reader's notes move beside the record). The floor the page is held to is 320px:
+sections become one sideways row below it), 64rem (gutter, evidence beside its
+analysis, headings beside their content, 48 squares to a row; the Reader's notes move beside the record). The floor the page is held to is 320px:
 nothing on any route may put a horizontal scrollbar on the document there,
 which is the reflow width WCAG 2.2 measures and what 400% zoom leaves of a
 1280px window.
@@ -303,9 +308,9 @@ directly under it at `90`, with `scroll-padding-top` computed from both plus
 0.75rem so a deep link never parks a plate's title behind them. The Reader is
 the one route with more: its toolbar sticks under the masthead from 48rem and
 scrolls away below it, and from 64rem its notes are a column beside the record,
-sticky under the toolbar and scrolling on their own. That column is the width
-the record's measure leaves unused, so no plate gives anything up for it — the
-opposite of the margin apparatus the plates were freed from. Print restores
+sticky under the toolbar and scrolling on their own. The record
+takes about two thirds of the page and the notes the rest; no plate stands on this
+route, so none gives anything up for them. Print restores
 pure black on white, drops the masthead, nav and skip link, prints an `http`
 link's URL after it in mono, and forbids a break inside a figure or table.
 
@@ -322,14 +327,15 @@ pressed, hovered or zebra state, and space.
 The only `box-shadow` in the build is inset and functions as a drawn rule, not
 as light:
 - **Current-section underline** (`box-shadow: inset 0 -3px 0 var(--ink)`): marks the active masthead section and the current entry in the running head. An inset rule rather than a border so nothing moves when it appears.
-- **Register underline** (`box-shadow: inset 0 -2px 0 var(--reg-*)`): a marked word's register, under the ochre tint, so colour is never the only code.
 - **Query-hit underline** (`box-shadow: inset 0 -2px 0 var(--blue)`): in the concordance, the reader's own search term, distinguished from the node's ochre wash. `--blue`, not the flag blue, which measured under 3:1 on the zebra row and is the focus ring's. Where a context holds its hits only past its cut end, a 1.25em rule of the same blue sits under the ellipsis at that end, drawn as a border so a forced-colour mode keeps it.
 
 ### Named Rules
 
 **The Nothing Is Boxed Rule.** Separation is a rule or space. Radius is 0 everywhere, drop shadows are banned outright, and the only permitted shadow is an inset underline standing in for a rule.
 
-**The Shadow Has A Twin Rule.** A forced-colour mode paints no `box-shadow` at all, so every inset underline that carries a state — the current section, the current contents entry, a register, a query hit, a contested reading — is declared a second time there as a border or a thick underline. An inset rule that marks a state and has no twin is a state that disappears.
+**The Shadow Has A Twin Rule.** A forced-colour mode paints no `box-shadow` at all, so every inset underline that carries a state — the current section, the current contents entry, a query hit, a contested reading — is declared a second time there as a border or a thick underline. An inset rule that marks a state and has no twin is a state that disappears.
+
+**The Mark Is Its Own Key Rule.** A marked word carries its register as a 3px border under the ochre tint, not inside it: several hues fall under 3:1 on the ochre, and all of them clear it on both grounds. Every register has one, *core* in ink. A key to the marks is drawn with the mark itself and names the terms under each register, so it cannot drift from the text and hue is never the only code; it lists every register the text marks (`registerTally`). A colour rule keyed on an identifier from the data is held to that identifier by a test (`colours.test.ts`).
 
 **The Heavy Rule.** 3px of ink opens the page (the body's top border), each plate, the footer, and marks the current section; 1px of ink is a structural division; 1px of `rule` grey separates rows. There is no fourth weight.
 
@@ -378,7 +384,7 @@ replaces the native one in ink and reverses to `#f2f2f2` in dark.
 ### Navigation
 - **Masthead:** a rule and the ground colour, never a panel — sticky, paper, closed by a 1px ink border-bottom, under the body's own 3px rule. The wordmark is a marked word in a line of running text at 1rem/700 with a faint-ink subtitle beside it. Section links are label type at 500 in quiet ink, each on the same 2.5rem box whether badged or not; hover goes to ink; the current section is 700 in ink with the 3px inset underline. A page's provenance sits under its name as a coloured square and the word in faint ink. The basket and the theme toggle sit beside the sections, not among them: they open or change something and go nowhere. Below 48rem the masthead is one line — the wordmark as running text, then the basket, an icon-only theme toggle and an icon-only Sections button in the same hairline square. The button opens the sections as a list laid over the page under the masthead's rule and closed by the 3px ink rule: one 3rem row per page, name left and provenance right, the current name keeping the inset underline, hairline separators between rows; the button fills in ink while it is open. Choosing a page, Escape (focus returns to the button) or a press outside the masthead closes it. The masthead keeps its height when the list opens, so the bands measured from it do not move; a sticky band that stood 210px tall on a phone stands about 98px at 375px.
 - **Running head (Contents):** sticky directly beneath the masthead, one row on every viewport, scrolling sideways rather than wrapping. A "On this page" label (hidden below 48rem), then plate numbers from a CSS counter in faint ink followed by titles in quiet ink; the current entry is 600 in ink with the 3px inset underline.
-- **Footer:** opened by the 3px heavy rule, label type in quiet ink, prose capped at the measure.
+- **Footer:** opened by the 3px heavy rule, label type in quiet ink, prose capped at the measure, in two columns from 64rem.
 
 ### The Plate (signature)
 The component the whole system exists for. A plate is opened by a 3px ink rule
@@ -443,7 +449,7 @@ would sit, over the hairline baseline the plot will draw on — nothing moves.
 
 ### Named Rules
 
-**The Notes Beneath Rule.** A figure's apparatus sits under the plate on the grid in two columns of six (five from 64rem), never in a margin and never behind a toggle; the reading note is the first thing under the marks.
+**The Notes Beneath Rule.** A figure's apparatus sits under the plate on the grid in two columns of six, never in a margin and never behind a toggle; the reading note is the first thing under the marks.
 
 **The Targets 24px Rule.** Every control is at least 2rem tall and standard controls are 2.5rem; a shorter box in a control bar sits on its own centre line and reads as crooked.
 
@@ -455,7 +461,7 @@ would sit, over the hairline baseline the plot will draw on — nothing moves.
 - **Do** count a share in the unit field's squares before stating it as a number.
 - **Do** keep one grotesk (Hanken Grotesk) for headings, body, labels, numbers and chart axes.
 - **Do** keep the ground pure white (`{colors.paper}`) and reverse it whole in dark; both themes are first-class and chart colour is read from the tokens at runtime.
-- **Do** hold prose to the single 38rem measure and let plates take all twelve columns.
+- **Do** hold running prose to 48rem and let plates take all twelve columns; give evidence, metadata and technical text the grid rather than a cap, so no page is left half empty at 1440px.
 - **Do** make every figure print and export cleanly: print restores black on white, prints the URL after an external link in mono, and forbids a break inside a figure or table.
 - **Do** meet WCAG 2.2 AA as the floor, and code a register or a provenance kind in shape, weight or dash as well as in colour.
 - **Do** give every state drawn as an inset shadow a twin under `forced-colors: active`, and hold every route to 320px without a horizontal scrollbar.

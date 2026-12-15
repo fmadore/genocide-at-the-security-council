@@ -719,14 +719,14 @@
 	}
 
 	.quiet {
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-3);
 	}
 
 	.error {
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--state-bad);
@@ -793,7 +793,7 @@
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-3);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 	}
 
 	.picked {
@@ -813,7 +813,7 @@
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-3);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 	}
 
 	.picked dl {
@@ -856,7 +856,7 @@
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-3);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 		margin: 0;
 	}
 

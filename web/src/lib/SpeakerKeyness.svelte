@@ -388,7 +388,7 @@
 	   other kind is carried on this site: a square of its colour beside the
 	   words, with the words themselves in ink. */
 	.refusal {
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		line-height: 1.55;
@@ -523,7 +523,7 @@
 		margin: var(--sp-7) 0 var(--sp-8);
 		padding-top: var(--sp-4);
 		border-top: var(--hair) solid var(--ink);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 	}
 
 	.apparatus h3 {

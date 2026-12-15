@@ -311,7 +311,7 @@
 
 	.hint {
 		margin-block: var(--sp-3);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 		line-height: 1.5;
 	}
 

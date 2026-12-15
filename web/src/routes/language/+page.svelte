@@ -1553,7 +1553,7 @@
 	   be a register hue, which is a claim about the record and not about a
 	   figure that could not be drawn. */
 	.withheld {
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 		margin: var(--sp-2) 0;
 		padding: 0 0 0 var(--sp-3);
 		border-left: var(--hair) solid var(--ink);
@@ -1807,6 +1807,6 @@
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-2);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 	}
 </style>

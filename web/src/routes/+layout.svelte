@@ -669,6 +669,16 @@
 		max-width: var(--measure);
 	}
 
+	/* Two columns where there is room: four short notes stacked down the left
+	   edge left the rest of the footer empty. */
+	@media (min-width: 64rem) {
+		footer .inner {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			column-gap: var(--sp-7);
+		}
+	}
+
 	footer .quiet {
 		color: var(--ink-3);
 	}

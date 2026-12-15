@@ -907,46 +907,50 @@
 										{part.text}
 									</mark>{:else}{part.text}{/if}{/each}
 						</blockquote>
-						<p class="labels">
-							<span class="speaker_position" data-speaker_position={row.speaker_position}>
-								{row.positionLabel}
-							</span>
-							{#if row.caseLabel}<span class="fn">{row.caseLabel}</span>{/if}
-							{#each row.functions as name (name)}<span class="fn">{termLabel(name)}</span>{/each}
-							{#if !referent}<span class="fn">{referentLabel(row.referent)}</span>{/if}
-							{#if row.contested.length}
-								<span class="contested">
-									Contested: {row.contested.map((entry) => entry.label).join(', ')}
+						<div class="analysis">
+							<p class="labels">
+								<span class="speaker_position" data-speaker_position={row.speaker_position}>
+									{row.positionLabel}
 								</span>
-							{/if}
-						</p>
-						{#if row.contested.length}
-							<p class="second-reading">
-								<span class="label">The second model read</span>
-								{#each row.contested as entry (entry.field)}
-									<span class="pair">
-										<span class="field">{entry.label}</span>
-										<strong>{entry.second}</strong>
-										<span class="mine">&mdash; this run read {entry.published}</span>
+								{#if row.caseLabel}<span class="fn">{row.caseLabel}</span>{/if}
+								{#each row.functions as name (name)}<span class="fn">{termLabel(name)}</span>{/each}
+								{#if !referent}<span class="fn">{referentLabel(row.referent)}</span>{/if}
+								{#if row.contested.length}
+									<span class="contested">
+										Contested: {row.contested.map((entry) => entry.label).join(', ')}
 									</span>
-								{/each}
+								{/if}
 							</p>
-						{/if}
-						{#if row.schemaFields.length}
-							<dl class="schema-fields">
-								{#each row.schemaFields as field (field.label)}
-									<dt>{field.label}</dt>
-									<dd>{field.value}</dd>
-								{/each}
-							</dl>
-						{/if}
-						{#if row.quoteDiffers}
-							<p class="span">
-								<span class="label">Quotation used by the model</span>
-								&ldquo;{row.evidenceQuote}&rdquo;{#if !row.evidenceValid}
-									<em> — not found in the speech it names</em>{/if}
-							</p>
-						{/if}
+							{#if row.contested.length}
+								<p class="second-reading">
+									<span class="label">The second model read</span>
+									{#each row.contested as entry (entry.field)}
+										<span class="pair">
+											<span class="field">{entry.label}</span>
+											<strong>{entry.second}</strong>
+											<span class="mine">&mdash; this run read {entry.published}</span>
+										</span>
+									{/each}
+								</p>
+							{/if}
+							{#if row.schemaFields.length}
+								<dl class="schema-fields">
+									{#each row.schemaFields as field (field.label)}
+										<!-- The rationale is a sentence or two where the others are a word:
+										     it runs under its label, across both columns. -->
+										<dt class:prose={field.label === 'Rationale'}>{field.label}</dt>
+										<dd class:prose={field.label === 'Rationale'}>{field.value}</dd>
+									{/each}
+								</dl>
+							{/if}
+							{#if row.quoteDiffers}
+								<p class="span">
+									<span class="label">Quotation used by the model</span>
+									&ldquo;{row.evidenceQuote}&rdquo;{#if !row.evidenceValid}
+										<em> — not found in the speech it names</em>{/if}
+								</p>
+							{/if}
+						</div>
 						<p class="actions">
 							<a
 								class="button"
@@ -1000,10 +1004,10 @@
 	>
 		{#snippet reading()}
 			<p>
-				The solid amber curve counts affiliations with an assertion recorded by that date; the
-				dashed curve counts those with a rejection. The faint line, where different, counts any
-				mention of the case. Each affiliation enters each curve once, at its first recorded
-				occurrence. The table lists those first mentions.
+				The solid red curve counts affiliations with an assertion recorded by that date; the dashed
+				curve counts those with a rejection. The faint line, where different, counts any mention of
+				the case. Each affiliation enters each curve once, at its first recorded occurrence. The
+				table lists those first mentions.
 			</p>
 		{/snippet}
 		{#snippet caveat()}
@@ -1393,218 +1397,225 @@
 
 	<VictimFigures data={artefact} {status} name={shortCountry} />
 
-	<section class="prompt-block">
-		<h2>Instructions and categories</h2>
-		<p class="quiet">
-			These are the instructions (the <em>prompt</em>) and category definitions used for this model
-			run. They document how the model was asked to classify passages. The version and content
-			identifier let you distinguish this run from later revisions.
-		</p>
-		<details class="data-table">
-			<summary>
-				<Icon icon={ChevronRight} />Show the prompt (<code>sha256:{shortSha}</code>)
-			</summary>
-			<pre>{artefact.prompt}</pre>
-		</details>
-		<details class="data-table referent-codebook">
-			<summary>
-				<Icon icon={ChevronRight} />Show the controlled referent list (version {listVersion},
-				{count(offered.length)} identifiers)
-			</summary>
-			<ScrollRegion label="Controlled referent list">
-				<table>
-					<thead>
-						<tr>
-							<th scope="col">Identifier</th>
-							<th scope="col">Definition</th>
-							<th scope="col">Occurrences</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each offered as entry (entry.id)}
+	<section class="prompt-block side-head">
+		<div>
+			<h2>Instructions and categories</h2>
+			<p class="quiet">
+				These are the instructions (the <em>prompt</em>) and category definitions used for this
+				model run. They document how the model was asked to classify passages. The version and
+				content identifier let you distinguish this run from later revisions.
+			</p>
+		</div>
+		<div>
+			<details class="data-table">
+				<summary>
+					<Icon icon={ChevronRight} />Show the prompt (<code>sha256:{shortSha}</code>)
+				</summary>
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex (It scrolls on its own, and a keyboard has to be able to scroll it.) -->
+				<pre tabindex="0" role="region" aria-label="Prompt text">{artefact.prompt}</pre>
+			</details>
+			<details class="data-table referent-codebook">
+				<summary>
+					<Icon icon={ChevronRight} />Show the controlled referent list (version {listVersion},
+					{count(offered.length)} identifiers)
+				</summary>
+				<ScrollRegion label="Controlled referent list">
+					<table>
+						<thead>
 							<tr>
-								<th scope="row">
-									{entry.label}<br /><code>{entry.id}</code>
-									{#if entry.retired}
-										<br /><span class="quiet">
-											Retired in version {entry.retired_in}{entry.superseded_by
-												? `; succeeded by ${referentLabel(entry.superseded_by)}`
-												: ''}
-										</span>
-									{/if}
-								</th>
-								<td>{entry.description}</td>
-								<td class="number">{count(instrumentOccurrences(artefact, entry))}</td>
+								<th scope="col">Identifier</th>
+								<th scope="col">Definition</th>
+								<th scope="col">Occurrences</th>
 							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</ScrollRegion>
-		</details>
+						</thead>
+						<tbody>
+							{#each offered as entry (entry.id)}
+								<tr>
+									<th scope="row">
+										{entry.label}<br /><code>{entry.id}</code>
+										{#if entry.retired}
+											<br /><span class="quiet">
+												Retired in version {entry.retired_in}{entry.superseded_by
+													? `; succeeded by ${referentLabel(entry.superseded_by)}`
+													: ''}
+											</span>
+										{/if}
+									</th>
+									<td>{entry.description}</td>
+									<td class="number">{count(instrumentOccurrences(artefact, entry))}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</ScrollRegion>
+			</details>
+		</div>
 	</section>
 
-	<section class="agreement">
+	<section class="agreement side-head">
 		<h2>Comparison with human coding</h2>
-		{#if !gold.hasAgreement && !gold.hasModelScores && !gold.hasComparisonScores}
-			<p class="quiet">
-				No human-reference comparisons are available yet. The sample contains {count(
-					gold.sampleSize
-				)} entries covering {count(gold.uniqueOccurrences)} distinct occurrences. Two readers are to code
-				each independently. Accuracy scores require agreed or adjudicated reference labels; the absence
-				of a score means accuracy has not been measured.
-			</p>
-		{:else}
-			<p class="quiet">
-				{count(gold.coded)} of {count(gold.sampleSize)} sampled occurrences carry a human verdict,
-				{count(gold.doubleCoded)} of them from both coders, with {count(gold.adjudicated)} adjudicated.
-			</p>
-			{#if gold.hasAgreement}
-				<h3>Between the two coders</h3>
-				<ScrollRegion label="Agreement between coders" tall>
-					<table>
-						<thead>
-							<tr>
-								<th scope="col">Field</th>
-								<th scope="col" class="num">Double-coded</th>
-								<th scope="col" class="num">Agreement</th>
-								<th scope="col" class="num">Kappa</th>
-								<th scope="col" class="num">PABAK</th>
-							</tr>
-						</thead>
-						<tbody>
-							{#each artefact.gold.human_agreement as row (row.field)}
-								<tr>
-									<th scope="row">{termLabel(row.field)}</th>
-									<td class="num">{count(row.n)}</td>
-									<td class="num">{row.observed === null ? '—' : percent(row.observed)}</td>
-									<td class="num">{row.kappa === null ? '—' : decimal(row.kappa)}</td>
-									<td class="num">{row.pabak === null ? '—' : decimal(row.pabak)}</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</ScrollRegion>
+		<div>
+			{#if !gold.hasAgreement && !gold.hasModelScores && !gold.hasComparisonScores}
 				<p class="quiet">
-					A dash means kappa is unavailable or withheld because one category accounts for more than
-					99% of a coder's labels. Observed agreement gives the share of identical decisions; PABAK
-					uses an equal-category chance baseline. These statistics make different assumptions, so
-					read them together with the counts.
+					No human-reference comparisons are available yet. The sample contains {count(
+						gold.sampleSize
+					)} entries covering {count(gold.uniqueOccurrences)} distinct occurrences. Two readers are to
+					code each independently. Accuracy scores require agreed or adjudicated reference labels; the
+					absence of a score means accuracy has not been measured.
 				</p>
-			{/if}
-			{#if gold.hasModelScores}
-				<h3>The published run against the human labels</h3>
+			{:else}
 				<p class="quiet">
-					These scores compare <code>{artefact.model.id}</code> with the human reference.
-					<strong>Left out</strong> reports unresolved coder disagreements excluded for that field, so
-					the evaluated subset may favour easier passages. Weighted F1 gives common categories more weight;
-					macro F1 weights equally the categories with at least twenty reference examples. A dash means
-					no score is available.
+					{count(gold.coded)} of {count(gold.sampleSize)} sampled occurrences carry a human verdict,
+					{count(gold.doubleCoded)} of them from both coders, with {count(gold.adjudicated)} adjudicated.
 				</p>
-				<ScrollRegion label="The published run against the human labels" tall>
-					<table>
-						<thead>
-							<tr>
-								<th scope="col">Field</th>
-								<th scope="col" class="num">Rows</th>
-								<th scope="col" class="num">Agreed</th>
-								<th scope="col" class="num">Macro F1</th>
-								<th scope="col" class="num">Weighted F1</th>
-								<th scope="col" class="num">Left out</th>
-								<th scope="col" class="num">Abstained</th>
-							</tr>
-						</thead>
-						<tbody>
-							{#each artefact.gold.model_vs_human as row (row.field)}
-								<tr>
-									<th scope="row">{termLabel(row.field)}</th>
-									<td class="num">{count(row.n)}</td>
-									<td class="num">{percent(row.accuracy)}</td>
-									<td class="num">{row.macro_f1 === null ? '—' : decimal(row.macro_f1)}</td>
-									<td class="num">{row.weighted_f1 === null ? '—' : decimal(row.weighted_f1)}</td>
-									<td class="num">
-										{row.excluded_share === null ? '—' : percent(row.excluded_share)}
-									</td>
-									<td class="num">{percent(row.abstention_rate)}</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</ScrollRegion>
-				<details class="data-table">
-					<summary><Icon icon={ChevronRight} />Scores for each category</summary>
-					<ScrollRegion label="Per class scores" tall>
+				{#if gold.hasAgreement}
+					<h3>Between the two coders</h3>
+					<ScrollRegion label="Agreement between coders" tall>
 						<table>
 							<thead>
 								<tr>
 									<th scope="col">Field</th>
-									<th scope="col">Class</th>
-									<th scope="col" class="num">Human examples</th>
-									<th scope="col" class="num">Model assignments</th>
-									<th scope="col" class="num">Correct assignments</th>
-									<th scope="col" class="num">Precision</th>
-									<th scope="col" class="num">Recall</th>
-									<th scope="col" class="num">F1</th>
+									<th scope="col" class="num">Double-coded</th>
+									<th scope="col" class="num">Agreement</th>
+									<th scope="col" class="num">Kappa</th>
+									<th scope="col" class="num">PABAK</th>
 								</tr>
 							</thead>
 							<tbody>
-								{#each artefact.gold.model_vs_human as field (field.field)}
-									{#each field.classes as row (row.label)}
-										<tr class:withheld={!row.measurable}>
-											<th scope="row">{termLabel(field.field)}</th>
-											<td>{positionLabel(row.label)}</td>
-											<td class="num">{count(row.support)}</td>
-											<td class="num">{count(row.predicted)}</td>
-											<td class="num">{count(row.correct)}</td>
-											<td class="num">{row.precision === null ? '—' : decimal(row.precision)}</td>
-											<td class="num">{row.recall === null ? '—' : decimal(row.recall)}</td>
-											<td class="num">{row.f1 === null ? '—' : decimal(row.f1)}</td>
-										</tr>
-									{/each}
+								{#each artefact.gold.human_agreement as row (row.field)}
+									<tr>
+										<th scope="row">{termLabel(row.field)}</th>
+										<td class="num">{count(row.n)}</td>
+										<td class="num">{row.observed === null ? '—' : percent(row.observed)}</td>
+										<td class="num">{row.kappa === null ? '—' : decimal(row.kappa)}</td>
+										<td class="num">{row.pabak === null ? '—' : decimal(row.pabak)}</td>
+									</tr>
 								{/each}
 							</tbody>
 						</table>
 					</ScrollRegion>
-				</details>
-			{/if}
-			{#if gold.hasComparisonScores}
-				<h3>The second model against the same human labels</h3>
-				<p class="quiet">
-					The second model is evaluated against the same human-reference sample. Compare sample
-					sizes and exclusions alongside the scores. Its classifications remain separate from the
-					main figures.
-				</p>
-				<ScrollRegion label="The second model against the same human labels" tall>
-					<table>
-						<thead>
-							<tr>
-								<th scope="col">Field</th>
-								<th scope="col" class="num">Rows</th>
-								<th scope="col" class="num">Agreed</th>
-								<th scope="col" class="num">Macro F1</th>
-								<th scope="col" class="num">Weighted F1</th>
-								<th scope="col" class="num">Left out</th>
-								<th scope="col" class="num">Abstained</th>
-							</tr>
-						</thead>
-						<tbody>
-							{#each artefact.gold.model_vs_human_comparison as row (row.field)}
+					<p class="quiet">
+						A dash means kappa is unavailable or withheld because one category accounts for more
+						than 99% of a coder's labels. Observed agreement gives the share of identical decisions;
+						PABAK uses an equal-category chance baseline. These statistics make different
+						assumptions, so read them together with the counts.
+					</p>
+				{/if}
+				{#if gold.hasModelScores}
+					<h3>The published run against the human labels</h3>
+					<p class="quiet">
+						These scores compare <code>{artefact.model.id}</code> with the human reference.
+						<strong>Left out</strong> reports unresolved coder disagreements excluded for that field,
+						so the evaluated subset may favour easier passages. Weighted F1 gives common categories more
+						weight; macro F1 weights equally the categories with at least twenty reference examples. A
+						dash means no score is available.
+					</p>
+					<ScrollRegion label="The published run against the human labels" tall>
+						<table>
+							<thead>
 								<tr>
-									<th scope="row">{termLabel(row.field)}</th>
-									<td class="num">{count(row.n)}</td>
-									<td class="num">{percent(row.accuracy)}</td>
-									<td class="num">{row.macro_f1 === null ? '—' : decimal(row.macro_f1)}</td>
-									<td class="num">{row.weighted_f1 === null ? '—' : decimal(row.weighted_f1)}</td>
-									<td class="num">
-										{row.excluded_share === null ? '—' : percent(row.excluded_share)}
-									</td>
-									<td class="num">{percent(row.abstention_rate)}</td>
+									<th scope="col">Field</th>
+									<th scope="col" class="num">Rows</th>
+									<th scope="col" class="num">Agreed</th>
+									<th scope="col" class="num">Macro F1</th>
+									<th scope="col" class="num">Weighted F1</th>
+									<th scope="col" class="num">Left out</th>
+									<th scope="col" class="num">Abstained</th>
 								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</ScrollRegion>
+							</thead>
+							<tbody>
+								{#each artefact.gold.model_vs_human as row (row.field)}
+									<tr>
+										<th scope="row">{termLabel(row.field)}</th>
+										<td class="num">{count(row.n)}</td>
+										<td class="num">{percent(row.accuracy)}</td>
+										<td class="num">{row.macro_f1 === null ? '—' : decimal(row.macro_f1)}</td>
+										<td class="num">{row.weighted_f1 === null ? '—' : decimal(row.weighted_f1)}</td>
+										<td class="num">
+											{row.excluded_share === null ? '—' : percent(row.excluded_share)}
+										</td>
+										<td class="num">{percent(row.abstention_rate)}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</ScrollRegion>
+					<details class="data-table">
+						<summary><Icon icon={ChevronRight} />Scores for each category</summary>
+						<ScrollRegion label="Per class scores" tall>
+							<table>
+								<thead>
+									<tr>
+										<th scope="col">Field</th>
+										<th scope="col">Class</th>
+										<th scope="col" class="num">Human examples</th>
+										<th scope="col" class="num">Model assignments</th>
+										<th scope="col" class="num">Correct assignments</th>
+										<th scope="col" class="num">Precision</th>
+										<th scope="col" class="num">Recall</th>
+										<th scope="col" class="num">F1</th>
+									</tr>
+								</thead>
+								<tbody>
+									{#each artefact.gold.model_vs_human as field (field.field)}
+										{#each field.classes as row (row.label)}
+											<tr class:withheld={!row.measurable}>
+												<th scope="row">{termLabel(field.field)}</th>
+												<td>{positionLabel(row.label)}</td>
+												<td class="num">{count(row.support)}</td>
+												<td class="num">{count(row.predicted)}</td>
+												<td class="num">{count(row.correct)}</td>
+												<td class="num">{row.precision === null ? '—' : decimal(row.precision)}</td>
+												<td class="num">{row.recall === null ? '—' : decimal(row.recall)}</td>
+												<td class="num">{row.f1 === null ? '—' : decimal(row.f1)}</td>
+											</tr>
+										{/each}
+									{/each}
+								</tbody>
+							</table>
+						</ScrollRegion>
+					</details>
+				{/if}
+				{#if gold.hasComparisonScores}
+					<h3>The second model against the same human labels</h3>
+					<p class="quiet">
+						The second model is evaluated against the same human-reference sample. Compare sample
+						sizes and exclusions alongside the scores. Its classifications remain separate from the
+						main figures.
+					</p>
+					<ScrollRegion label="The second model against the same human labels" tall>
+						<table>
+							<thead>
+								<tr>
+									<th scope="col">Field</th>
+									<th scope="col" class="num">Rows</th>
+									<th scope="col" class="num">Agreed</th>
+									<th scope="col" class="num">Macro F1</th>
+									<th scope="col" class="num">Weighted F1</th>
+									<th scope="col" class="num">Left out</th>
+									<th scope="col" class="num">Abstained</th>
+								</tr>
+							</thead>
+							<tbody>
+								{#each artefact.gold.model_vs_human_comparison as row (row.field)}
+									<tr>
+										<th scope="row">{termLabel(row.field)}</th>
+										<td class="num">{count(row.n)}</td>
+										<td class="num">{percent(row.accuracy)}</td>
+										<td class="num">{row.macro_f1 === null ? '—' : decimal(row.macro_f1)}</td>
+										<td class="num">{row.weighted_f1 === null ? '—' : decimal(row.weighted_f1)}</td>
+										<td class="num">
+											{row.excluded_share === null ? '—' : percent(row.excluded_share)}
+										</td>
+										<td class="num">{percent(row.abstention_rate)}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</ScrollRegion>
+				{/if}
 			{/if}
-		{/if}
+		</div>
 	</section>
 </article>
 
@@ -1653,7 +1664,7 @@
 	}
 
 	.governing {
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		line-height: 1.55;
@@ -1740,7 +1751,7 @@
 	.disclosure,
 	.refusal,
 	.quiet {
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-3);
@@ -1754,7 +1765,7 @@
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--state-bad);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 	}
 
 	/* ---- the quotations ---------------------------------------------------- */
@@ -1787,6 +1798,28 @@
 		border-top: var(--hair) solid var(--rule);
 	}
 
+	/* The quotation and the model's reading of it, side by side: the record on
+	   the left with the way into it, the analysis on the right. The source order
+	   is the reading order, and it is what a narrow window stacks. */
+	@media (min-width: 64rem) {
+		.quotations li {
+			display: grid;
+			grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+			grid-template-rows: auto auto 1fr;
+			column-gap: var(--sp-7);
+			align-items: start;
+		}
+
+		.quotations .line {
+			grid-column: 1 / -1;
+		}
+
+		.quotations .analysis {
+			grid-column: 2;
+			grid-row: 2 / span 2;
+		}
+	}
+
 	.line {
 		display: flex;
 		flex-wrap: wrap;
@@ -1810,7 +1843,6 @@
 		font-family: var(--sans);
 		font-size: var(--step-0);
 		line-height: 1.55;
-		max-width: var(--measure);
 	}
 
 	.labels {
@@ -1892,7 +1924,6 @@
 	/* Set like the model's evidence span below it, which is the other place a row
 	   says something about its own labels rather than about the record. */
 	.second-reading {
-		max-width: var(--measure);
 		margin: 0 0 var(--sp-3);
 		padding-top: var(--sp-2);
 		border-top: var(--hair) solid var(--rule);
@@ -1960,6 +1991,7 @@
 
 	.filter .quiet {
 		flex-basis: 100%;
+		max-width: none;
 		margin: 0;
 	}
 
@@ -1969,7 +2001,6 @@
 		display: grid;
 		grid-template-columns: auto 1fr;
 		gap: var(--sp-1) var(--sp-2);
-		max-width: var(--measure);
 		margin: 0 0 var(--sp-3);
 		font-family: var(--sans);
 		font-size: var(--step--1);
@@ -1984,8 +2015,11 @@
 		margin: 0;
 	}
 
+	.schema-fields .prose {
+		grid-column: 1 / -1;
+	}
+
 	.span {
-		max-width: var(--measure);
 		margin: 0 0 var(--sp-3);
 		font-family: var(--sans);
 		font-size: var(--step--1);
@@ -2110,7 +2144,7 @@
 	}
 
 	.milestone[data-milestone='asserts'] {
-		box-shadow: inset 0 -2px 0 var(--ink);
+		box-shadow: inset 0 -2px 0 var(--reg-contentious);
 	}
 
 	.milestone[data-milestone='rejects'] {
@@ -2305,18 +2339,25 @@
 	}
 
 	/* The prompt as it was sent, behind a hairline rather than on a panel: a
-	   sunk ground here would read as a card, and the page has none. */
+	   sunk ground here would read as a card, and the page has none. Its source is
+	   wrapped by hand at about 93 characters, so a wider box alone changes
+	   nothing: at label size those lines fill the eight columns it stands in.
+	   Where the box is narrower the lines wrap, and it only ever scrolls down. */
 	pre {
 		margin: var(--sp-3) 0 0;
 		padding: 0 0 0 var(--sp-3);
-		max-height: 28rem;
+		max-height: max(28rem, 70vh);
 		overflow: auto;
 		border-left: var(--hair) solid var(--ink);
 		font-family: var(--mono);
-		font-size: var(--step--2);
-		line-height: 1.6;
+		font-size: var(--step--1);
+		line-height: 1.5;
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
+	}
+
+	.prompt-block .data-table:first-child {
+		margin-top: 0;
 	}
 
 	.sr-only {

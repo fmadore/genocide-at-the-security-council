@@ -280,7 +280,7 @@
 	.head h2 {
 		margin: 0 0 0.15em;
 		font-size: var(--step-3);
-		max-width: 40rem;
+		max-width: var(--measure);
 	}
 
 	.title-row {
@@ -471,16 +471,6 @@
 		}
 	}
 
-	@media (min-width: 64rem) {
-		.note {
-			grid-column: span 5;
-		}
-
-		.note + .note {
-			grid-column: 7 / span 5;
-		}
-	}
-
 	.more summary {
 		cursor: pointer;
 		list-style: none;
@@ -510,7 +500,7 @@
 
 	.more .prose {
 		margin-top: var(--sp-2);
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 	}
 
 	.label {

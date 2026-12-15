@@ -256,7 +256,7 @@
 		margin: var(--sp-3) 0 0;
 		padding: 0;
 		list-style: none;
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-2);
@@ -273,7 +273,7 @@
 
 	.warning {
 		margin: var(--sp-2) 0 0;
-		max-width: var(--measure);
+		max-width: var(--measure-notes);
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		color: var(--ink-3);

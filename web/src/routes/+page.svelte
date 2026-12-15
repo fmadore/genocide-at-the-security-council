@@ -364,7 +364,7 @@
 
 	<Contents figures={FIGURES} />
 
-	<section class="finding">
+	<section class="finding side-head">
 		<h2>Counts and speech volume</h2>
 		<p>
 			The records contain {count(Math.max(...(genocide.occurrences ?? [])))} occurrences in {loudest},
@@ -441,7 +441,7 @@
 		</details>
 	</Figure>
 
-	<section class="finding">
+	<section class="finding side-head">
 		<h2>Testing for a change</h2>
 		<p>
 			{#if rateInference?.accepted}The test for <em>{measureLabel(headline)}</em> identifies {rateInference.label}
@@ -669,12 +669,15 @@
 	}
 
 	.finding {
-		max-width: var(--measure);
 		margin: 0 0 var(--sp-4);
 	}
 
 	.finding h2 {
 		margin-bottom: 0.25em;
+	}
+
+	.finding p {
+		max-width: var(--measure);
 	}
 
 	.onward {
