@@ -19,6 +19,13 @@
  * `minimum_occurrences`, on the rule every other share on this page follows:
  * the counts are drawn at every denominator, the share only where it can carry
  * a reading.
+ *
+ * **Disagreement is counted on any compared label, not only on the case.** The
+ * artefact's `contested` is an occurrence the comparison run labelled
+ * differently in at least one field, so a cell's count never says that the
+ * second model placed those occurrences in another case. Without a comparison
+ * run the plan carries null rather than zeros: nothing compared is not
+ * agreement.
  */
 
 import { CONCORDANCE_DEFAULTS, concordanceParams } from './concordance';
@@ -35,11 +42,18 @@ export interface TimelineSeries {
 	label: string;
 	/** One count per year in `years`, zeros included. */
 	counts: number[];
+	/**
+	 * How many of each year's `counts` the comparison run labelled differently in
+	 * any field, or null where no comparison run was made.
+	 */
+	contested: number[] | null;
 	total: number;
 }
 
 export interface TimelinePlan {
 	years: number[];
+	/** Whether a comparison run was made, so whether `contested` is there to show. */
+	compared: boolean;
 	/** The leading cases in order of total, then the pooled remainder last. */
 	series: TimelineSeries[];
 	/**
@@ -60,9 +74,11 @@ export interface TimelinePlan {
 export function timelinePlan(data: Usage, leading = 7): TimelinePlan {
 	const minimum = data.minimum_occurrences;
 	const years = data.timeline.years.map((row) => row.year);
+	const compared = data.comparison.state === 'computed';
 	if (!years.length) {
 		return {
 			years,
+			compared,
 			series: [],
 			pooled: [],
 			eligible: [],
@@ -90,15 +106,20 @@ export function timelinePlan(data: Usage, leading = 7): TimelinePlan {
 
 	const blank = () => years.map(() => 0);
 	const counts = new Map(chosen.map((id) => [id, blank()]));
+	const contested = new Map(chosen.map((id) => [id, blank()]));
 	const rest = blank();
+	const restContested = blank();
 	const pooled: { label: string; count: number }[][] = years.map(() => []);
 	for (const cell of data.timeline.cells) {
 		if (!isCase(cell.referent)) continue;
 		const at = index.get(cell.year);
 		if (at === undefined) continue;
-		if (picked.has(cell.referent)) counts.get(cell.referent)![at]! += cell.count;
-		else {
+		if (picked.has(cell.referent)) {
+			counts.get(cell.referent)![at]! += cell.count;
+			contested.get(cell.referent)![at]! += cell.contested;
+		} else {
 			rest[at]! += cell.count;
+			restContested[at]! += cell.contested;
 			pooled[at]!.push({
 				label: referents.get(cell.referent)?.label ?? cell.referent,
 				count: cell.count
@@ -114,17 +135,25 @@ export function timelinePlan(data: Usage, leading = 7): TimelinePlan {
 			id,
 			label: referents.get(id)?.label ?? id,
 			counts: values,
+			contested: compared ? contested.get(id)! : null,
 			total: values.reduce((a, b) => a + b, 0)
 		};
 	});
 	const restTotal = rest.reduce((a, b) => a + b, 0);
 	if (restTotal)
-		series.push({ id: OTHER_CASES, label: 'Other cases', counts: rest, total: restTotal });
+		series.push({
+			id: OTHER_CASES,
+			label: 'Other cases',
+			counts: rest,
+			contested: compared ? restContested : null,
+			total: restTotal
+		});
 
 	const eligible = data.timeline.years.map((row) => row.eligible);
 	const noCase = data.timeline.years.map((row) => row.concrete_case.no ?? 0);
 	return {
 		years,
+		compared,
 		series,
 		pooled,
 		eligible,
