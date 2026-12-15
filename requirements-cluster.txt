@@ -18,11 +18,10 @@
 # Ranges verified against PyPI on 3 September 2026. The lower bound of each is the
 # current release at the time it was last set, so a fresh install gets a recent
 # one and a rebuild a year from now does not silently jump a major.
-# huggingface_hub is the one held back on purpose; see the note below it.
 
 # --- Embedding (step 06) ---------------------------------------------------
 torch>=2.15.0,<3
-transformers>=5.26.0,<6
+transformers>=5.27.1,<6
 # 6.0 fixes, in its own words, a class of silent scoring bugs caused by half
 # precision, and 06 encodes in bfloat16, so the major was held below 6 until a run
 # showed whether it moves the vectors. It does not. Slurm job 824308 (11 October
@@ -34,14 +33,14 @@ transformers>=5.26.0,<6
 sentence-transformers>=6.3.0,<7
 accelerate>=1.16.0,<2
 # Used directly by scripts/lib/download_models.py, not only via transformers.
-# Held below 2: sentence-transformers 6.1.0, the latest on 11 October 2026,
-# requires huggingface_hub<2. Lift it when sentence-transformers allows 2.
-huggingface_hub>=1.33.0,<2
+# transformers has required 2.4 or later since 5.25, and sentence-transformers
+# 6.3.0 accepts 2 (checked against PyPI on 15 December 2026).
+huggingface_hub>=2.4.0,<3
 
 # --- Topics (step 07) ------------------------------------------------------
 # scikit-learn provides NMF, TF-IDF and — since 1.3 — HDBSCAN, so the separate
 # `hdbscan` package with its compiled extension is not needed.
-scikit-learn>=1.9.1,<2
+scikit-learn>=1.10.0,<2
 umap-learn>=0.5.12,<0.6
 # Only for 07's 2D projection diagnostic — the PNGs that show what a thematic
 # map would look like, so that the purity numbers beside them can refuse it. It
@@ -62,5 +61,5 @@ matplotlib>=3.11.2,<4
 # exact artefact is named in this file and a compute node with no internet can
 # still have it. spaCy 3.8 pairs with model version 3.8.0 (the upstream
 # compatibility table is the authority; re-check it when bumping spaCy).
-spacy>=3.8.18,<4
+spacy>=3.8.21,<4
 en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl

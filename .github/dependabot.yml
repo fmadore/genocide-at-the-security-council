@@ -12,14 +12,6 @@ updates:
       python:
         patterns: ['*']
     ignore:
-      # sentence-transformers 6.1.0 requires huggingface_hub<2, so a range of 2 or
-      # more in requirements-cluster.txt cannot install. CI does not install that
-      # file and would pass anyway; the failure would surface only in
-      # setup_env.sh on the cluster. Remove this once sentence-transformers
-      # accepts huggingface_hub 2.
-      # Dependabot names it in normalised form, as its pull requests do.
-      - dependency-name: huggingface-hub
-        versions: ['>=2']
       # umap-learn 0.6 replaced the init and optimizer pipelines and dropped
       # fastmath from the layout code, so the published semantic map and topic
       # projections would not reproduce. Lift this deliberately, alongside a
