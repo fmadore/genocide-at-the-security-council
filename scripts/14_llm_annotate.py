@@ -32,6 +32,8 @@ import json
 import os
 import re
 import sys
+import urllib.error
+import urllib.request
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
@@ -82,15 +84,90 @@ class ResponseTruncated(ValueError):
 # --- The API, kept behind functions so the import stays lazy -----------------
 
 
-def client(timeout: float = 3600.0):
-    """A protocol client for the vLLM Responses endpoint.
+class _JsonResponse:
+    """Thin wrapper matching the OpenAI SDK's `.model_dump(mode="json")` contract."""
 
-    Imported lazily so the deterministic pipeline and CI do not install the
-    optional SDK.  vLLM requires an API-key-shaped value in the OpenAI client,
-    but the loopback server does not authenticate it.
-    Allow an hour for the largest 65,536-token output: at the measured H100
-    rate, maximum reasoning can legitimately exceed the old 15-minute timeout.
+    def __init__(self, payload: dict[str, object]) -> None:
+        self._payload = payload
+
+    def model_dump(self, *, mode: str = "json") -> dict[str, object]:
+        return self._payload
+
+
+class _OllamaResponses:
+    def __init__(self, base_url: str, timeout: float) -> None:
+        self._url = base_url.rstrip("/") + "/responses"
+        self._timeout = timeout
+
+    def create(self, **kwargs: object) -> _JsonResponse:
+        body = dict(kwargs)
+        extra = body.pop("extra_body", None)
+        if isinstance(extra, dict):
+            body.update(extra)
+        # Ollama's /v1/responses reads `reasoning.effort` rather than vLLM's
+        # `chat_template_kwargs`. Translate boolean thinking (`enable_thinking`,
+        # used by Gemma 4) and `reasoning_effort` so both profiles work identically.
+        ctk = body.pop("chat_template_kwargs", None)
+        if isinstance(ctk, dict) and "reasoning" not in body:
+            if "enable_thinking" in ctk:
+                body["reasoning"] = {"effort": "high" if ctk["enable_thinking"] else "none"}
+            elif "reasoning_effort" in ctk:
+                body["reasoning"] = {"effort": ctk["reasoning_effort"]}
+        data = json.dumps(body).encode("utf-8")
+        req = urllib.request.Request(
+            self._url,
+            data=data,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self._timeout) as response:
+                return _JsonResponse(json.load(response))
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace")[:400]
+            raise RuntimeError(f"HTTP {error.code} from {self._url}: {detail}") from error
+
+
+class _OllamaClient:
+    """Stdlib HTTP client for Ollama's `/v1/responses` endpoint (needs no `openai` SDK)."""
+
+    def __init__(self, base_url: str, timeout: float = 3600.0) -> None:
+        self.responses = _OllamaResponses(base_url, timeout)
+
+
+def backend_name() -> str:
+    """Return `'vllm'` or `'ollama'` from the environment; refuse missing or ambiguous routes."""
+    has_vllm = bool(os.environ.get("VLLM_BASE_URL"))
+    has_ollama = bool(os.environ.get("OLLAMA_BASE_URL"))
+    if has_vllm and has_ollama:
+        console.fail(
+            "Both VLLM_BASE_URL and OLLAMA_BASE_URL are set",
+            ["unset one so the run records an unambiguous backend"],
+        )
+    if has_ollama:
+        return "ollama"
+    if has_vllm:
+        return "vllm"
+    console.fail(
+        "VLLM_BASE_URL is not set (and OLLAMA_BASE_URL is not set)",
+        [
+            "start vLLM (scripts/cluster/submit_annotate.sh) or Ollama (scripts/run_mac_annotate.py)",
+            "export its OpenAI-compatible /v1 URL; never put the route on the command line",
+        ],
+    )
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
+def client(timeout: float = 3600.0):
+    """A protocol client for the vLLM or Ollama Responses endpoint.
+
+    For vLLM, imported lazily so the deterministic pipeline and CI do not install
+    the optional SDK. For Ollama, uses the standard library against
+    `OLLAMA_BASE_URL` so the byte-locked environment needs no overlay at all.
+    Allow an hour for the largest 65,536-token output.
     """
+    if os.environ.get("OLLAMA_BASE_URL") and not os.environ.get("VLLM_BASE_URL"):
+        return _OllamaClient(os.environ["OLLAMA_BASE_URL"], timeout=timeout)
     from openai import OpenAI
 
     return OpenAI(base_url=os.environ["VLLM_BASE_URL"], api_key="not-used", timeout=timeout)
@@ -124,6 +201,25 @@ def output_text(body: dict[str, object]) -> str:
     if not chunks:
         raise ValueError(f"no text output (status {status or 'unknown'})")
     return "".join(chunks)
+
+
+def reasoning_chars(body: dict[str, object]) -> int:
+    """Characters emitted inside explicit `reasoning` output items, or zero.
+
+    Measured directly from the response body, never estimated. Ollama's
+    `/v1/responses` returns the reasoning trace in `output[].summary[].text`
+    while currently reporting `output_tokens_details.reasoning_tokens: 0`; the
+    reasoning probe records this beside `reasoning_tokens` so it can still
+    verify that a ladder climbs without fabricating a token count.
+    """
+    total = 0
+    for item in body.get("output") or []:
+        if not isinstance(item, dict) or item.get("type") != "reasoning":
+            continue
+        for entry in item.get("summary") or []:
+            if isinstance(entry, dict) and isinstance(entry.get("text"), str):
+                total += len(entry["text"])
+    return total
 
 
 def usage_of(body: dict[str, object]) -> dict[str, int]:
@@ -315,6 +411,8 @@ def harvest(
 
 def runtime_record(args: argparse.Namespace) -> dict[str, object]:
     """The self-hosted facts required to reproduce a new run."""
+    if os.environ.get("OLLAMA_BASE_URL") and not os.environ.get("VLLM_BASE_URL"):
+        return _ollama_runtime_record(args)
     required = {
         "model_revision": "VLLM_MODEL_REVISION",
         "vllm_version": "VLLM_VERSION",
@@ -372,6 +470,53 @@ def runtime_record(args: argparse.Namespace) -> dict[str, object]:
     }
 
 
+def _ollama_runtime_record(args: argparse.Namespace) -> dict[str, object]:
+    """The Ollama server and weight digest facts required to reproduce a Mac/local run."""
+    required = {
+        "model_digest": "OLLAMA_MODEL_DIGEST",
+        "ollama_version": "OLLAMA_VERSION",
+        "runner": "OLLAMA_RUNNER",
+        "quantization": "OLLAMA_QUANTIZATION",
+        "context_length": "OLLAMA_CONTEXT_LENGTH",
+    }
+    absent = [variable for variable in required.values() if not os.environ.get(variable)]
+    if absent:
+        console.fail(
+            "The Ollama runtime record is incomplete",
+            [f"missing {', '.join(absent)}", "use scripts/run_mac_annotate.py"],
+        )
+    values = {key: os.environ[variable] for key, variable in required.items()}
+    digest = values["model_digest"].removeprefix("sha256:")
+    if len(digest) != 64 or any(character not in "0123456789abcdefABCDEF" for character in digest):
+        console.fail("OLLAMA_MODEL_DIGEST must be a full 64-character SHA-256 hex digest")
+    return {
+        "route": "ollama-responses",
+        "served_model": args.model,
+        "model_digest": digest.lower(),
+        "quantization": values["quantization"],
+        "ollama_version": values["ollama_version"],
+        "runner": values["runner"],
+        "environments": {
+            "annotator": "locked",
+            "server": "ollama",
+        },
+        "hardware": {
+            "accelerator": os.environ.get("OLLAMA_HARDWARE") or "unspecified",
+        },
+        "serving": {
+            "context_length": int(values["context_length"]),
+            "prefix_caching": True,
+        },
+        "reasoning": {
+            "parameter": "enable_thinking" if args.reasoning_location == "enable_thinking" else "reasoning_effort",
+            "value": args.reasoning_effort == "high" if args.reasoning_location == "enable_thinking" else args.reasoning_effort,
+            "location": "chat_template_kwargs" if args.reasoning_location == "enable_thinking" else args.reasoning_location,
+        },
+        "sampling": {"temperature": args.temperature, "top_p": args.top_p},
+        "max_output_tokens": MAX_OUTPUT_TOKENS,
+    }
+
+
 # --- Orchestration -----------------------------------------------------------
 
 
@@ -393,14 +538,7 @@ def _run(args: argparse.Namespace) -> None:
         console.fail("sampling values are invalid", ["temperature must be >= 0 and top-p in (0, 1]"])
     if args.smoke and args.limit is None:
         console.fail("--smoke requires --limit", ["a smoke run must never cover the full corpus"])
-    if "VLLM_BASE_URL" not in os.environ:
-        console.fail(
-            "VLLM_BASE_URL is not set",
-            [
-                "start the pinned vLLM server before running this step",
-                "export its OpenAI-compatible /v1 URL; never put the route on the command line",
-            ],
-        )
+    mode = backend_name()
 
     directory = (SMOKE_RUNS if args.smoke else RUNS) / args.run_id
     paths = {
@@ -558,7 +696,6 @@ def _run(args: argparse.Namespace) -> None:
     written = len(rows)
     evidence_invalid = sum(1 for row in rows if not row.get("evidence_valid"))
     evidence_relocated = sum(1 for row in rows if row.get("evidence_relocated"))
-    mode = "vllm"
     source_commit = artifacts.git_commit(ROOT)
     pass_id = (
         f"{os.environ.get('SLURM_JOB_ID', 'local')}-"

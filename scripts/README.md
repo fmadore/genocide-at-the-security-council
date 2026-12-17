@@ -49,7 +49,7 @@ and compares their analytical values with `tests/golden/`. Leave them unset othe
 | 11 | `11_countries.py` | `speeches_flagged.parquet`; `config/entities.csv` for optional geography only | `derived/countries/countries.json` | ✅ |
 | 12 | `12_speaker_keyness.py` | `speeches_flagged.parquet`, `config/stopwords.txt` | `derived/countries/speaker_keyness.json` | ✅ |
 | 13 | `13_gold_sample.py` | `speeches_norm.parquet`, `config/lexicon.yml`, `config/lexicon.counts.json`, `annotations/genocide/`, `model_annotations/genocide/` | `data/interim/genocide_gold_*.csv`, including the blinded `packet` and the `design` | ✅ |
-| 14 | `14_llm_annotate.py` | `speeches_norm.parquet`, prompt, a local vLLM Responses endpoint | `model_annotations/genocide/runs/<id>/` | ✋ scheduled, experimental |
+| 14 | `14_llm_annotate.py` | `speeches_norm.parquet`, prompt, a local vLLM or Ollama Responses endpoint | `model_annotations/genocide/runs/<id>/` | ✋ scheduled, experimental |
 | 15 | `15_usage.py` | `model_annotations/genocide/`, `annotations/genocide/`, `speeches_norm.parquet`, the gold design | `derived/usage/*.json`, `data/interim/genocide_first_events.csv` | 🧪 experimental |
 | 17 | `17_frames.py` | `speeches_flagged.parquet`, `config/lexicon.yml`, `model_annotations/genocide/` | `derived/frames/*.json` | ✅ |
 | 18 | `18_lexical_robustness.py` | `speeches_flagged.parquet`, `config/stopwords.txt`; with `--lemma-layer`, a validated 10 layer | `derived/lexical_robustness/`, or `derived/lexical_robustness_lemma/` | 🔬 diagnostic, `make robustness` |
@@ -60,6 +60,7 @@ and compares their analytical values with `tests/golden/`. Leave them unset othe
 | — | `export_web.py` | `derived/{series,lexical,kwic,countries,usage,frames,actor_year,semantic}/` | `web/static/data/` | ✅ |
 | — | `score_intrusion.py` | `derived/topics/intrusion_{task,key}.csv` | `derived/topics/intrusion_score.json` | 🔬 after a human |
 | — | `probe_sampling.py` | the prompt, the population, a local vLLM endpoint | `data/interim/model_annotation_sampling/<id>/sampling.json` | 🖥️ before a run |
+| — | `run_mac_annotate.py` | `speeches_norm.parquet`, local or SSH-tunnelled Ollama | `data/interim/model_annotation_probes/<id>/`, `model_annotations/genocide/runs/<id>/` | 🖥️ Mac Ollama runner |
 
 **06, 07 and 10 are not part of the release pipeline.** They need the extra dependencies in
 [`../requirements-cluster.txt`](../requirements-cluster.txt) — and, for 06, a GPU — and they
@@ -185,6 +186,26 @@ UNSC_ANNOTATION_MODEL=qwen4 UNSC_RUN_ID=<date>-qwen4-smoke \
 
 The vLLM recipe lists the H100 as supported, not verified, and the wheel is built for
 CUDA 13.2; the smoke job is where either would fail.
+
+#### Running step 14 on a local Mac (Ollama)
+
+Instead of Festus/vLLM, step 14 also runs against Ollama's `/v1/responses` endpoint via
+[`run_mac_annotate.py`](run_mac_annotate.py) using only the repository's locked Python
+environment (no `openai` overlay and no vLLM environment). It runs directly on macOS
+(`http://localhost:11434`, or `--local`) or from another machine through an SSH tunnel
+defined in your own `~/.ssh/config` (`LocalForward 11435 127.0.0.1:11434`, named with
+`--ssh-host` or `UNSC_OLLAMA_SSH`), checks the corpus and context window, runs the
+reasoning ladder probe (`probe_reasoning.py`) and step 14, records the model's
+64-character SHA-256 weight digest, Ollama version, runner and quantisation in
+`manifest.json`, and unloads the model (`keep_alive: 0`) on exit:
+
+```bash
+python scripts/run_mac_annotate.py --ssh-host <alias> --list-models
+python scripts/run_mac_annotate.py --ssh-host <alias> --profile qwen4 --run-id <date>-qwen4-mac-smoke --limit 3 --smoke
+python scripts/run_mac_annotate.py --ssh-host <alias> --profile qwen4 --run-id <date>-qwen4-mac
+# On macOS itself, omit --ssh-host (connects directly to localhost:11434).
+# Other built-in profiles: gemma (gemma4:31b), gemma4-26b (gemma4:26b).
+```
 
 15 then computes where the two instruments disagree — per-field agreement with PABAK
 beside a withheld kappa, the per-referent cross-instrument F1, Krippendorff's α under MASI

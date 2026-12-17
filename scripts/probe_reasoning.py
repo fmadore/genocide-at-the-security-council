@@ -7,13 +7,15 @@ model annotation and never input to a published figure.
 
 The speeches are the first `--speeches` genocide-bearing speeches in corpus
 order, from a pool that holds `--spares` more. A speech whose answer is cut
-off at the output limit at any level is skipped, recorded under `skipped`
-with the level, and the next in the pool takes its place; any other invalid
-answer still stops the probe. Gemma, thinking at temperature 0, can reason
-until the limit on one particular text (on v6.0's SC00211-01-007, the first in
-the corpus, it did): that says something about the speech, which the run then
-records as a failure, not about whether the ladder works. The pool, not the
-speeches that were answered, is what the probe's identity and step 14 bind.
+off at the output limit or fails response validation at any level is skipped,
+recorded under `skipped` with the level and reason, and the next in the pool
+takes its place; if fewer than `--speeches` pass validation across every level,
+the probe fails. Gemma, thinking at temperature 0, can reason until the limit
+on one particular text (on v6.0's SC00211-01-007, the first in the corpus, it
+did), and other models can fail a codebook check on a single speech at a low
+reasoning level: that says something about the speech, which step 14 records as
+a failure, not about whether the ladder works. The pool, not the speeches that
+were answered, is what the probe's identity and step 14 bind.
 """
 
 from __future__ import annotations
@@ -136,37 +138,48 @@ def run(args: argparse.Namespace) -> None:
             usage = step.usage_of(response)
             try:
                 text = step.output_text(response)
-            except step.ResponseTruncated as error:
-                console.warn(f"{speech.custom_id} cut off at {level}; the next speech takes its place")
-                skipped.append({"custom_id": speech.custom_id, "level": level, "reason": str(error),
-                                "output_tokens": usage["output_tokens"]})
+                llm.validate_response(
+                    text,
+                    ordinals=[item.ordinal for item in speech.occurrences],
+                    referents=referents,
+                    sentences=(
+                        len(sentence_spans(speech.body))
+                        if prompts.SENTENCE_EVIDENCE in pack.constraints
+                        else 0
+                    ),
+                )
+            except (step.ResponseTruncated, ValueError, KeyError) as error:
+                console.warn(
+                    f"{speech.custom_id} failed at {level} ({error}); the next speech takes its place"
+                )
+                skipped.append(
+                    {
+                        "custom_id": speech.custom_id,
+                        "level": level,
+                        "reason": str(error),
+                        "output_tokens": usage["output_tokens"],
+                    }
+                )
                 break
-            llm.validate_response(
-                text,
-                ordinals=[item.ordinal for item in speech.occurrences],
-                referents=referents,
-                sentences=(
-                    len(sentence_spans(speech.body))
-                    if prompts.SENTENCE_EVIDENCE in pack.constraints
-                    else 0
-                ),
-            )
-            answered.append(
-                {
-                    "level": level,
-                    "custom_id": speech.custom_id,
-                    "latency_seconds": round(elapsed, 3),
-                    "reasoning_tokens": usage["reasoning_tokens"],
-                    "output_tokens": usage["output_tokens"],
-                }
-            )
+            obs: dict[str, object] = {
+                "level": level,
+                "custom_id": speech.custom_id,
+                "latency_seconds": round(elapsed, 3),
+                "reasoning_tokens": usage["reasoning_tokens"],
+                "output_tokens": usage["output_tokens"],
+            }
+            if hasattr(step, "reasoning_chars"):
+                chars = step.reasoning_chars(response)
+                if chars:
+                    obs["reasoning_chars"] = chars
+            answered.append(obs)
         else:
             observations.extend(answered)
             used.append(speech.custom_id)
     if len(used) < args.speeches:
         console.fail(
-            f"only {len(used)} of {args.speeches} probe speeches were answered without being cut off",
-            [f"{item['custom_id']} at {item['level']}" for item in skipped],
+            f"only {len(used)} of {args.speeches} probe speeches passed validation across every level",
+            [f"{item['custom_id']} at {item['level']}: {item['reason']}" for item in skipped],
         )
 
     assessment = probes.assess_ladder(observations, levels)
