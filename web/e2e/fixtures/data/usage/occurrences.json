@@ -38,7 +38,8 @@
 			"evidence_quote": "We warned that genocide could occur.",
 			"evidence_valid": true,
 			"contested": [],
-			"alt": null
+			"alt": null,
+			"alts": {}
 		},
 		{
 			"id": "SC07000-01-001#2",
@@ -66,6 +67,16 @@
 				"speaker_position": "reports_without_position",
 				"function": "accusation_or_qualification",
 				"referent": "rwanda_1994"
+			},
+			"alts": {
+				"2026-09-06-gemini-v1": {
+					"verdict": "true_positive",
+					"quotation": "attributed_or_reported",
+					"concrete_case": "yes",
+					"speaker_position": "reports_without_position",
+					"function": "accusation_or_qualification",
+					"referent": "rwanda_1994"
+				}
 			}
 		},
 		{
@@ -94,6 +105,16 @@
 				"speaker_position": "rejects",
 				"function": "accusation_or_qualification",
 				"referent": "genocide_convention_law"
+			},
+			"alts": {
+				"2026-09-06-gemini-v1": {
+					"verdict": "true_positive",
+					"quotation": "not_quoted",
+					"concrete_case": "yes",
+					"speaker_position": "rejects",
+					"function": "accusation_or_qualification",
+					"referent": "genocide_convention_law"
+				}
 			}
 		},
 		{
@@ -116,7 +137,8 @@
 			"evidence_quote": "the word genocide remains contested",
 			"evidence_valid": true,
 			"contested": [],
-			"alt": null
+			"alt": null,
+			"alts": {}
 		}
 	]
 }

@@ -1037,6 +1037,10 @@ def _run(args: argparse.Namespace) -> None:
                 if speech is not None and tally["written"] == len(speech.occurrences):
                     covered.add(speech.filename)
                     successful.add(custom_id)
+        for custom_id in result.responses:
+            speech = scope.get(custom_id)
+            if speech is not None and speech.filename in covered:
+                successful.add(custom_id)
         outstanding_ids.difference_update(successful)
         outstanding_ids.update(result_ids - successful)
 

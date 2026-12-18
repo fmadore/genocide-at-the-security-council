@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
@@ -57,7 +58,14 @@ def atomic_path(path: Path) -> Iterator[Path]:
     temp.unlink()
     try:
         yield temp
-        temp.replace(path)
+        for attempt in range(10):
+            try:
+                temp.replace(path)
+                break
+            except PermissionError:
+                if attempt == 9:
+                    raise
+                time.sleep(0.02 * (attempt + 1))
     except BaseException:
         temp.unlink(missing_ok=True)
         raise

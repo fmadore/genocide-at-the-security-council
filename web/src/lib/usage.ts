@@ -780,15 +780,23 @@ export function positionProfiles(data: Usage): PositionProfilesResult {
  * human gold sample remains the only calibration.
  * -------------------------------------------------------------------------- */
 
-/** One field the two runs read differently, with both readings written out. */
+export interface ContestedReading {
+	runId: string;
+	model: string;
+	value: string;
+}
+
+/** One field the runs read differently, with the published and comparison readings written out. */
 export interface ContestedField {
 	field: string;
 	/** As the agreement tables name a field: `termLabel`, lower case. */
 	label: string;
 	/** What the published run read, in the vocabulary the page uses elsewhere. */
 	published: string;
-	/** What the second model read, in the same vocabulary. */
+	/** What the first differing comparison model read, in the same vocabulary. */
 	second: string;
+	/** Every comparison model that disagreed on this field, when multiple instruments ran. */
+	readings?: ContestedReading[];
 }
 
 /**
@@ -809,21 +817,23 @@ function readingOf(field: string, value: string, referents: ReadonlyMap<string, 
 	return termLabel(value);
 }
 
-/** The published run's five compared labels, keyed the way `contested` names them. */
+/** The published run's compared labels, keyed the way `contested` names them. */
 const publishedLabels = (occurrence: UsageOccurrence): Record<string, string> => ({
 	verdict: occurrence.verdict,
 	quotation: occurrence.quotation,
+	concrete_case: occurrence.concrete_case ?? '',
 	speaker_position: occurrence.speaker_position,
 	function: occurrence.function ?? '',
 	referent: occurrence.referent
 });
 
-/** The second reading's, or nothing at all where there is no second reading. */
-const secondLabels = (alt: UsageAlternative | null): Record<string, string> =>
+/** One comparison reading's labels, or nothing at all where there is no reading. */
+const secondLabels = (alt: UsageAlternative | null | undefined): Record<string, string> =>
 	alt
 		? {
 				verdict: alt.verdict,
 				quotation: alt.quotation,
+				...(alt.concrete_case !== undefined ? { concrete_case: alt.concrete_case } : {}),
 				speaker_position: alt.speaker_position,
 				function: alt.function ?? '',
 				referent: alt.referent
@@ -834,30 +844,56 @@ const secondLabels = (alt: UsageAlternative | null): Record<string, string> =>
 const referentNames = (referents: readonly UsageReferent[] = []): ReadonlyMap<string, string> =>
 	new Map(referents.map((referent) => [referent.id, referent.label]));
 
+const sameLabel = (field: string, left: string, right: string): boolean => {
+	if (field === 'function') {
+		const a = new Set(left.split('|').filter(Boolean));
+		const b = new Set(right.split('|').filter(Boolean));
+		return a.size === b.size && [...a].every((item) => b.has(item));
+	}
+	return left === right;
+};
+
 /**
- * The fields one occurrence is contested on, both readings included.
+ * The fields one occurrence is contested on, with published and comparison readings.
  *
  * Ordered by `COMPARED_FIELDS` rather than by the artefact's array, so that two
  * occurrences contested on the same pair of fields list them in the same order —
- * the same reason `POSITIONS` is fixed rather than derived. A field the row names
- * and the second reading is silent on is dropped: the boundary refuses that
- * payload, and a row printing "speaker_position: asserts → —" would be an alternative
- * nobody proposed.
+ * the same reason `POSITIONS` is fixed rather than derived.
  */
 function contestedFields(
 	occurrence: UsageOccurrence,
-	referents: ReadonlyMap<string, string>
+	referents: ReadonlyMap<string, string>,
+	modelByRunId: ReadonlyMap<string, string> = new Map()
 ): ContestedField[] {
 	const named = new Set(occurrence.contested ?? []);
 	if (!named.size) return [];
 	const mine = publishedLabels(occurrence);
 	const theirs = secondLabels(occurrence.alt);
-	return COMPARED_FIELDS.filter((field) => named.has(field) && field in theirs).map((field) => ({
-		field,
-		label: termLabel(field),
-		published: readingOf(field, mine[field] ?? '', referents),
-		second: readingOf(field, theirs[field] ?? '', referents)
-	}));
+	const alts = occurrence.alts ?? {};
+	const altEntries = Object.entries(alts);
+	return COMPARED_FIELDS.filter((field) => named.has(field) && field in theirs).map((field) => {
+		const readings: ContestedReading[] | undefined =
+			altEntries.length > 0
+				? altEntries
+						.map(([runId, alt]) => ({ runId, labels: secondLabels(alt) }))
+						.filter(
+							({ labels }) =>
+								field in labels && !sameLabel(field, mine[field] ?? '', labels[field] ?? '')
+						)
+						.map(({ runId, labels }) => ({
+							runId,
+							model: modelByRunId.get(runId) ?? runId,
+							value: readingOf(field, labels[field] ?? '', referents)
+						}))
+				: undefined;
+		return {
+			field,
+			label: termLabel(field),
+			published: readingOf(field, mine[field] ?? '', referents),
+			second: readingOf(field, theirs[field] ?? '', referents),
+			...(readings && readings.length > 0 ? { readings } : {})
+		};
+	});
 }
 
 /* -------------------------------------------------------------------------- *
@@ -979,6 +1015,8 @@ export interface DrillOptions {
 	contestedOnly?: boolean;
 	/** The controlled list, so a contested referent is named rather than identified. */
 	referents?: readonly UsageReferent[];
+	/** Comparison run id → model name, so multi-model readings label each instrument. */
+	comparisonModels?: ReadonlyMap<string, string>;
 }
 
 const flatten = (value: string) => value.replace(/\s+/g, ' ').trim().toLowerCase();
@@ -1047,7 +1085,9 @@ export function drillDown(
 		const line = byId.get(occurrence.id);
 		if (!line) continue;
 		if (actor && line.country !== actor) continue;
-		const contested = options.compared ? contestedFields(occurrence, names) : [];
+		const contested = options.compared
+			? contestedFields(occurrence, names, options.comparisonModels)
+			: [];
 		if (options.contestedOnly && !contested.length) continue;
 
 		const quote = occurrence.evidence_quote ?? '';
@@ -1732,8 +1772,7 @@ const fieldRow = (row: UsageComparisonField): ComparisonFieldRow => ({
  * agreed on all of it is not the finding a run that annotated all of it and
  * agreed on half is.
  */
-export function comparisonApparatus(data: Usage): ComparisonApparatus {
-	const block = data.comparison;
+export function comparisonApparatusFor(data: Usage, block: UsageComparison): ComparisonApparatus {
 	// The corpus, not the published run: against a partial run, the published
 	// run's own count put the comparison above 100 per cent.
 	const total = data.model.occurrences_total;
@@ -1772,6 +1811,111 @@ export function comparisonApparatus(data: Usage): ComparisonApparatus {
 		functionContested: block.function_contested,
 		contestedAny: block.contested_any,
 		contestedShare: block.overlap > 0 ? block.contested_any / block.overlap : null
+	};
+}
+
+export function comparisonApparatus(data: Usage): ComparisonApparatus {
+	return comparisonApparatusFor(data, data.comparison);
+}
+
+/** All computed comparison instruments, in pointer order. */
+export function comparisonInstruments(data: Usage): ComparisonApparatus[] {
+	const raw =
+		data.comparisons && data.comparisons.length > 0 ? data.comparisons : [data.comparison];
+	return raw
+		.filter((block) => block.state === 'computed')
+		.map((block) => comparisonApparatusFor(data, block));
+}
+
+export interface ConsensusFieldRow {
+	field: string;
+	label: string;
+	n: number;
+	unanimous: number;
+	majority: number;
+	noMajority: number;
+	unanimousShareText: string;
+}
+
+export interface PairwiseComparisonRow {
+	leftRunId: string;
+	leftModel: string;
+	rightRunId: string;
+	rightModel: string;
+	overlap: number;
+	fields: ComparisonFieldRow[];
+	functionJaccardText: string;
+	functionAlphaText: string;
+	functionContested: number;
+	contestedAny: number;
+	contestedShare: number | null;
+}
+
+export interface ConsensusApparatus {
+	computed: boolean;
+	models: { role: string; runId: string; model: string }[];
+	overlap: number;
+	unanimousAll: number;
+	unanimousAllShare: number | null;
+	contestedAny: number;
+	contestedShare: number | null;
+	fields: ConsensusFieldRow[];
+	functionUnanimous: number;
+	functionUnanimousShareText: string;
+	pairwise: PairwiseComparisonRow[];
+}
+
+/** Three-or-more-instrument consensus and pairwise agreement between comparison runs. */
+export function consensusApparatus(data: Usage): ConsensusApparatus {
+	const raw = data.consensus;
+	const pairwise: PairwiseComparisonRow[] = (data.pairwise_comparisons ?? []).map((entry) => ({
+		leftRunId: entry.left_run_id,
+		leftModel: entry.left_model,
+		rightRunId: entry.right_run_id,
+		rightModel: entry.right_model,
+		overlap: entry.overlap,
+		fields: entry.fields.map(fieldRow),
+		functionJaccardText: orDash(entry.function_jaccard, decimal),
+		functionAlphaText: orDash(entry.function_alpha_masi, decimal),
+		functionContested: entry.function_contested,
+		contestedAny: entry.contested_any,
+		contestedShare: entry.overlap > 0 ? entry.contested_any / entry.overlap : null
+	}));
+	if (!raw || raw.state !== 'computed') {
+		return {
+			computed: false,
+			models: [],
+			overlap: 0,
+			unanimousAll: 0,
+			unanimousAllShare: null,
+			contestedAny: 0,
+			contestedShare: null,
+			fields: [],
+			functionUnanimous: 0,
+			functionUnanimousShareText: '—',
+			pairwise
+		};
+	}
+	return {
+		computed: true,
+		models: raw.models.map((m) => ({ role: m.role, runId: m.run_id, model: m.model })),
+		overlap: raw.overlap,
+		unanimousAll: raw.unanimous_all,
+		unanimousAllShare: raw.overlap > 0 ? raw.unanimous_all / raw.overlap : null,
+		contestedAny: raw.contested_any,
+		contestedShare: raw.overlap > 0 ? raw.contested_any / raw.overlap : null,
+		fields: raw.fields.map((row) => ({
+			field: row.field,
+			label: termLabel(row.field),
+			n: row.n,
+			unanimous: row.unanimous,
+			majority: row.majority,
+			noMajority: row.no_majority,
+			unanimousShareText: percent(row.unanimous_share)
+		})),
+		functionUnanimous: raw.function_unanimous,
+		functionUnanimousShareText: orDash(raw.function_unanimous_share, percent),
+		pairwise
 	};
 }
 
@@ -1856,8 +2000,21 @@ export function retestRows(data: Usage): RetestRow[] {
  * referents whose chronology cannot be read as one.
  */
 export function referentReliability(data: Usage): ReadonlyMap<string, number | null> {
+	const instruments =
+		data.comparisons && data.comparisons.length > 0
+			? data.comparisons.filter((block) => block.state === 'computed')
+			: [data.comparison];
 	const out = new Map<string, number | null>();
-	for (const row of data.comparison.referents ?? []) out.set(row.label, row.f1);
+	for (const block of instruments) {
+		for (const row of block.referents ?? []) {
+			if (!out.has(row.label)) {
+				out.set(row.label, row.f1);
+			} else {
+				const prev = out.get(row.label) ?? null;
+				out.set(row.label, prev === null || row.f1 === null ? null : Math.min(prev, row.f1));
+			}
+		}
+	}
 	return out;
 }
 
@@ -1948,13 +2105,14 @@ export function contestedList(
 	if (data.comparison.state !== 'computed') return blank;
 
 	const names = referentNames(data.referents);
+	const modelByRunId = new Map(comparisonInstruments(data).map((inst) => [inst.runId, inst.model]));
 	const byId = new Map(lines.map((line) => [line.id, line]));
 	const rows: ContestedRow[] = [];
 	let contested = 0;
 	let unquotable = 0;
 
 	for (const occurrence of occurrences) {
-		const fields = contestedFields(occurrence, names);
+		const fields = contestedFields(occurrence, names, modelByRunId);
 		if (!fields.length) continue;
 		contested += 1;
 		const line = byId.get(occurrence.id);

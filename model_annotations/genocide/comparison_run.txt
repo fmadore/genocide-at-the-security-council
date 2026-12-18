@@ -1,1 +1,2 @@
 2026-11-03-gemma4
+2026-12-18-mistral5-flash

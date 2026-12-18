@@ -68,9 +68,22 @@ GOLD_DESIGN = INTERIM / "genocide_gold_design.csv"
 GOLD_PACKET = INTERIM / "genocide_gold_packet.csv"
 
 
+def pointers(path: Path) -> list[str]:
+    """All run ids a pointer file names (one per line, ignoring blanks and `#` comments)."""
+    if not path.is_file():
+        return []
+    seen: list[str] = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        item = raw.split("#", 1)[0].strip()
+        if item and item not in seen:
+            seen.append(item)
+    return seen
+
+
 def pointer(path: Path) -> str:
-    """The run id a pointer file names, or the empty string."""
-    return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+    """The first run id a pointer file names, or the empty string."""
+    ids = pointers(path)
+    return ids[0] if ids else ""
 
 
 def partial_allowed(run_id: str) -> bool:

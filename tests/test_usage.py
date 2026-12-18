@@ -2066,3 +2066,68 @@ def test_an_empty_run_writes_an_empty_timeline() -> None:
         "years": [],
         "cells": [],
     }
+
+
+def test_three_way_consensus_and_multi_contested_rows() -> None:
+    pub = rows(
+        {"occurrence_id": "occ-000", "referent": "rwanda_1994", "speaker_position": "asserts"},
+        {"occurrence_id": "occ-001", "referent": "rwanda_1994", "speaker_position": "asserts"},
+        {"occurrence_id": "occ-002", "referent": "rwanda_1994", "speaker_position": "asserts"},
+    )
+    comp_a = [
+        {**pub.iloc[0].to_dict()},
+        {**pub.iloc[1].to_dict(), "referent": "bosnia"},
+        {**pub.iloc[2].to_dict(), "referent": "bosnia"},
+    ]
+    comp_b = [
+        {**pub.iloc[0].to_dict()},
+        {**pub.iloc[1].to_dict()},
+        {**pub.iloc[2].to_dict(), "referent": "darfur"},
+    ]
+    multi = usage_comparison.multi_contested_rows(
+        pub, [("run-a", comp_a), ("run-b", comp_b)]
+    )
+    assert multi["occ-000"] == ([], {})
+    assert multi["occ-001"][0] == ["referent"]
+    assert list(multi["occ-001"][1]) == ["run-a"]
+    assert multi["occ-002"][0] == ["referent"]
+    assert list(multi["occ-002"][1]) == ["run-a", "run-b"]
+
+    cons = usage_comparison.consensus_block(
+        pub,
+        [("run-a", "model-a", comp_a), ("run-b", "model-b", comp_b)],
+        published_run_id="run-pub",
+        published_model="model-pub",
+    )
+    assert cons["state"] == "computed"
+    assert cons["overlap"] == 3
+    assert cons["unanimous_all"] == 1
+    assert cons["contested_any"] == 2
+    ref = next(row for row in cons["fields"] if row["field"] == "referent")
+    assert (ref["unanimous"], ref["majority"], ref["no_majority"]) == (1, 1, 1)
+
+    pair = usage_comparison.pairwise_block(
+        comp_a,
+        comp_b,
+        left_run_id="run-a",
+        left_model="model-a",
+        right_run_id="run-b",
+        right_model="model-b",
+    )
+    assert pair["overlap"] == 3
+    assert pair["contested_any"] == 2
+
+
+def test_model_runs_pointers_reads_multiple_lines_and_comments(tmp_path: Path) -> None:
+    from lib import model_runs
+
+    pointer_file = tmp_path / "comparison_run.txt"
+    pointer_file.write_text(
+        "# comparison instruments\n2026-11-03-gemma4\n\n2026-12-18-mistral5-flash # batch\n2026-11-03-gemma4\n",
+        encoding="utf-8",
+    )
+    assert model_runs.pointers(pointer_file) == [
+        "2026-11-03-gemma4",
+        "2026-12-18-mistral5-flash",
+    ]
+    assert model_runs.pointer(pointer_file) == "2026-11-03-gemma4"

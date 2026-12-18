@@ -332,3 +332,182 @@ def comparison_block(
         ),
         "contested_any": int(sum(bool(fields) for fields, _ in contested.values())),
     }
+
+
+def multi_contested_rows(
+    published: pd.DataFrame | Sequence[Mapping[str, object]],
+    comparisons: Sequence[tuple[str, pd.DataFrame | Sequence[Mapping[str, object]]]],
+) -> dict[str, tuple[list[str], dict[str, dict[str, str]]]]:
+    """Per occurrence reached by any comparison run: union of differing fields and each differing run's labels.
+
+    `differing` lists fields in :data:`COMPARED_FIELDS` order where at least one
+    comparison instrument disagrees with the published run. `alts` maps each
+    disagreeing comparison `run_id` (in `comparisons` order) to that run's six
+    compared labels; runs that agreed on every field are omitted so the payload
+    stays compact and only genuine alternatives are carried.
+    """
+    if not comparisons:
+        return {}
+    first = _compared(published)
+    others = [(run_id, _compared(rows)) for run_id, rows in comparisons]
+    reached: set[str] = set()
+    for _, second in others:
+        reached.update(set(first) & set(second))
+    out: dict[str, tuple[list[str], dict[str, dict[str, str]]]] = {}
+    for key in sorted(reached):
+        differing_set: set[str] = set()
+        alts: dict[str, dict[str, str]] = {}
+        for run_id, second in others:
+            if key not in second:
+                continue
+            diff = [
+                field
+                for field in COMPARED_FIELDS
+                if not _same(field, first[key][field], second[key][field])
+            ]
+            if diff:
+                differing_set.update(diff)
+                alts[run_id] = dict(second[key])
+        ordered = [field for field in COMPARED_FIELDS if field in differing_set]
+        out[key] = (ordered, alts)
+    return out
+
+
+def pairwise_block(
+    left: pd.DataFrame | Sequence[Mapping[str, object]],
+    right: pd.DataFrame | Sequence[Mapping[str, object]],
+    *,
+    left_run_id: str,
+    left_model: str,
+    right_run_id: str,
+    right_model: str,
+) -> dict[str, object]:
+    """Cross-instrument agreement between two comparison runs (e.g. Gemma vs Mistral)."""
+    contested = contested_rows(left, right)
+    return {
+        "left_run_id": left_run_id,
+        "left_model": left_model,
+        "right_run_id": right_run_id,
+        "right_model": right_model,
+        "overlap": len(contested),
+        "fields": comparison_fields(left, right),
+        "referents": comparison_referents(left, right),
+        "function_alpha_masi": comparison_function_alpha(left, right),
+        "function_jaccard": comparison_function_jaccard(left, right),
+        "function_contested": int(
+            sum(MULTI_LABEL_FIELD in fields for fields, _ in contested.values())
+        ),
+        "contested_any": int(sum(bool(fields) for fields, _ in contested.values())),
+    }
+
+
+def consensus_block(
+    published: pd.DataFrame | Sequence[Mapping[str, object]],
+    comparisons: Sequence[tuple[str, str, pd.DataFrame | Sequence[Mapping[str, object]]]],
+    *,
+    published_run_id: str = "",
+    published_model: str = "",
+) -> dict[str, object]:
+    """Multi-instrument consensus across the published run and all comparison runs.
+
+    Computed over the *common overlap* — occurrences annotated by every
+    instrument — only when at least two comparison instruments are present
+    (three or more instruments in total). Never merges labels into a synthetic
+    authority: reports how often all instruments agree unanimously, how often a
+    strict majority agrees, and how often every instrument gives a different
+    reading.
+    """
+    if len(comparisons) < 2:
+        return {
+            "state": "none",
+            "models": [],
+            "overlap": 0,
+            "unanimous_all": 0,
+            "contested_any": 0,
+            "fields": [],
+            "function_unanimous": 0,
+            "function_unanimous_share": None,
+        }
+    first = _compared(published)
+    others = [(run_id, model, _compared(rows)) for run_id, model, rows in comparisons]
+    shared_set = set(first)
+    for _, _, second in others:
+        shared_set &= set(second)
+    shared = sorted(shared_set)
+    models = [
+        {"role": "published", "run_id": published_run_id, "model": published_model},
+        *[
+            {"role": "comparison", "run_id": run_id, "model": model}
+            for run_id, model, _ in others
+        ],
+    ]
+    if not shared:
+        return {
+            "state": "none",
+            "models": models,
+            "overlap": 0,
+            "unanimous_all": 0,
+            "contested_any": 0,
+            "fields": [],
+            "function_unanimous": 0,
+            "function_unanimous_share": None,
+        }
+
+    all_maps = [first, *(second for _, _, second in others)]
+    k = len(all_maps)
+    n = len(shared)
+
+    unanimous_all = 0
+    for key in shared:
+        if all(
+            all(_same(field, all_maps[0][key][field], m[key][field]) for m in all_maps[1:])
+            for field in COMPARED_FIELDS
+        ):
+            unanimous_all += 1
+
+    field_rows: list[dict[str, object]] = []
+    for field in SINGLE_LABEL_FIELDS:
+        unanimous = 0
+        majority = 0
+        no_majority = 0
+        for key in shared:
+            values = [m[key][field] for m in all_maps]
+            counts: dict[str, int] = {}
+            for v in values:
+                counts[v] = counts.get(v, 0) + 1
+            top = max(counts.values())
+            if top == k:
+                unanimous += 1
+            elif top > k / 2:
+                majority += 1
+            else:
+                no_majority += 1
+        field_rows.append(
+            {
+                "field": field,
+                "n": n,
+                "unanimous": unanimous,
+                "majority": majority,
+                "no_majority": no_majority,
+                "unanimous_share": round(unanimous / n, 4),
+            }
+        )
+
+    function_unanimous = sum(
+        1
+        for key in shared
+        if all(
+            _same(MULTI_LABEL_FIELD, all_maps[0][key][MULTI_LABEL_FIELD], m[key][MULTI_LABEL_FIELD])
+            for m in all_maps[1:]
+        )
+    )
+    return {
+        "state": "computed",
+        "models": models,
+        "overlap": n,
+        "unanimous_all": unanimous_all,
+        "contested_any": n - unanimous_all,
+        "fields": field_rows,
+        "function_unanimous": function_unanimous,
+        "function_unanimous_share": round(function_unanimous / n, 4),
+    }

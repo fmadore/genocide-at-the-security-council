@@ -1,0 +1,94 @@
+{
+ "run_id": "2026-12-18-mistral5-flash",
+ "term": "genocide",
+ "model": "mistral-5-0-flash",
+ "reasoning_effort": "max",
+ "prompt_version": 3,
+ "prompt_sha256": "3772c44d400f637bbbde621249748ab4717d032c962af29d41a4495d5c6bf9b0",
+ "referents_sha256": "346e7add31a34e7cfe57de1f469acbe32303bb5c20e688e25e7d371c4cb74e5f",
+ "referents_version": "2",
+ "lexicon_version": "8",
+ "schema_version": "3.1",
+ "mode": "mistral-batch",
+ "limit": null,
+ "created": "2026-12-18T07:36:37Z",
+ "completed": "2026-12-18T07:56:58Z",
+ "git_commit": "4891f1696105d6b3696497f650b72fd861bd7d89-dirty",
+ "batch_ids": [
+  "7d94107f-5c24-4d59-9cd1-6fda8be71704",
+  "d74c2ac9-60bf-45a6-9a4f-66e8496c4a96"
+ ],
+ "requests": {
+  "planned": 4576,
+  "sent": 4579,
+  "returned": 4576,
+  "complete": 4576
+ },
+ "passes": [
+  {
+   "at": "2026-12-18T07:36:37Z",
+   "mode": "mistral-batch",
+   "requests": 4576,
+   "returned": 0,
+   "pass_id": "local-20261218T073445Z-46156"
+  },
+  {
+   "at": "2026-12-18T07:51:16Z",
+   "mode": "mistral-batch",
+   "requests": 0,
+   "returned": 95,
+   "pass_id": "local-20261218T073901Z-41204"
+  },
+  {
+   "at": "2026-12-18T07:54:28Z",
+   "mode": "mistral-batch",
+   "requests": 0,
+   "returned": 4481,
+   "pass_id": "local-20261218T075214Z-21688"
+  },
+  {
+   "at": "2026-12-18T07:56:58Z",
+   "mode": "mistral-batch",
+   "requests": 3,
+   "returned": 0,
+   "pass_id": "local-20261218T075555Z-30716"
+  }
+ ],
+ "occurrences": {
+  "planned": 8611,
+  "written": 8611
+ },
+ "parse_failures": 0,
+ "truncation_count": 0,
+ "evidence_invalid": 17,
+ "evidence_relocated": 8,
+ "usage": {
+  "input_tokens": 41925668,
+  "output_tokens": 16826319,
+  "reasoning_tokens": 14871202,
+  "cached_tokens": 26853376
+ },
+ "cost_usd": null,
+ "status": "complete",
+ "runtime": {
+  "route": "mistral-chat-completions",
+  "served_model": "mistral-5-0-flash",
+  "api_base": "https://api.mistral.ai",
+  "environments": {
+   "annotator": "locked",
+   "server": "mistral-api"
+  },
+  "reasoning": {
+   "parameter": "reasoning_effort",
+   "value": "max",
+   "location": "request"
+  },
+  "sampling": {
+   "temperature": 1.0,
+   "top_p": 1.0
+  },
+  "max_output_tokens": 65536
+ },
+ "identity_sha256": "c56be414ca2bd0a563ace5cc56a788b81f0af4a24aaac00d37c1789fe5225233",
+ "probe_sha256": "06480673f58af587fc824ef268b775bd0e2a98c5a47756a63dcea29b1290fbd3"
+}

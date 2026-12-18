@@ -2762,6 +2762,16 @@
    {
     "accused_actor": "str",
     "alt": "null|object",
+    "alts": {
+     "*?": {
+      "concrete_case": "str",
+      "function": "str",
+      "quotation": "str",
+      "referent": "str",
+      "speaker_position": "str",
+      "verdict": "str"
+     }
+    },
     "concrete_case": "str",
     "contested": [
      "str"
@@ -2884,6 +2894,86 @@
    "run_id": "str",
    "state": "str"
   },
+  "comparisons": [
+   {
+    "abstention": {
+     "position_unclear": "int",
+     "referent_unclear": "int",
+     "verdict_uncertain": "int"
+    },
+    "contested_any": "int",
+    "evidence_invalid": "int",
+    "fields": [
+     {
+      "contested": "int",
+      "field": "str",
+      "kappa": "float|null",
+      "kappa_withheld": "bool",
+      "minority_share": "float",
+      "n": "int",
+      "observed": "float",
+      "pabak": "float"
+     }
+    ],
+    "function_alpha_masi": "float|null",
+    "function_contested": "int",
+    "function_jaccard": "float|null",
+    "function_labels": [
+     {
+      "kappa": "float",
+      "label": "str",
+      "left": "int",
+      "observed": "float",
+      "right": "int"
+     }
+    ],
+    "model": "str",
+    "occurrences_annotated": "int",
+    "overlap": "int",
+    "prompt_sha256": "str",
+    "reasoning_effort": "str",
+    "referents": [
+     {
+      "correct": "int",
+      "f1": "float|null",
+      "label": "str",
+      "measurable": "bool",
+      "precision": "float|null",
+      "predicted": "int",
+      "recall": "float|null",
+      "support": "int"
+     }
+    ],
+    "run_date": "str",
+    "run_id": "str",
+    "state": "str"
+   }
+  ],
+  "consensus": {
+   "contested_any": "int",
+   "fields": [
+    {
+     "field": "str",
+     "majority": "int",
+     "n": "int",
+     "no_majority": "int",
+     "unanimous": "int",
+     "unanimous_share": "float"
+    }
+   ],
+   "function_unanimous": "int",
+   "function_unanimous_share": "float|null",
+   "models": [
+    {
+     "model": "str",
+     "role": "str",
+     "run_id": "str"
+    }
+   ],
+   "overlap": "int",
+   "state": "str",
+   "unanimous_all": "int"
+  },
   "diffusion": {
    "milestones": [
     "str"
@@ -2917,6 +3007,7 @@
      "categories": [],
      "field": "str",
      "occurrences": "int",
+     "pending_adjudication": "int",
      "state": "str",
      "units": "int"
     }
@@ -2950,6 +3041,7 @@
      "field": "str",
      "high": "null",
      "low": "null",
+     "pending_adjudication": "int",
      "state": "str",
      "units": "int"
     }
@@ -3082,6 +3174,43 @@
    },
    "truncation_count": "int"
   },
+  "pairwise_comparisons": [
+   {
+    "contested_any": "int",
+    "fields": [
+     {
+      "contested": "int",
+      "field": "str",
+      "kappa": "float|null",
+      "kappa_withheld": "bool",
+      "minority_share": "float",
+      "n": "int",
+      "observed": "float",
+      "pabak": "float"
+     }
+    ],
+    "function_alpha_masi": "float|null",
+    "function_contested": "int",
+    "function_jaccard": "float|null",
+    "left_model": "str",
+    "left_run_id": "str",
+    "overlap": "int",
+    "referents": [
+     {
+      "correct": "int",
+      "f1": "float|null",
+      "label": "str",
+      "measurable": "bool",
+      "precision": "float|null",
+      "predicted": "int",
+      "recall": "float|null",
+      "support": "int"
+     }
+    ],
+    "right_model": "str",
+    "right_run_id": "str"
+   }
+  ],
   "position_by_actor": [
    {
     "actor": "str",
@@ -3121,7 +3250,29 @@
     "years": "str"
    }
   ],
-  "retest": [],
+  "retest": [
+   {
+    "fields": [
+     {
+      "contested": "int",
+      "field": "str",
+      "kappa": "float|null",
+      "kappa_withheld": "bool",
+      "minority_share": "float",
+      "n": "int",
+      "observed": "float",
+      "pabak": "float"
+     }
+    ],
+    "function_jaccard": "float",
+    "identical": "int",
+    "model": "str",
+    "overlap": "int",
+    "retest_run_id": "str",
+    "run_id": "str",
+    "which": "str"
+   }
+  ],
   "timeline": {
    "answers": [
     "str"

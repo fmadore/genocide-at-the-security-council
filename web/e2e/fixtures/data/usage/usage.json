@@ -442,6 +442,83 @@
 		"function_contested": 1,
 		"contested_any": 2
 	},
+	"comparisons": [
+		{
+			"state": "computed",
+			"run_id": "2026-09-06-gemini-v1",
+			"model": "gemini-3-pro-2026-07-15",
+			"run_date": "2026-09-06",
+			"reasoning_effort": "medium",
+			"prompt_sha256": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
+			"occurrences_annotated": 4,
+			"overlap": 4,
+			"evidence_invalid": 0,
+			"abstention": {
+				"verdict_uncertain": 0,
+				"referent_unclear": 1,
+				"position_unclear": 0
+			},
+			"fields": [
+				{
+					"field": "verdict",
+					"n": 4,
+					"observed": 1.0,
+					"kappa": null,
+					"kappa_withheld": true,
+					"minority_share": 0.0,
+					"pabak": 1.0,
+					"contested": 0
+				},
+				{
+					"field": "quotation",
+					"n": 4,
+					"observed": 1.0,
+					"kappa": 1.0,
+					"kappa_withheld": false,
+					"minority_share": 0.5,
+					"pabak": 1.0,
+					"contested": 0
+				},
+				{
+					"field": "speaker_position",
+					"n": 4,
+					"observed": 0.5,
+					"kappa": 0.2,
+					"kappa_withheld": false,
+					"minority_share": 0.25,
+					"pabak": 0.0,
+					"contested": 2
+				},
+				{
+					"field": "referent",
+					"n": 4,
+					"observed": 0.75,
+					"kappa": 0.6,
+					"kappa_withheld": false,
+					"minority_share": 0.25,
+					"pabak": 0.5,
+					"contested": 1
+				}
+			],
+			"referents": [],
+			"function_jaccard": 0.875,
+			"function_alpha_masi": 0.81,
+			"function_labels": [],
+			"function_contested": 1,
+			"contested_any": 2
+		}
+	],
+	"pairwise_comparisons": [],
+	"consensus": {
+		"state": "none",
+		"models": [],
+		"overlap": 0,
+		"unanimous_all": 0,
+		"contested_any": 0,
+		"fields": [],
+		"function_unanimous": 0,
+		"function_unanimous_share": 0.0
+	},
 	"retest": [],
 	"gold": {
 		"sample_size": 200,

@@ -302,11 +302,7 @@ def select_comparison(run: str | None, run_dir: Path | None) -> tuple[Path | Non
     """
     if run_dir is not None:
         return uncommitted_run(run_dir, "--comparison-run-dir"), ""
-    selected = run or (
-        COMPARISON_RUN.read_text(encoding="utf-8").strip()
-        if COMPARISON_RUN.is_file()
-        else ""
-    )
+    selected = run or model_runs.pointer(COMPARISON_RUN)
     if not selected:
         return None, ""
     directory = RUNS / selected
@@ -320,6 +316,39 @@ def select_comparison(run: str | None, run_dir: Path | None) -> tuple[Path | Non
             ],
         )
     return directory, selected
+
+
+def select_comparisons(
+    runs: Sequence[str] | None, run_dirs: Sequence[Path] | None
+) -> list[tuple[Path, str]]:
+    """All counter-instruments to read the published run against, in order.
+
+    Reads `--comparison-run-dir` if given, else `--comparison-run` if given, else
+    every non-empty line in `comparison_run.txt` (deduplicated, preserving order).
+    An empty selection returns `[]`, which is the ordinary state without a
+    comparison instrument.
+    """
+    if run_dirs:
+        return [(uncommitted_run(path, "--comparison-run-dir"), "") for path in run_dirs]
+    selected = list(runs) if runs else model_runs.pointers(COMPARISON_RUN)
+    out: list[tuple[Path, str]] = []
+    seen: set[str] = set()
+    for item in selected:
+        if not item or item in seen:
+            continue
+        seen.add(item)
+        directory = RUNS / item
+        if not directory.is_dir():
+            console.fail(
+                f"comparison run '{item}' has no directory under {rel(RUNS)}",
+                [
+                    f"{rel(directory)} does not exist",
+                    f"a comparison run is a committed input like any other; remove it from "
+                    f"{rel(COMPARISON_RUN)} to publish without it",
+                ],
+            )
+        out.append((directory, item))
+    return out
 
 
 def read_run(directory: Path) -> tuple[dict[str, object], list[dict[str, object]]]:
@@ -444,6 +473,8 @@ def occurrence_rows(
     rows: pd.DataFrame,
     contested: dict[str, tuple[list[str], dict[str, str] | None]],
     groups: victim_groups.VictimGroups | None = None,
+    *,
+    multi_contested: dict[str, tuple[list[str], dict[str, dict[str, str]]]] | None = None,
 ) -> list[dict[str, object]]:
     """One row per annotated occurrence, in corpus order.
 
@@ -484,9 +515,16 @@ def occurrence_rows(
                     if groups is not None
                     else ""
                 )
-        fields, alternative = contested.get(str(row["occurrence_id"]), ([], None))
-        entry["contested"] = fields
-        entry["alt"] = alternative
+        occ_id = str(row["occurrence_id"])
+        if multi_contested is not None:
+            fields, alts = multi_contested.get(occ_id, ([], {}))
+            entry["contested"] = fields
+            entry["alt"] = next(iter(alts.values()), None)
+            entry["alts"] = alts
+        else:
+            fields, alternative = contested.get(occ_id, ([], None))
+            entry["contested"] = fields
+            entry["alt"] = alternative
         out.append(entry)
     return out
 
@@ -1171,6 +1209,9 @@ def run_without_model() -> None:
             "by_actor": [],
         },
         "comparison": usage_comparison.comparison_block([], []),
+        "comparisons": [],
+        "pairwise_comparisons": [],
+        "consensus": usage_comparison.consensus_block([], []),
         "retest": [],
         "gold": gold_estimates.gold_block(
             annotations,
@@ -1249,31 +1290,45 @@ def run(args: argparse.Namespace) -> None:
             "tools/synthetic_usage_run.py. The artefacts are a shape, not a finding."
         )
 
-    comparison_dir, comparison_id = select_comparison(
+    comparison_specs = select_comparisons(
         args.comparison_run, args.comparison_run_dir
     )
-    comparison_manifest: dict[str, object] = {}
-    comparison_raw: list[dict[str, object]] = []
-    comparison_schema: dict[str, int] = {"unanswered": 0, "split_decision": 0}
-    comparison_schema_version = ""
-    if comparison_dir is None:
+    comparison_entries: list[dict[str, object]] = []
+    if not comparison_specs:
         console.info(
             f"no comparison run selected in {rel(COMPARISON_RUN)}; the second opinion "
             "block is written empty"
         )
     else:
-        usage_refusals.refuse_self_comparison(directory, comparison_dir)
-        comparison_manifest, comparison_raw = read_run(comparison_dir)
-        comparison_id = comparison_id or str(comparison_manifest.get("run_id", ""))
-        console.info(
-            f"comparison {rel(comparison_dir)}: {len(comparison_raw):,} rows, run "
-            f"'{comparison_id}', model {comparison_manifest.get('model')}"
-        )
-        if comparison_manifest.get("synthetic"):
-            console.warn(
-                "the comparison run declares itself synthetic: every label in it was "
-                "fabricated too, and so is every agreement figure below."
+        for comp_dir, comp_id in comparison_specs:
+            usage_refusals.refuse_self_comparison(directory, comp_dir)
+            comp_manifest, comp_raw = read_run(comp_dir)
+            resolved_id = comp_id or str(comp_manifest.get("run_id", ""))
+            console.info(
+                f"comparison {rel(comp_dir)}: {len(comp_raw):,} rows, run "
+                f"'{resolved_id}', model {comp_manifest.get('model')}"
             )
+            if comp_manifest.get("synthetic"):
+                console.warn(
+                    "the comparison run declares itself synthetic: every label in it was "
+                    "fabricated too, and so is every agreement figure below."
+                )
+            comparison_entries.append(
+                {
+                    "dir": comp_dir,
+                    "run_id": resolved_id,
+                    "manifest": comp_manifest,
+                    "raw": comp_raw,
+                    "schema": {"unanswered": 0, "split_decision": 0},
+                    "schema_version": "",
+                }
+            )
+    comparison_dir: Path | None = (
+        comparison_entries[0]["dir"] if comparison_entries else None  # type: ignore[assignment]
+    )
+    comparison_id = str(comparison_entries[0]["run_id"]) if comparison_entries else ""
+    comparison_schema: dict[str, int] = {"unanswered": 0, "split_decision": 0}
+    comparison_schema_version = ""
 
     console.step("Reading the corpus and the lexicon")
     speeches = frames.read(SPEECHES_NORM, columns=COLUMNS)
@@ -1326,33 +1381,37 @@ def run(args: argparse.Namespace) -> None:
             f"{llm.SCHEMA_VERSION} locks"
         )
 
-    if comparison_raw:
-        # Every identity check the published run passed, plus the one only a
-        # comparison can fail. Coverage is the one thing not checked: a
-        # comparison run is read over the occurrences both runs reached, so a
-        # short one narrows the comparison rather than invalidating the counts.
-        usage_refusals.refuse_other_prompt(comparison_manifest, prompt.sha256)
-        # The comparison may be a run made against a different version of the
-        # referent list — that is the point of reading two runs side by side —
-        # so it is checked against its own recorded version and resolved onto
-        # the same current identifiers before either is counted.
-        comparison_raw, comparison_schema, _ = usage_refusals.validated(
-            comparison_manifest,
-            comparison_raw,
+    for entry in comparison_entries:
+        comp_manifest = entry["manifest"]  # type: ignore[assignment]
+        comp_raw = entry["raw"]  # type: ignore[assignment]
+        if not comp_raw:
+            continue
+        usage_refusals.refuse_other_prompt(comp_manifest, prompt.sha256)
+        validated_raw, comp_schema, _ = usage_refusals.validated(
+            comp_manifest,
+            comp_raw,
             lex=lex,
             enumerated=enumerated,
             referent_list=referent_list,
-            what="the comparison run",
+            what=f"comparison run {entry['run_id']}",
         )
-        comparison_schema_version = str(
-            comparison_manifest.get("schema_version", "") or schema.LEGACY_SCHEMA_VERSION
+        entry["raw"] = validated_raw
+        entry["schema"] = comp_schema
+        entry["schema_version"] = str(
+            comp_manifest.get("schema_version", "") or schema.LEGACY_SCHEMA_VERSION
         )
-        if len(comparison_raw) < len(found):
+        if len(validated_raw) < len(found):
             console.warn(
-                f"the comparison run annotates {len(comparison_raw):,} of {len(found):,} "
-                "occurrences; agreement is computed over the overlap and the artefact "
-                "records how large it is"
+                f"comparison run {entry['run_id']} annotates {len(validated_raw):,} of "
+                f"{len(found):,} occurrences; agreement is computed over the overlap and "
+                "the artefact records how large it is"
             )
+    comparison_raw: list[dict[str, object]] = (
+        comparison_entries[0]["raw"] if comparison_entries else []  # type: ignore[assignment]
+    )
+    if comparison_entries:
+        comparison_schema = comparison_entries[0]["schema"]  # type: ignore[assignment]
+        comparison_schema_version = str(comparison_entries[0]["schema_version"])
 
     console.step("Joining the run to the corpus")
     # The five dropped columns are the enumeration's own, written into every row
@@ -1369,32 +1428,77 @@ def run(args: argparse.Namespace) -> None:
     rows = merged.loc[merged["_merge"] == "both"].drop(columns="_merge").reset_index(drop=True)
     console.info(f"{len(rows):,} occurrences carry a label")
 
-    console.step("Weighing the second opinion")
-    contested = usage_comparison.contested_rows(rows, comparison_raw)
-    comparison = usage_comparison.comparison_block(
-        rows,
-        comparison_raw,
-        run_id=comparison_id,
-        model=str(comparison_manifest.get("model", "")),
-        run_date=str(
-            comparison_manifest.get("completed") or comparison_manifest.get("created") or ""
-        )[:10],
-        reasoning_effort=str(comparison_manifest.get("reasoning_effort", "")),
-        prompt_sha256=str(comparison_manifest.get("prompt_sha256", "")),
-    )
-    if comparison["state"] == "computed":
-        console.info(
-            f"{comparison['overlap']:,} occurrences carry a label from both runs, "
-            f"{comparison['contested_any']:,} of them contested on at least one field"
+    console.step("Weighing the comparison instruments")
+    comparisons: list[dict[str, object]] = []
+    for entry in comparison_entries:
+        comp_manifest = entry["manifest"]  # type: ignore[assignment]
+        comp_raw = entry["raw"]  # type: ignore[assignment]
+        block = usage_comparison.comparison_block(
+            rows,
+            comp_raw,
+            run_id=str(entry["run_id"]),
+            model=str(comp_manifest.get("model", "")),
+            run_date=str(
+                comp_manifest.get("completed") or comp_manifest.get("created") or ""
+            )[:10],
+            reasoning_effort=str(comp_manifest.get("reasoning_effort", "")),
+            prompt_sha256=str(comp_manifest.get("prompt_sha256", "")),
         )
-        for field in comparison["fields"]:
-            observed = field["observed"]
-            kappa = field["kappa"]
+        comparisons.append(block)
+    comparison = comparisons[0] if comparisons else usage_comparison.comparison_block([], [])
+    contested = usage_comparison.contested_rows(rows, comparison_raw)
+    multi_contested = usage_comparison.multi_contested_rows(
+        rows,
+        [(str(entry["run_id"]), entry["raw"]) for entry in comparison_entries],  # type: ignore[misc]
+    )
+    pairwise_comparisons: list[dict[str, object]] = []
+    for idx_i in range(len(comparison_entries)):
+        for idx_j in range(idx_i + 1, len(comparison_entries)):
+            left_entry = comparison_entries[idx_i]
+            right_entry = comparison_entries[idx_j]
+            pairwise_comparisons.append(
+                usage_comparison.pairwise_block(
+                    left_entry["raw"],  # type: ignore[arg-type]
+                    right_entry["raw"],  # type: ignore[arg-type]
+                    left_run_id=str(left_entry["run_id"]),
+                    left_model=str(left_entry["manifest"].get("model", "")),  # type: ignore[union-attr]
+                    right_run_id=str(right_entry["run_id"]),
+                    right_model=str(right_entry["manifest"].get("model", "")),  # type: ignore[union-attr]
+                )
+            )
+    consensus = usage_comparison.consensus_block(
+        rows,
+        [
+            (
+                str(entry["run_id"]),
+                str(entry["manifest"].get("model", "")),  # type: ignore[union-attr]
+                entry["raw"],  # type: ignore[misc]
+            )
+            for entry in comparison_entries
+        ],
+        published_run_id=run_id,
+        published_model=str(manifest.get("model", "")),
+    )
+    if comparisons:
+        for block in comparisons:
             console.info(
-                f"  {field['field']:<10s} "
-                f"observed {'—' if observed is None else format(observed, '.3f')}, "
-                f"kappa {'—' if kappa is None else format(kappa, '.3f')}, "
-                f"{field['contested']:,} contested"
+                f"{block['model']} ({block['run_id']}): {block['overlap']:,} shared, "
+                f"{block['contested_any']:,} contested on at least one field"
+            )
+            for field in block["fields"]:  # type: ignore[union-attr]
+                observed = field["observed"]
+                kappa = field["kappa"]
+                console.info(
+                    f"  {field['field']:<16s} "
+                    f"observed {'—' if observed is None else format(observed, '.3f')}, "
+                    f"kappa {'—' if kappa is None else format(kappa, '.3f')}, "
+                    f"{field['contested']:,} contested"
+                )
+        if consensus["state"] == "computed":
+            console.info(
+                f"three-way consensus ({len(consensus['models'])} instruments): "  # type: ignore[arg-type]
+                f"{consensus['unanimous_all']:,} of {consensus['overlap']:,} unanimous on all fields, "
+                f"{consensus['contested_any']:,} contested by at least one model"
             )
     else:
         console.info("no comparison run; the block is written in its 'none' state")
@@ -1403,11 +1507,15 @@ def run(args: argparse.Namespace) -> None:
     retest = retest_block(
         [
             ("published", manifest, raw_rows),
-            *(
-                []
-                if not comparison_raw
-                else [("comparison", comparison_manifest, comparison_raw)]
-            ),
+            *[
+                (
+                    "comparison" if idx == 0 else f"comparison_{idx + 1}",
+                    entry["manifest"],  # type: ignore[misc]
+                    entry["raw"],  # type: ignore[misc]
+                )
+                for idx, entry in enumerate(comparison_entries)
+                if entry["raw"]
+            ],
         ]
     )
     for entry in retest:
@@ -1419,13 +1527,14 @@ def run(args: argparse.Namespace) -> None:
         console.info("no run of either model with the same prompt to retest against")
 
     console.step("Aggregating")
+    contested_keys = frozenset(
+        key for key, (fields, _) in multi_contested.items() if fields
+    )
     blocks = usage.aggregate(
         rows,
         referent_table,
         args.minimum,
-        contested=frozenset(
-            key for key, (fields, _) in contested.items() if fields
-        ),
+        contested=contested_keys,
     )
     counts = usage.funnel(rows)
     diffusion = diffusion_block(
@@ -1441,7 +1550,7 @@ def run(args: argparse.Namespace) -> None:
         timeline = usage.timeline_block(
             rows,
             [str(row["id"]) for row in blocks["referents"]],
-            contested=frozenset(key for key, (fields, _) in contested.items() if fields),
+            contested=contested_keys,
         )
     except ValueError as error:
         console.fail("the run cannot be counted by year", [str(error)])
@@ -1542,11 +1651,15 @@ def run(args: argparse.Namespace) -> None:
             SPEECHES_NORM,
             directory / "manifest.json",
             directory / "annotations.jsonl",
-            # The comparison run is an input like any other: `provenance` skips a
-            # path that does not exist, so the list is simply shorter when no
-            # second opinion was read, and the block's own `state` says so.
-            *([] if comparison_dir is None else [comparison_dir / "manifest.json"]),
-            *([] if comparison_dir is None else [comparison_dir / "annotations.jsonl"]),
+            # Every comparison run is an input like any other.
+            *[
+                path
+                for entry in comparison_entries
+                for path in (
+                    entry["dir"] / "manifest.json",  # type: ignore[operator]
+                    entry["dir"] / "annotations.jsonl",  # type: ignore[operator]
+                )
+            ],
         ],
         configs=[LEXICON, REFERENTS, VICTIM_GROUPS, PROMPT, GOLD_ANNOTATIONS],
         extra={
@@ -1605,6 +1718,9 @@ def run(args: argparse.Namespace) -> None:
         "timeline": timeline,
         "victims": victims,
         "comparison": comparison,
+        "comparisons": comparisons,
+        "pairwise_comparisons": pairwise_comparisons,
+        "consensus": consensus,
         "retest": retest,
         "gold": gold,
     }
@@ -1613,7 +1729,12 @@ def run(args: argparse.Namespace) -> None:
         artifacts.atomic_write_json(staged / "usage.json", payload)
         artifacts.atomic_write_json(
             staged / "occurrences.json",
-            {"meta": meta, "occurrences": occurrence_rows(rows, contested, groups)},
+            {
+                "meta": meta,
+                "occurrences": occurrence_rows(
+                    rows, contested, groups, multi_contested=multi_contested
+                ),
+            },
         )
         for name in ("usage.json", "occurrences.json"):
             size = (staged / name).stat().st_size / 1e3
@@ -1640,7 +1761,10 @@ def run(args: argparse.Namespace) -> None:
             inputs=[
                 SPEECHES_NORM,
                 directory / "annotations.jsonl",
-                *([] if comparison_dir is None else [comparison_dir / "annotations.jsonl"]),
+                *[
+                    entry["dir"] / "annotations.jsonl"  # type: ignore[operator]
+                    for entry in comparison_entries
+                ],
             ],
             configs=[LEXICON, REFERENTS, VICTIM_GROUPS, PROMPT, GOLD_ANNOTATIONS],
             extra={
@@ -1648,8 +1772,12 @@ def run(args: argparse.Namespace) -> None:
                 "run_dir": rel(directory),
                 "model": str(manifest.get("model", "")),
                 "comparison_run_id": comparison_id,
+                "comparison_run_ids": [str(entry["run_id"]) for entry in comparison_entries],
                 "comparison_run_dir": "" if comparison_dir is None else rel(comparison_dir),
                 "comparison_state": comparison["state"],
+                "consensus_state": consensus["state"],
+                "consensus_overlap": consensus["overlap"],
+                "consensus_unanimous_all": consensus["unanimous_all"],
                 # A comparison may be a run of a different schema — that is one
                 # of the things two runs may differ by — so its own resolution
                 # is reported beside the published run's rather than folded in.
@@ -1694,14 +1822,15 @@ def main() -> None:
     second = parser.add_mutually_exclusive_group()
     second.add_argument(
         "--comparison-run",
-        help=f"run id under {rel(RUNS)} to read the published run against; defaults "
-        "to the one named in comparison_run.txt",
+        action="append",
+        help=f"run id under {rel(RUNS)} to read the published run against (repeatable); "
+        "defaults to the run(s) named in comparison_run.txt",
     )
     second.add_argument(
         "--comparison-run-dir",
+        action="append",
         type=Path,
-        help="read a comparison run directory anywhere, for a fixture that is not "
-        "committed",
+        help="read a comparison run directory anywhere (repeatable), for uncommitted fixtures",
     )
     parser.add_argument(
         "--allow-partial",

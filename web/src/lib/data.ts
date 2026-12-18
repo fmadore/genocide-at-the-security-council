@@ -394,21 +394,20 @@ const COMPARED = new Set<string>(COMPARED_FIELDS);
  * number on screen — it is a section of the interface that either promises a
  * comparison it cannot show or hides one it has.
  */
-const validateUsageComparison = (record: JsonRecord, path: string): void => {
-	const comparison = recordAt(record, 'comparison');
+const validateComparisonBlock = (comparison: JsonRecord, atPath: string): void => {
 	if (typeof comparison.state !== 'string' || !COMPARISON_STATES.has(comparison.state)) {
 		throw new Error(
-			`${path}.comparison.state is ${JSON.stringify(comparison.state)}; it must be one of ` +
+			`${atPath}.state is ${JSON.stringify(comparison.state)}; it must be one of ` +
 				`${[...COMPARISON_STATES].join(', ')}, because the page draws a section under one of ` +
 				`them and nothing under the other.`
 		);
 	}
-	const compared = requireArray(comparison, 'fields', `${path}.comparison`);
+	const compared = requireArray(comparison, 'fields', atPath);
 	if (comparison.state === 'none' && (compared.length > 0 || Number(comparison.overlap) > 0)) {
 		// A block saying no second opinion was run and reporting numbers anyway
 		// would be numbers no surface ever prints, because nothing is drawn here.
 		throw new Error(
-			`${path}.comparison says no second opinion was run and reports ${compared.length} ` +
+			`${atPath} says no second opinion was run and reports ${compared.length} ` +
 				`agreement rows over ${comparison.overlap} compared occurrences.`
 		);
 	}
@@ -416,23 +415,46 @@ const validateUsageComparison = (record: JsonRecord, path: string): void => {
 		// The objection the published run already answers: a run nobody can
 		// identify is a run nobody can repeat or reject. The apparatus prints this
 		// identifier beside the published model's, as the thing it was compared to.
-		throw new Error(`${path}.comparison claims a second opinion and does not name the model.`);
+		throw new Error(`${atPath} claims a second opinion and does not name the model.`);
 	}
 	if (Number(comparison.contested_any) > Number(comparison.overlap)) {
 		// A part larger than the whole, which is the objection the matrix's speaker_position
 		// bands answer: the contested occurrences are a subset of the compared ones
 		// and the page states the one as a share of the other.
 		throw new Error(
-			`${path}.comparison contests ${comparison.contested_any} of ${comparison.overlap} ` +
+			`${atPath} contests ${comparison.contested_any} of ${comparison.overlap} ` +
 				`compared occurrences.`
 		);
 	}
 	for (const [index, field] of compared.entries()) {
-		const at = `${path}.comparison.fields[${index}]`;
+		const at = `${atPath}.fields[${index}]`;
 		if (!isRecord(field)) throw new Error(`${at} must be an object.`);
 		if (Number(field.contested) > Number(field.n)) {
 			throw new Error(
 				`${at} (${field.field}) contests ${field.contested} of ${field.n} compared occurrences.`
+			);
+		}
+	}
+};
+
+const validateUsageComparison = (record: JsonRecord, path: string): void => {
+	validateComparisonBlock(recordAt(record, 'comparison'), `${path}.comparison`);
+	if (Array.isArray(record.comparisons)) {
+		for (const [index, entry] of record.comparisons.entries()) {
+			if (!isRecord(entry)) throw new Error(`${path}.comparisons[${index}] must be an object.`);
+			validateComparisonBlock(entry, `${path}.comparisons[${index}]`);
+		}
+	}
+	if (isRecord(record.consensus) && record.consensus.state === 'computed') {
+		const overlap = Number(record.consensus.overlap);
+		if (Number(record.consensus.unanimous_all) > overlap) {
+			throw new Error(
+				`${path}.consensus claims ${record.consensus.unanimous_all} unanimous occurrences out of ${overlap}.`
+			);
+		}
+		if (Number(record.consensus.contested_any) > overlap) {
+			throw new Error(
+				`${path}.consensus contests ${record.consensus.contested_any} of ${overlap} compared occurrences.`
 			);
 		}
 	}

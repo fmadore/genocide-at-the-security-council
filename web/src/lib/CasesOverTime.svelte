@@ -41,11 +41,13 @@
 		timelineLink,
 		timelinePlan
 	} from '#lib/timeline.js';
+	import { comparisonInstruments } from '#lib/usage.js';
 	import type { Usage } from '#lib/types.js';
 
 	let { data, status }: { data: Usage; status: string | null } = $props();
 
 	const plan = $derived(timelinePlan(data));
+	const comparisonModels = $derived(comparisonInstruments(data).map((entry) => entry.model));
 	let chart = $state<Chart | null>(null);
 
 	/** "4 differ", or nothing where the two runs agree or only one was made. */
@@ -272,9 +274,15 @@
 			<summary><Icon icon={ChevronRight} />View the stacked counts as a table</summary>
 			{#if plan.compared}
 				<p class="table-note">
-					<em>Differ</em> counts the occurrences to which the second model,
-					<code>{data.comparison.model}</code>, gave at least one different label, not always for
-					the case. Nothing is added where no difference was recorded.
+					<em>Differ</em> counts the occurrences to which
+					{#if comparisonModels.length > 1}
+						at least one comparison model ({#each comparisonModels as model, i (model)}{#if i > 0},
+							{/if}<code>{model}</code>{/each})
+					{:else}
+						the second model, <code>{data.comparison.model}</code>,
+					{/if}
+					gave at least one different label, not always for the case. Nothing is added where no difference
+					was recorded.
 				</p>
 			{/if}
 			<ScrollRegion label="Cases over time table">

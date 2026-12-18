@@ -129,7 +129,7 @@ FILE_BUDGETS: list[tuple[str, int]] = [
     ("kwic/*.json", 14_500_000),  # 10,757,221: impunity
     ("semantic/neighbours/*", 250_000),  # 187,240
     ("semantic/*", 12_000_000),  # 8,934,933: map.json
-    ("usage/occurrences.json", 9_500_000),  # 6,901,828, 7,694 of 7,787 occurrences annotated
+    ("usage/occurrences.json", 11_000_000),  # 9,900,000: 8,611 occurrences + per-model alts (Gemma 4 31B, Mistral 5 Flash)
     ("usage/referents.json", 375_000),  # 271,258
     ("usage/*", 1_200_000),  # 866,653: usage.json
     ("actor_year/*", 6_250_000),  # 4,594,895: actor_year.csv

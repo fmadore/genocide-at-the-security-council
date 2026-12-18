@@ -208,7 +208,8 @@ runs on the current corpus:
 | `2026-09-08-qwen-131k` | `Qwen/Qwen3.8-27B` at revision `1d4bf0f2ff60`, effort xhigh | v3 `3772c44d400f` | 4,097 of 4,133 speeches, 7,694 of 7,747 occurrences (lexicon 6) | 36 | 24 (3 relocated) | stopped partial run, published as a preview |
 | `2026-09-09-gemma4` | `google/gemma-4-31B-it` at revision `842da3794eaa`, thinking on | v3 `3772c44d400f` | 4,130 of 4,133 speeches, 7,725 of 7,747 occurrences (lexicon 7) | 3 | 30 (5 relocated) | merged from 17 batches on 11 October 2026 with three documented gaps; the second opinion until 3 November 2026 |
 | `2026-11-03-qwen-131k` | as `2026-09-08-qwen-131k` | v3 `3772c44d400f` | 4,576 of 4,576 speeches, 8,611 of 8,611 occurrences (lexicon 8, corpus v6.0) | 0 | 24 | complete; 6,790 rows carried from `2026-09-08-qwen-131k`, 812 speeches asked again in four top-up batches; **published** (`current_run.txt`) since 3 November 2026 |
-| `2026-11-03-gemma4` | as `2026-09-09-gemma4` | v3 `3772c44d400f` | 4,569 of 4,576 speeches, 8,573 of 8,611 occurrences (lexicon 8, corpus v6.0) | 7 | 33 | seven documented gaps; 6,818 rows carried from `2026-09-09-gemma4`, 781 speeches asked again; the second opinion (`comparison_run.txt`) since 3 November 2026, not used by the gold sample |
+| `2026-11-03-gemma4` | as `2026-09-09-gemma4` | v3 `3772c44d400f` | 4,569 of 4,576 speeches, 8,573 of 8,611 occurrences (lexicon 8, corpus v6.0) | 7 | 33 | seven documented gaps; 6,818 rows carried from `2026-09-09-gemma4`, 781 speeches asked again; comparison instrument (`comparison_run.txt`) since 3 November 2026, not used by the gold sample |
+| `2026-12-18-mistral5-flash` | `mistral-5-0-flash` via Mistral Batch API, effort max | v3 `3772c44d400f` | 4,576 of 4,576 speeches, 8,611 of 8,611 occurrences (lexicon 8, corpus v6.0) | 0 | 17 (8 relocated) | complete; full corpus annotated in one Batch job plus one 3-speech retry; second comparison instrument (`comparison_run.txt`) since 18 December 2026, not used by the gold sample |
 
 Of the Qwen run's 36 speeches without an accepted response, 34 carry a display
 name where a referent identifier was required and 2 were cut off at the output
@@ -261,6 +262,23 @@ the merge and in its manifest's `gaps`:
 Each failed twice: in its batch and in one retry pass (job 848175). Two of September's three
 gaps, SC03203-01-007 and SC09241-02-044, were answered this time. The rule and the counts are
 under "2 November 2026" below.
+
+The Mistral 5 Flash run (`2026-12-18-mistral5-flash`, `mistral-5-0-flash`, `reasoning_effort=max`,
+`temperature=1.0`) ran over all 4,576 speeches of v6.0 through the Mistral Batch API (50% off list
+prices) after passing the reasoning-ladder probe (`low` / `high` / `max`). Batch job
+`d74c2ac9-60bf-45a6-9a4f-66e8496c4a96` answered 4,573 of 4,576 speeches on the first pass (0
+truncations; 3 validation failures: `SC07516-01-002`, `SC07574-01-021`, `SC09451-02-018`), and one
+`--retry-failures` batch (`7d94107f-5c24-4d59-9cd1-6fda8be71704`) answered all three, leaving 0
+gaps (8,611 of 8,611 occurrences; 17 unlocated evidence quotes flagged `evidence_valid=false`; 8
+relocated). Total usage was 41,925,668 input tokens (26,853,376 cached) and 16,826,319 output
+tokens (14,871,202 reasoning), at roughly USD 7.00 under Batch rates. Against `2026-11-03-qwen-131k`
+over all 8,611 occurrences, Mistral agrees on `referent` for 92.0% (kappa 0.909), `speaker_position`
+for 95.0% (kappa 0.908), `concrete_case` for 96.9% (kappa 0.929), and `quotation` for 95.3% (kappa
+0.825), with 2,423 occurrences contested on at least one field. Across all three instruments
+(`Qwen/Qwen3.8-27B`, `google/gemma-4-31B-it`, `mistral-5-0-flash`) over their 8,573 shared
+occurrences, 4,617 (53.9%) are unanimous across all six compared fields and 3,956 (46.1%) differ on
+at least one field. Nothing is merged; `comparison_run.txt` lists both comparison runs and the
+`/usage` view displays each instrument and the three-way consensus separately.
 
 The records of the four hosted runs made on the retired corpus in August 2026 —
 their register, the recount of the Gemini manifest, the `cost_usd` check, the

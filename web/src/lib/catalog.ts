@@ -300,7 +300,7 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		validated: false,
 		produced_by: '15_usage.py',
 		description:
-			'Aggregated LLM classifications of referent, speaker position, and rhetorical function across all 8,611 occurrences of genocide (Qwen3.8-27B primary run; Gemma-4-31B comparison run).',
+			'Aggregated LLM classifications of referent, speaker position, and rhetorical function across all 8,611 occurrences of genocide (Qwen3.8-27B primary run; Gemma-4-31B and Mistral 5 Flash comparison runs).',
 		key_fields: ['meta', 'gold', 'referents', 'positions', 'actors'],
 		caveat:
 			'UNVALIDATED PREVIEW. Human gold coding is pending; treat these figures as an exploratory way into passages, never as verified findings.'
@@ -314,7 +314,7 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		validated: false,
 		produced_by: '15_usage.py',
 		description:
-			'Per-occurrence LLM labels, supporting evidence quotes, rationales, and comparison-model disagreements (contested, alt).',
+			'Per-occurrence LLM labels, supporting evidence quotes, rationales, and comparison-model disagreements (contested, alt, alts).',
 		key_fields: [
 			'id',
 			'occurrence_id',

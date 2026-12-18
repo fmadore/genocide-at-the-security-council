@@ -488,7 +488,11 @@ def run(width: int, trials: int, seed: int, alpha: float, use_model: bool) -> No
     )
 
     console.step("Crossing the frames with the committed model runs")
-    run_ids = [named_run(CURRENT_RUN), named_run(COMPARISON_RUN)] if use_model else []
+    run_ids = (
+        [named_run(CURRENT_RUN), *model_runs.pointers(COMPARISON_RUN)]
+        if use_model
+        else []
+    )
     loaded = [(run_id, model_rows(run_id)) for run_id in run_ids if run_id]
     for run_id, rows in loaded:
         if not rows:

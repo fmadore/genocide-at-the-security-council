@@ -1639,6 +1639,46 @@ export interface UsageGold {
 	state: 'not_started' | 'in_progress' | 'complete';
 }
 
+export interface UsagePairwiseComparison {
+	left_run_id: string;
+	left_model: string;
+	right_run_id: string;
+	right_model: string;
+	overlap: number;
+	fields: UsageComparisonField[];
+	referents: UsageClassRow[];
+	function_alpha_masi: number | null;
+	function_jaccard: number | null;
+	function_contested: number;
+	contested_any: number;
+}
+
+export interface UsageConsensusField {
+	field: string;
+	n: number;
+	unanimous: number;
+	majority: number;
+	no_majority: number;
+	unanimous_share: number;
+}
+
+export interface UsageConsensusModel {
+	role: string;
+	run_id: string;
+	model: string;
+}
+
+export interface UsageConsensus {
+	state: 'computed' | 'none';
+	models: UsageConsensusModel[];
+	overlap: number;
+	unanimous_all: number;
+	contested_any: number;
+	fields: UsageConsensusField[];
+	function_unanimous: number;
+	function_unanimous_share: number | null;
+}
+
 export interface Usage {
 	meta: BaseMeta;
 	model: UsageModel;
@@ -1657,13 +1697,19 @@ export interface Usage {
 	victims: UsageVictims;
 	/** A second model over the same occurrences, or the block that says none was run. */
 	comparison: UsageComparison;
+	/** All comparison instruments run against the published run, in pointer order. */
+	comparisons?: UsageComparison[];
+	/** Pairwise cross-instrument agreement between comparison runs. */
+	pairwise_comparisons?: UsagePairwiseComparison[];
+	/** Multi-instrument consensus across the published run and all comparison runs. */
+	consensus?: UsageConsensus;
 	/** Each model against another run of itself. Empty where no sibling run exists. */
 	retest: UsageRetest[];
 	gold: UsageGold;
 }
 
 /**
- * The comparison run's own five labels for one occurrence.
+ * The comparison run's own compared labels for one occurrence.
  *
  * Carried in full rather than only for the fields that differ, so that a reader
  * told an occurrence is contested can see the other reading whole without
@@ -1673,6 +1719,7 @@ export interface Usage {
 export interface UsageAlternative {
 	verdict: string;
 	quotation: string;
+	concrete_case?: string;
 	speaker_position: string;
 	function: string;
 	referent: string;
@@ -1738,8 +1785,10 @@ export interface UsageOccurrence {
 	 * `comparison` block's `state` and `overlap` are what tell those apart.
 	 */
 	contested: string[];
-	/** The second reading, non-null exactly where `contested` is not empty. */
+	/** The first differing comparison reading, non-null exactly where `contested` is not empty. */
 	alt: UsageAlternative | null;
+	/** Per-comparison-run readings keyed by `run_id`, for every comparison run that differed. */
+	alts?: Record<string, UsageAlternative>;
 }
 
 export interface UsageOccurrences {

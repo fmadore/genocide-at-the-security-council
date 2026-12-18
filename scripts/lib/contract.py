@@ -92,6 +92,7 @@ SPEECH_SAMPLE = "speeches/SC00001-01.json.gz"
 #: a required row field that disappeared from one member.
 OPAQUE: frozenset[str] = frozenset(
     {
+        "alts",
         "by_period",
         "hits",
         "iso3_collisions",

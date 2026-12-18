@@ -36,6 +36,8 @@
 		POSITION_COLUMNS,
 		USAGE_TERM,
 		comparisonApparatus,
+		comparisonInstruments,
+		consensusApparatus,
 		contestedExportRows,
 		contestedList,
 		diffusionChronology,
@@ -126,6 +128,14 @@
 	   `none` there is no section, no figure and no filter, which is the state the
 	   published payload is in. */
 	const comparison = $derived(comparisonApparatus(artefact));
+	const comparisons = $derived(comparisonInstruments(artefact));
+	const consensus = $derived(consensusApparatus(artefact));
+	const comparisonModels = $derived(
+		new Map(comparisons.map((entry) => [entry.runId, entry.model]))
+	);
+	const comparisonModelNames = $derived(comparisons.map((entry) => entry.model).join(', '));
+	/** Short readable model label for compact per-row disagreement tags. */
+	const shortModel = (model: string) => model.split('/').pop() ?? model;
 	/* Each model against another run of itself, over the pilot occurrences both
 	   reached. The floor the cross-model column has to be read against: two
 	   models differing on a fifth of the speaker_position labels says nothing until a
@@ -186,7 +196,8 @@
 	const allEvidence = $derived(
 		drillDown(annotations?.occurrences ?? [], lines, actor, referent, {
 			compared: comparison.computed,
-			referents: artefact.referents
+			referents: artefact.referents,
+			comparisonModels
 		})
 	);
 	const contestedEvidence = $derived(
@@ -194,7 +205,8 @@
 			? drillDown(annotations?.occurrences ?? [], lines, actor, referent, {
 					compared: true,
 					contestedOnly: true,
-					referents: artefact.referents
+					referents: artefact.referents,
+					comparisonModels
 				})
 			: []
 	);
@@ -279,7 +291,9 @@
 		// applies to the number under the cursor.
 		const disputed =
 			comparison.computed && cell.contestedShare !== null
-				? ` ${count(cell.contested)} of them read differently by ${comparison.model} (${percent(cell.contestedShare)}).`
+				? comparisons.length > 1
+					? ` ${count(cell.contested)} of them read differently by at least one comparison model (${comparisonModelNames}) (${percent(cell.contestedShare)}).`
+					: ` ${count(cell.contested)} of them read differently by ${comparison.model} (${percent(cell.contestedShare)}).`
 				: '';
 		return (
 			`${who} × ${subject.label}: ${count(cell.count)} ${many}, ${share}. ` +
@@ -527,57 +541,234 @@
 		     second opinion would read as two models agreeing on nothing. -->
 		{#if comparison.computed}
 			<div class="second-opinion">
-				<h2>Second opinion</h2>
+				<h2>{comparisons.length > 1 ? 'Cross-model comparison' : 'Second opinion'}</h2>
 				<p class="governing">
-					A second model classified the same occurrences using {comparison.samePrompt
-						? 'the same instructions'
-						: 'the instructions shown below'}. Agreement measures consistency between the models;
-					both can misread the same passage. The main figures use the published run. Human coding is
-					needed to evaluate accuracy.
+					{#if comparisons.length > 1}
+						{comparisons.length} independent comparison models classified the same occurrences using the
+						same instructions. Agreement measures consistency across instruments; models can still misread
+						the same passage in the same way. Each instrument is reported separately below — labels are
+						never merged — and the main figures use the published run alone. Human coding is needed to
+						evaluate accuracy.
+					{:else}
+						A second model classified the same occurrences using {comparison.samePrompt
+							? 'the same instructions'
+							: 'the instructions shown below'}. Agreement measures consistency between the models;
+						both can misread the same passage. The main figures use the published run. Human coding
+						is needed to evaluate accuracy.
+					{/if}
 				</p>
-				<dl>
-					<div>
-						<dt>Second model</dt>
-						<dd><code>{comparison.model}</code></dd>
-					</div>
-					<div>
-						<dt>Run</dt>
-						<dd>
-							<code>{comparison.runId || '—'}</code>
-							{#if comparison.runDate}&middot; {comparison.runDate}{/if}
-						</dd>
-					</div>
-					<div>
-						<dt>Reasoning setting</dt>
-						<dd>{comparison.reasoningEffort || '—'}</dd>
-					</div>
-					<div>
-						<dt>Annotated</dt>
-						<dd>
-							{count(comparison.annotated)} of {count(comparison.total)} occurrences
-							{#if comparison.coverage !== null}&middot; {percent(comparison.coverage)}{/if}
-						</dd>
-					</div>
-					<div>
-						<dt>Compared</dt>
-						<dd>{count(comparison.overlap)} carry a label from both runs</dd>
-					</div>
-					<div>
-						<dt>Excluded responses</dt>
-						<dd>
-							{count(comparison.abstained)}
-							{comparison.abstained === 1 ? 'abstention' : 'abstentions'} &middot;
-							{count(comparison.evidenceInvalid)} invalid evidence quotations
-						</dd>
-					</div>
-				</dl>
 
-				{#if comparison.fields.length}
-					<ScrollRegion label="Agreement between the two runs" tall>
+				{#if consensus.computed}
+					<h3>Three-way consensus</h3>
+					<p class="quiet">
+						Over the <strong>{count(consensus.overlap)}</strong> occurrences annotated by all
+						{consensus.models.length} instruments ({#each consensus.models as m, i (m.runId)}{#if i > 0},
+							{/if}<code>{m.model}</code>{/each}), all {consensus.models.length} assign identical labels
+						across every compared field on
+						<strong>{count(consensus.unanimousAll)}</strong> occurrences
+						{#if consensus.unanimousAllShare !== null}({percent(consensus.unanimousAllShare)}){/if};
+						<strong>{count(consensus.contestedAny)}</strong>
+						{#if consensus.contestedShare !== null}({percent(consensus.contestedShare)}){/if}
+						differ on at least one field. On the multi-label <code>function</code> field, all
+						{consensus.models.length} models assign the exact same set on
+						<strong>{count(consensus.functionUnanimous)}</strong> occurrences ({consensus.functionUnanimousShareText}).
+					</p>
+					{#if consensus.fields.length}
+						<ScrollRegion label="Three-way consensus by field" tall>
+							<table>
+								<caption class="sr-only">
+									Unanimous agreement, two-of-three majority, and three-way splits across all three
+									models for each single-label field
+								</caption>
+								<thead>
+									<tr>
+										<th scope="col">Field</th>
+										<th scope="col" class="num">Compared</th>
+										<th scope="col" class="num">All {consensus.models.length} agree</th>
+										<th scope="col" class="num">Majority</th>
+										<th scope="col" class="num">All differ</th>
+										<th scope="col" class="num">Unanimous share</th>
+									</tr>
+								</thead>
+								<tbody>
+									{#each consensus.fields as row (row.field)}
+										<tr>
+											<th scope="row">{row.label}</th>
+											<td class="num">{count(row.n)}</td>
+											<td class="num">{count(row.unanimous)}</td>
+											<td class="num">{count(row.majority)}</td>
+											<td class="num">{count(row.noMajority)}</td>
+											<td class="num">{row.unanimousShareText}</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</ScrollRegion>
+					{/if}
+				{/if}
+
+				{#each comparisons as comp, compIdx (comp.runId)}
+					{#if comparisons.length > 1}
+						<h3><code>{comp.model}</code> vs <code>{comp.published}</code></h3>
+					{/if}
+					<dl>
+						<div>
+							<dt>{comparisons.length > 1 ? 'Comparison model' : 'Second model'}</dt>
+							<dd><code>{comp.model}</code></dd>
+						</div>
+						<div>
+							<dt>Run</dt>
+							<dd>
+								<code>{comp.runId || '—'}</code>
+								{#if comp.runDate}&middot; {comp.runDate}{/if}
+							</dd>
+						</div>
+						<div>
+							<dt>Reasoning setting</dt>
+							<dd>{comp.reasoningEffort || '—'}</dd>
+						</div>
+						<div>
+							<dt>Annotated</dt>
+							<dd>
+								{count(comp.annotated)} of {count(comp.total)} occurrences
+								{#if comp.coverage !== null}&middot; {percent(comp.coverage)}{/if}
+							</dd>
+						</div>
+						<div>
+							<dt>Compared</dt>
+							<dd>{count(comp.overlap)} carry a label from both runs</dd>
+						</div>
+						<div>
+							<dt>Excluded responses</dt>
+							<dd>
+								{count(comp.abstained)}
+								{comp.abstained === 1 ? 'abstention' : 'abstentions'} &middot;
+								{count(comp.evidenceInvalid)} invalid evidence quotations
+							</dd>
+						</div>
+					</dl>
+
+					{#if comp.fields.length}
+						<ScrollRegion label="Agreement between {comp.published} and {comp.model}" tall>
+							<table>
+								<caption class="sr-only">
+									How far the published run and {comp.model} agree, field by field, over the occurrences
+									both of them reached
+								</caption>
+								<thead>
+									<tr>
+										<th scope="col">Field</th>
+										<th scope="col" class="num">Compared</th>
+										<th scope="col" class="num">Agreement</th>
+										<th scope="col" class="num">Kappa</th>
+										<th scope="col" class="num">PABAK</th>
+										<th scope="col" class="num">Contested</th>
+										{#if compIdx === 0}
+											{#each retest as run (run.which)}
+												<th scope="col" class="num">Same model, twice</th>
+											{/each}
+										{/if}
+									</tr>
+								</thead>
+								<tbody>
+									{#each comp.fields as row (row.field)}
+										<tr>
+											<th scope="row">{row.label}</th>
+											<td class="num">{count(row.n)}</td>
+											<td class="num">{row.observedText}</td>
+											<td class="num" class:withheld={row.kappaWithheld}>{row.kappaText}</td>
+											<td class="num">{row.pabakText}</td>
+											<td class="num">{count(row.contested)}</td>
+											{#if compIdx === 0}
+												{#each retest as run (run.which)}
+													<td class="num">{retestField(run, row.field)}</td>
+												{/each}
+											{/if}
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</ScrollRegion>
+						<p class="quiet">
+							A passage can receive several rhetorical-function labels. Their mean overlap between
+							runs is {comp.functionJaccardText} (Jaccard similarity: 1 means identical sets). Krippendorff's
+							α is {comp.functionAlphaText}; it adjusts for chance agreement using a distance
+							measure for partially overlapping sets (MASI). The runs assign different sets to {count(
+								comp.functionContested
+							)} occurrences.
+						</p>
+						{#if compIdx === 0}
+							<p class="quiet">
+								Observed agreement is the share of identical labels. Kappa adjusts for agreement
+								expected from each run's label frequencies. It is withheld when fewer than 1% of
+								labels fall outside a run's most common category. PABAK uses an alternative,
+								equal-category chance baseline. Read both with the category counts; neither
+								validates the interpretation.
+							</p>
+							{#if retest.length}
+								<p class="quiet">
+									<strong>Same model, twice</strong> compares repeated runs using identical
+									instructions. This shows whether classifications change even without changing
+									models. {#each retest as run (run.which)}<code>
+											{run.model}
+										</code>
+										returned identical labels across all compared fields for {count(run.identical)} of
+										{count(run.overlap)} occurrences.
+									{/each}Compare this variation with the differences between models.
+								</p>
+							{/if}
+						{/if}
+						{#if comp.functionLabels.length}
+							<ScrollRegion label="Agreement per function label ({comp.model})" tall>
+								<table>
+									<caption class="sr-only">
+										How far {comp.published} and {comp.model} agree that each function label applies
+									</caption>
+									<thead>
+										<tr>
+											<th scope="col">Function</th>
+											<th scope="col" class="num">{artefact.model.id}</th>
+											<th scope="col" class="num">{comp.model}</th>
+											<th scope="col" class="num">Agreement</th>
+											<th scope="col" class="num">Kappa</th>
+										</tr>
+									</thead>
+									<tbody>
+										{#each comp.functionLabels as row (row.label)}
+											<tr>
+												<th scope="row">{row.label}</th>
+												<td class="num">{count(row.left)}</td>
+												<td class="num">{count(row.right)}</td>
+												<td class="num">{row.observedText}</td>
+												<td class="num">{row.kappaText}</td>
+											</tr>
+										{/each}
+									</tbody>
+								</table>
+							</ScrollRegion>
+						{/if}
+						<p class="quiet">
+							<strong>
+								{count(comp.contestedAny)} of {count(comp.overlap)} compared occurrences
+							</strong>
+							{#if comp.contestedShare !== null}({percent(comp.contestedShare)}){/if}
+							are read differently by <code>{comp.model}</code> on at least one compared field.
+						</p>
+					{:else}
+						<p class="quiet">
+							The two runs reached no occurrence in common, so there is nothing to compute agreement
+							over.
+						</p>
+					{/if}
+				{/each}
+
+				{#each consensus.pairwise as pair (`${pair.leftRunId}:${pair.rightRunId}`)}
+					<h3><code>{pair.leftModel}</code> vs <code>{pair.rightModel}</code></h3>
+					<ScrollRegion label="Agreement between {pair.leftModel} and {pair.rightModel}" tall>
 						<table>
 							<caption class="sr-only">
-								How far the published run and the second opinion agree, field by field, over the
-								occurrences both of them reached
+								Cross-instrument agreement between {pair.leftModel} and {pair.rightModel} over their
+								{count(pair.overlap)} shared occurrences
 							</caption>
 							<thead>
 								<tr>
@@ -587,13 +778,10 @@
 									<th scope="col" class="num">Kappa</th>
 									<th scope="col" class="num">PABAK</th>
 									<th scope="col" class="num">Contested</th>
-									{#each retest as run (run.which)}
-										<th scope="col" class="num">Same model, twice</th>
-									{/each}
 								</tr>
 							</thead>
 							<tbody>
-								{#each comparison.fields as row (row.field)}
+								{#each pair.fields as row (row.field)}
 									<tr>
 										<th scope="row">{row.label}</th>
 										<td class="num">{count(row.n)}</td>
@@ -601,89 +789,25 @@
 										<td class="num" class:withheld={row.kappaWithheld}>{row.kappaText}</td>
 										<td class="num">{row.pabakText}</td>
 										<td class="num">{count(row.contested)}</td>
-										{#each retest as run (run.which)}
-											<td class="num">{retestField(run, row.field)}</td>
-										{/each}
 									</tr>
 								{/each}
 							</tbody>
 						</table>
 					</ScrollRegion>
 					<p class="quiet">
-						A passage can receive several rhetorical-function labels. Their mean overlap between
-						runs is {comparison.functionJaccardText} (Jaccard similarity: 1 means identical sets). Krippendorff's
-						α is {comparison.functionAlphaText}; it adjusts for chance agreement using a distance
-						measure for partially overlapping sets (MASI). The runs assign different sets to {count(
-							comparison.functionContested
-						)} occurrences. The table below compares individual labels.
+						Function set overlap between <code>{pair.leftModel}</code> and
+						<code>{pair.rightModel}</code>: Jaccard {pair.functionJaccardText}, Krippendorff's α
+						(MASI) {pair.functionAlphaText} ({count(pair.functionContested)} differing function sets;
+						{count(pair.contestedAny)} of {count(pair.overlap)}
+						{#if pair.contestedShare !== null}({percent(pair.contestedShare)}){/if}
+						contested on at least one field).
 					</p>
-					<p class="quiet">
-						Observed agreement is the share of identical labels. Kappa adjusts for agreement
-						expected from each run's label frequencies. It is withheld when fewer than 1% of labels
-						fall outside a run's most common category. PABAK uses an alternative, equal-category
-						chance baseline. Read both with the category counts; neither validates the
-						interpretation.
-					</p>
-					{#if retest.length}
-						<p class="quiet">
-							<strong>Same model, twice</strong> compares repeated runs using identical
-							instructions. This shows whether classifications change even without changing models. {#each retest as run (run.which)}<code>
-									{run.model}
-								</code>
-								returned identical labels across all compared fields for {count(run.identical)} of {count(
-									run.overlap
-								)} occurrences.
-							{/each}Compare this variation with the differences between models.
-						</p>
-					{/if}
-					{#if comparison.functionLabels.length}
-						<ScrollRegion label="Agreement per function label" tall>
-							<table>
-								<caption class="sr-only">
-									How far the two runs agree that each function label applies
-								</caption>
-								<thead>
-									<tr>
-										<th scope="col">Function</th>
-										<th scope="col" class="num">{artefact.model.id}</th>
-										<th scope="col" class="num">{comparison.model}</th>
-										<th scope="col" class="num">Agreement</th>
-										<th scope="col" class="num">Kappa</th>
-									</tr>
-								</thead>
-								<tbody>
-									{#each comparison.functionLabels as row (row.label)}
-										<tr>
-											<th scope="row">{row.label}</th>
-											<td class="num">{count(row.left)}</td>
-											<td class="num">{count(row.right)}</td>
-											<td class="num">{row.observedText}</td>
-											<td class="num">{row.kappaText}</td>
-										</tr>
-									{/each}
-								</tbody>
-							</table>
-						</ScrollRegion>
-					{/if}
-					<p class="quiet">
-						Reporting another person's claim can resemble asserting it. Compare the reporting and
-						assertion labels in the table, then read the disputed passages. Differences may reflect
-						how each model interprets that boundary.
-					</p>
-				{:else}
-					<p class="quiet">
-						The two runs reached no occurrence in common, so there is nothing to compute agreement
-						over.
-					</p>
-				{/if}
+				{/each}
 
 				<p class="quiet">
-					<strong>
-						{count(comparison.contestedAny)} of {count(comparison.overlap)} compared occurrences
-					</strong>
-					{#if comparison.contestedShare !== null}({percent(comparison.contestedShare)}){/if}
-					are read differently on at least one compared field. They are listed under
-					<em>The contested passages</em> below, and marked wherever they appear in the quotations.
+					Reporting another person's claim can resemble asserting it. Compare the reporting and
+					assertion labels in the tables above, then read the disputed passages under
+					<em>The contested passages</em> below, which are also marked wherever they appear in the quotations.
 				</p>
 			</div>
 		{/if}
@@ -859,9 +983,16 @@
 					)})
 				</label>
 				<span class="quiet">
-					The occurrences <code>{comparison.model}</code> read differently from
-					<code>{artefact.model.id}</code>. A disagreement identifies a passage to review; it does
-					not establish which interpretation is correct.
+					{#if comparisons.length > 1}
+						The occurrences at least one comparison model ({#each comparisons as c, i (c.runId)}{#if i > 0},
+							{/if}<code>{c.model}</code>{/each}) read differently from
+						<code>{artefact.model.id}</code>.
+					{:else}
+						The occurrences <code>{comparison.model}</code> read differently from
+						<code>{artefact.model.id}</code>.
+					{/if}
+					A disagreement identifies a passage to review; it does not establish which interpretation is
+					correct.
 				</span>
 			</p>
 		{/if}
@@ -923,11 +1054,21 @@
 							</p>
 							{#if row.contested.length}
 								<p class="second-reading">
-									<span class="label">The second model read</span>
+									<span class="label">
+										{comparisons.length > 1 ? 'Comparison models read' : 'The second model read'}
+									</span>
 									{#each row.contested as entry (entry.field)}
 										<span class="pair">
 											<span class="field">{entry.label}</span>
-											<strong>{entry.second}</strong>
+											{#if entry.readings && comparisons.length > 1}
+												{#each entry.readings as reading, i (reading.runId)}
+													{#if i > 0}<span class="mine">; </span>{/if}
+													<strong>{reading.value}</strong>
+													<span class="mine">({shortModel(reading.model)})</span>
+												{/each}
+											{:else}
+												<strong>{entry.second}</strong>
+											{/if}
 											<span class="mine">&mdash; this run read {entry.published}</span>
 										</span>
 									{/each}
@@ -1130,10 +1271,16 @@
 		>
 			{#snippet reading()}
 				<p>
-					Rows show passages labelled differently by <code>{comparison.model}</code> and
-					<code>{artefact.model.id}</code>. Passages with more differing fields appear first.
-					Compare the two sets of labels, then follow the identifier to read the full speech.
-					Neither model's labels replace the other's.
+					{#if comparisons.length > 1}
+						Rows show passages labelled differently from <code>{artefact.model.id}</code> by at
+						least one comparison model ({#each comparisons as c, i (c.runId)}{#if i > 0},
+							{/if}<code>{c.model}</code>{/each}).
+					{:else}
+						Rows show passages labelled differently by <code>{comparison.model}</code> and
+						<code>{artefact.model.id}</code>.
+					{/if}
+					Passages with more differing fields appear first. Compare the readings, then follow the identifier
+					to read the full speech. Neither model's labels replace another's.
 				</p>
 			{/snippet}
 			{#snippet caveat()}
@@ -1174,7 +1321,9 @@
 								<th scope="col">Delegation</th>
 								<th scope="col">Field</th>
 								<th scope="col">This run read</th>
-								<th scope="col">The second model read</th>
+								<th scope="col">
+									{comparisons.length > 1 ? 'Comparison models read' : 'The second model read'}
+								</th>
 								<th scope="col">Occurrence</th>
 							</tr>
 						</thead>
@@ -1195,7 +1344,14 @@
 									</td>
 									<td class="fields">
 										{#each row.contested as entry (entry.field)}
-											<span class="reading other">{entry.second}</span>
+											<span class="reading other">
+												{#if entry.readings && comparisons.length > 1}
+													{#each entry.readings as reading, i (reading.runId)}{#if i > 0};
+														{/if}{reading.value} ({shortModel(reading.model)}){/each}
+												{:else}
+													{entry.second}
+												{/if}
+											</span>
 										{/each}
 									</td>
 									<td class="where">
