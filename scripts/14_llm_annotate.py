@@ -32,8 +32,10 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
+import uuid
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
@@ -135,39 +137,286 @@ class _OllamaClient:
         self.responses = _OllamaResponses(base_url, timeout)
 
 
-def backend_name() -> str:
-    """Return `'vllm'` or `'ollama'` from the environment; refuse missing or ambiguous routes."""
-    has_vllm = bool(os.environ.get("VLLM_BASE_URL"))
-    has_ollama = bool(os.environ.get("OLLAMA_BASE_URL"))
-    if has_vllm and has_ollama:
-        console.fail(
-            "Both VLLM_BASE_URL and OLLAMA_BASE_URL are set",
-            ["unset one so the run records an unambiguous backend"],
+MISTRAL_EFFORTS = ("low", "high", "max")
+
+
+def mistral_chat_body(responses_body: dict[str, object]) -> dict[str, object]:
+    """Translate the repo's Responses API body into Mistral `/v1/chat/completions`.
+
+    Mistral 5 accepts `reasoning_effort` in (`low`, `high`, `max`) and rejects any
+    `temperature` other than `1.0` (temperature is controlled by `reasoning_effort`).
+    """
+    messages: list[dict[str, object]] = []
+    for item in responses_body.get("input") or []:
+        if not isinstance(item, dict):
+            continue
+        role = "system" if item.get("role") == "developer" else str(item.get("role", "user"))
+        messages.append({"role": role, "content": item.get("content", "")})
+
+    body: dict[str, object] = {
+        "model": str(responses_body["model"]),
+        "messages": messages,
+    }
+    if "max_output_tokens" in responses_body:
+        body["max_tokens"] = responses_body["max_output_tokens"]
+    reasoning = responses_body.get("reasoning")
+    if isinstance(reasoning, dict) and reasoning.get("effort"):
+        effort = str(reasoning["effort"])
+        if effort not in MISTRAL_EFFORTS:
+            raise ValueError(
+                f"Mistral 5 supports reasoning_effort in {', '.join(MISTRAL_EFFORTS)}, not {effort!r}"
+            )
+        body["reasoning_effort"] = effort
+    text_cfg = responses_body.get("text")
+    if isinstance(text_cfg, dict) and isinstance(text_cfg.get("format"), dict):
+        fmt = text_cfg["format"]
+        if fmt.get("type") == "json_schema":
+            body["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": fmt.get("name", llm.SCHEMA_NAME),
+                    "strict": bool(fmt.get("strict", True)),
+                    "schema": fmt["schema"],
+                },
+            }
+    top_p = responses_body.get("top_p")
+    if top_p is not None and float(top_p) != 1.0:
+        body["top_p"] = float(top_p)
+    return body
+
+
+def mistral_to_responses(chat_body: dict[str, object]) -> dict[str, object]:
+    """Convert a Mistral `/v1/chat/completions` JSON response into Responses API shape."""
+    choices = chat_body.get("choices") or []
+    choice = choices[0] if isinstance(choices, list) and choices else {}
+    finish = str(choice.get("finish_reason") or "")
+    msg = choice.get("message") if isinstance(choice, dict) else {}
+    content = msg.get("content") if isinstance(msg, dict) else ""
+
+    reasoning_parts: list[str] = []
+    text_parts: list[str] = []
+    if isinstance(content, str):
+        text_parts.append(content)
+    elif isinstance(content, list):
+        for chunk in content:
+            if not isinstance(chunk, dict):
+                continue
+            ctype = chunk.get("type")
+            if ctype == "text" and isinstance(chunk.get("text"), str):
+                text_parts.append(chunk["text"])
+            elif ctype == "thinking":
+                inner = chunk.get("thinking")
+                if isinstance(inner, str):
+                    reasoning_parts.append(inner)
+                elif isinstance(inner, list):
+                    for part in inner:
+                        if isinstance(part, dict) and isinstance(part.get("text"), str):
+                            reasoning_parts.append(part["text"])
+
+    output: list[dict[str, object]] = []
+    if reasoning_parts:
+        output.append(
+            {
+                "type": "reasoning",
+                "summary": [{"type": "summary_text", "text": "".join(reasoning_parts)}],
+            }
         )
-    if has_ollama:
-        return "ollama"
-    if has_vllm:
-        return "vllm"
+    if text_parts:
+        output.append(
+            {
+                "type": "message",
+                "role": "assistant",
+                "content": [{"type": "output_text", "text": "".join(text_parts)}],
+            }
+        )
+
+    raw_usage = chat_body.get("usage") if isinstance(chat_body.get("usage"), dict) else {}
+    p_det = raw_usage.get("prompt_tokens_details") or {}
+    c_det = raw_usage.get("completion_tokens_details") or {}
+    usage = {
+        "input_tokens": int(raw_usage.get("prompt_tokens") or 0),
+        "output_tokens": int(raw_usage.get("completion_tokens") or 0),
+        "input_tokens_details": {
+            "cached_tokens": int(p_det.get("cached_tokens") or 0) if isinstance(p_det, dict) else 0
+        },
+        "output_tokens_details": {
+            "reasoning_tokens": (
+                int(c_det.get("reasoning_tokens") or 0) if isinstance(c_det, dict) else 0
+            )
+        },
+    }
+    result: dict[str, object] = {
+        "id": chat_body.get("id"),
+        "model": chat_body.get("model"),
+        "status": "incomplete" if finish == "length" else "completed",
+        "output": output,
+        "usage": usage,
+    }
+    if finish == "length":
+        result["incomplete_details"] = {"reason": "max_output_tokens"}
+    return result
+
+
+class _MistralResponses:
+    def __init__(self, base_url: str, api_key: str, timeout: float) -> None:
+        self._root = re.sub(r"/v1/?$", "", base_url.rstrip("/"))
+        self._api_key = api_key
+        self._timeout = timeout
+
+    def _headers(self, content_type: str | None = "application/json") -> dict[str, str]:
+        h = {"Authorization": f"Bearer {self._api_key}"}
+        if content_type:
+            h["Content-Type"] = content_type
+        return h
+
+    def create(self, **kwargs: object) -> _JsonResponse:
+        body = dict(kwargs)
+        extra = body.pop("extra_body", None)
+        if isinstance(extra, dict):
+            body.update(extra)
+        chat_payload = mistral_chat_body(body)
+        url = f"{self._root}/v1/chat/completions"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(chat_payload).encode("utf-8"),
+            headers=self._headers(),
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self._timeout) as response:
+                return _JsonResponse(mistral_to_responses(json.load(response)))
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace")[:400]
+            raise RuntimeError(f"HTTP {error.code} from {url}: {detail}") from error
+
+    def upload_batch_file(self, lines: Sequence[dict[str, object]]) -> str:
+        """Upload a JSONL batch file to `/v1/files` (`purpose=batch`) via stdlib multipart."""
+        boundary = f"----unscbatch{uuid.uuid4().hex}"
+        jsonl = ("\n".join(json.dumps(line, ensure_ascii=False) for line in lines) + "\n").encode(
+            "utf-8"
+        )
+        parts = [
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"purpose\"\r\n\r\nbatch\r\n".encode(),
+            (
+                f"--{boundary}\r\n"
+                'Content-Disposition: form-data; name="file"; filename="requests.jsonl"\r\n'
+                "Content-Type: application/jsonl\r\n\r\n"
+            ).encode()
+            + jsonl
+            + b"\r\n",
+            f"--{boundary}--\r\n".encode(),
+        ]
+        url = f"{self._root}/v1/files"
+        req = urllib.request.Request(
+            url,
+            data=b"".join(parts),
+            headers=self._headers(f"multipart/form-data; boundary={boundary}"),
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self._timeout) as response:
+                return str(json.load(response)["id"])
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace")[:400]
+            raise RuntimeError(f"HTTP {error.code} from {url}: {detail}") from error
+
+    def create_batch_job(
+        self, file_id: str, *, model: str, metadata: dict[str, str] | None = None
+    ) -> dict[str, object]:
+        payload: dict[str, object] = {
+            "input_files": [file_id],
+            "model": model,
+            "endpoint": "/v1/chat/completions",
+        }
+        if metadata:
+            payload["metadata"] = metadata
+        url = f"{self._root}/v1/batch/jobs"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers=self._headers(),
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self._timeout) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace")[:400]
+            raise RuntimeError(f"HTTP {error.code} from {url}: {detail}") from error
+
+    def get_batch_job(self, job_id: str) -> dict[str, object]:
+        url = f"{self._root}/v1/batch/jobs/{job_id}"
+        req = urllib.request.Request(url, headers=self._headers(None), method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=self._timeout) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace")[:400]
+            raise RuntimeError(f"HTTP {error.code} from {url}: {detail}") from error
+
+    def download_file_jsonl(self, file_id: str) -> list[dict[str, object]]:
+        url = f"{self._root}/v1/files/{file_id}/content"
+        req = urllib.request.Request(url, headers=self._headers(None), method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=self._timeout) as response:
+                text = response.read().decode("utf-8")
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace")[:400]
+            raise RuntimeError(f"HTTP {error.code} from {url}: {detail}") from error
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+
+class _MistralClient:
+    """Stdlib HTTP client for Mistral `/v1/chat/completions` and Batch APIs."""
+
+    def __init__(self, base_url: str, api_key: str, timeout: float = 3600.0) -> None:
+        self.responses = _MistralResponses(base_url, api_key, timeout)
+
+
+def backend_name() -> str:
+    """Return `'vllm'`, `'ollama'`, or `'mistral'` from the environment; refuse ambiguity."""
+    active = [
+        name
+        for name, var in (
+            ("vllm", "VLLM_BASE_URL"),
+            ("ollama", "OLLAMA_BASE_URL"),
+            ("mistral", "MISTRAL_BASE_URL"),
+        )
+        if os.environ.get(var)
+    ]
+    if len(active) > 1:
+        console.fail(
+            f"Multiple annotation backends are set ({', '.join(active)})",
+            ["unset all but one of VLLM_BASE_URL, OLLAMA_BASE_URL, MISTRAL_BASE_URL"],
+        )
+    if active:
+        return active[0]
     console.fail(
-        "VLLM_BASE_URL is not set (and OLLAMA_BASE_URL is not set)",
+        "VLLM_BASE_URL is not set (and neither OLLAMA_BASE_URL nor MISTRAL_BASE_URL is set)",
         [
-            "start vLLM (scripts/cluster/submit_annotate.sh) or Ollama (scripts/run_mac_annotate.py)",
-            "export its OpenAI-compatible /v1 URL; never put the route on the command line",
+            "start vLLM (scripts/cluster/submit_annotate.sh), Ollama (scripts/run_mac_annotate.py), "
+            "or Mistral (scripts/run_mistral_annotate.py)",
+            "export its base URL in the environment; never put the route on the command line",
         ],
     )
     raise AssertionError("unreachable")  # pragma: no cover
 
 
 def client(timeout: float = 3600.0):
-    """A protocol client for the vLLM or Ollama Responses endpoint.
+    """A protocol client for the vLLM, Ollama, or Mistral endpoint.
 
     For vLLM, imported lazily so the deterministic pipeline and CI do not install
-    the optional SDK. For Ollama, uses the standard library against
-    `OLLAMA_BASE_URL` so the byte-locked environment needs no overlay at all.
-    Allow an hour for the largest 65,536-token output.
+    the optional SDK. For Ollama and Mistral, uses the standard library so the
+    byte-locked environment needs no overlay at all.
     """
-    if os.environ.get("OLLAMA_BASE_URL") and not os.environ.get("VLLM_BASE_URL"):
+    backend = backend_name()
+    if backend == "ollama":
         return _OllamaClient(os.environ["OLLAMA_BASE_URL"], timeout=timeout)
+    if backend == "mistral":
+        api_key = os.environ.get("MISTRAL_API_KEY", "").strip()
+        if not api_key:
+            console.fail("MISTRAL_API_KEY is not set", ["set MISTRAL_API_KEY in .env or environment"])
+        return _MistralClient(os.environ["MISTRAL_BASE_URL"], api_key, timeout=timeout)
     from openai import OpenAI
 
     return OpenAI(base_url=os.environ["VLLM_BASE_URL"], api_key="not-used", timeout=timeout)
@@ -410,9 +659,11 @@ def harvest(
 
 
 def runtime_record(args: argparse.Namespace) -> dict[str, object]:
-    """The self-hosted facts required to reproduce a new run."""
+    """The self-hosted or hosted API facts required to reproduce a new run."""
     if os.environ.get("OLLAMA_BASE_URL") and not os.environ.get("VLLM_BASE_URL"):
         return _ollama_runtime_record(args)
+    if os.environ.get("MISTRAL_BASE_URL") and not os.environ.get("VLLM_BASE_URL"):
+        return _mistral_runtime_record(args)
     required = {
         "model_revision": "VLLM_MODEL_REVISION",
         "vllm_version": "VLLM_VERSION",
@@ -470,6 +721,36 @@ def runtime_record(args: argparse.Namespace) -> dict[str, object]:
     }
 
 
+def _mistral_runtime_record(args: argparse.Namespace) -> dict[str, object]:
+    """The Mistral API instrument facts recorded in the probe and run manifest."""
+    if args.reasoning_effort not in MISTRAL_EFFORTS:
+        console.fail(
+            f"Mistral 5 supports reasoning_effort in {', '.join(MISTRAL_EFFORTS)}, "
+            f"not {args.reasoning_effort!r}"
+        )
+    if float(args.temperature) != 1.0:
+        console.fail(
+            "Mistral 5 controls temperature via reasoning_effort; pass --temperature 1.0"
+        )
+    api_base = re.sub(r"/v1/?$", "", os.environ["MISTRAL_BASE_URL"].rstrip("/"))
+    return {
+        "route": "mistral-chat-completions",
+        "served_model": args.model,
+        "api_base": api_base,
+        "environments": {
+            "annotator": "locked",
+            "server": "mistral-api",
+        },
+        "reasoning": {
+            "parameter": "reasoning_effort",
+            "value": args.reasoning_effort,
+            "location": "request",
+        },
+        "sampling": {"temperature": args.temperature, "top_p": args.top_p},
+        "max_output_tokens": MAX_OUTPUT_TOKENS,
+    }
+
+
 def _ollama_runtime_record(args: argparse.Namespace) -> dict[str, object]:
     """The Ollama server and weight digest facts required to reproduce a Mac/local run."""
     required = {
@@ -511,6 +792,36 @@ def _ollama_runtime_record(args: argparse.Namespace) -> dict[str, object]:
             "parameter": "enable_thinking" if args.reasoning_location == "enable_thinking" else "reasoning_effort",
             "value": args.reasoning_effort == "high" if args.reasoning_location == "enable_thinking" else args.reasoning_effort,
             "location": "chat_template_kwargs" if args.reasoning_location == "enable_thinking" else args.reasoning_location,
+        },
+        "sampling": {"temperature": args.temperature, "top_p": args.top_p},
+        "max_output_tokens": MAX_OUTPUT_TOKENS,
+    }
+
+
+def _mistral_runtime_record(args: argparse.Namespace) -> dict[str, object]:
+    """The Mistral API instrument facts recorded in the probe and run manifest."""
+    if args.reasoning_effort not in MISTRAL_EFFORTS:
+        console.fail(
+            f"Mistral 5 supports reasoning_effort in {', '.join(MISTRAL_EFFORTS)}, "
+            f"not {args.reasoning_effort!r}"
+        )
+    if float(args.temperature) != 1.0:
+        console.fail(
+            "Mistral 5 controls temperature via reasoning_effort; pass --temperature 1.0"
+        )
+    api_base = re.sub(r"/v1/?$", "", os.environ["MISTRAL_BASE_URL"].rstrip("/"))
+    return {
+        "route": "mistral-chat-completions",
+        "served_model": args.model,
+        "api_base": api_base,
+        "environments": {
+            "annotator": "locked",
+            "server": "mistral-api",
+        },
+        "reasoning": {
+            "parameter": "reasoning_effort",
+            "value": args.reasoning_effort,
+            "location": "request",
         },
         "sampling": {"temperature": args.temperature, "top_p": args.top_p},
         "max_output_tokens": MAX_OUTPUT_TOKENS,
@@ -704,7 +1015,7 @@ def _run(args: argparse.Namespace) -> None:
     manifest = previous
     total_appended = total_failures = 0
 
-    def checkpoint(result: Outcome) -> None:
+    def checkpoint(result: Outcome, *, batch_ids: Sequence[str] = ()) -> None:
         nonlocal manifest, written, evidence_invalid, evidence_relocated
         nonlocal total_appended, total_failures
         staged: dict[str, list[dict]] = {}
@@ -736,7 +1047,7 @@ def _run(args: argparse.Namespace) -> None:
             referents_sha256=referents_sha256,
             mode=mode,
             limit=args.limit,
-            batch_ids=[],
+            batch_ids=batch_ids,
             planned_requests=len(speeches),
             planned_occurrences=planned_occurrences,
             requests=result.requests,
@@ -757,9 +1068,128 @@ def _run(args: argparse.Namespace) -> None:
         manifest["probe_sha256"] = identity["probe_sha256"]
         run_store.commit(directory, staged, manifest)
 
-    if not remaining:
+    use_batch = bool(getattr(args, "batch", False))
+    if use_batch and mode != "mistral":
+        console.fail("--batch is supported only with the Mistral API backend (MISTRAL_BASE_URL)")
+    if use_batch:
+        mode = "mistral-batch"
+
+    if not remaining and not getattr(args, "poll", None):
         console.step("Nothing left to ask")
         checkpoint(Outcome())
+    elif use_batch:
+        api = client()
+        assert isinstance(api, _MistralClient)
+        poll_arg = getattr(args, "poll", None)
+        no_wait = bool(getattr(args, "no_wait", False))
+        poll_interval = float(getattr(args, "poll_interval", 15.0))
+        if poll_arg is not None:
+            if poll_arg == "auto":
+                recorded_batches = manifest.get("batch_ids") or []
+                if not recorded_batches:
+                    console.fail("No batch_ids in manifest.json to poll; submit a batch first")
+                job_id = str(recorded_batches[-1])
+            else:
+                job_id = str(poll_arg)
+            console.step(f"Polling Mistral batch job {job_id}")
+        else:
+            lines = [
+                {
+                    "custom_id": speech.custom_id,
+                    "body": mistral_chat_body(
+                        llm.request_body(
+                            build(speech),
+                            model=args.model,
+                            reasoning_effort=args.reasoning_effort,
+                            max_output_tokens=annotate.output_ceiling(speech, MAX_OUTPUT_TOKENS),
+                            reasoning_location=args.reasoning_location,
+                            temperature=args.temperature,
+                            top_p=args.top_p,
+                        )
+                    ),
+                }
+                for speech in remaining
+            ]
+            console.step(f"Submitting {len(lines):,} speeches to Mistral Batch API (50% off)")
+            file_id = api.responses.upload_batch_file(lines)
+            job = api.responses.create_batch_job(
+                file_id,
+                model=args.model,
+                metadata={"run_id": args.run_id, "prompt_sha256": pack.sha256[:12]},
+            )
+            job_id = str(job["id"])
+            console.info(f"batch job {job_id} queued (file {file_id})")
+            checkpoint(Outcome(requests=len(lines)), batch_ids=[job_id])
+            if no_wait:
+                console.info(f"resume with --batch --poll {job_id}")
+                return
+
+        while True:
+            status_doc = api.responses.get_batch_job(job_id)
+            state = str(status_doc.get("status") or "")
+            done_n = status_doc.get("completed_requests", 0)
+            total_n = status_doc.get("total_requests", len(remaining))
+            console.info(f"batch {job_id}: {state} ({done_n}/{total_n})")
+            if state not in ("QUEUED", "RUNNING", "CANCELLATION_REQUESTED"):
+                break
+            if no_wait:
+                return
+            time.sleep(poll_interval)
+        if state != "SUCCESS":
+            console.fail(f"Mistral batch job {job_id} ended with status {state}")
+
+        raw_file = raw / f"batch-{job_id}.jsonl"
+        out_rows = (
+            api.responses.download_file_jsonl(str(status_doc["output_file"]))
+            if status_doc.get("output_file")
+            else []
+        )
+        err_rows = (
+            api.responses.download_file_jsonl(str(status_doc["error_file"]))
+            if status_doc.get("error_file")
+            else []
+        )
+        for row in out_rows:
+            cid = str(row.get("custom_id") or "")
+            resp = row.get("response") if isinstance(row.get("response"), dict) else {}
+            status_code = int(resp.get("status_code") or 0)
+            body = resp.get("body") if isinstance(resp.get("body"), dict) else {}
+            if status_code == 200 and body:
+                converted = mistral_to_responses(body)
+                model_runs.append_rows(
+                    raw_file,
+                    [{"custom_id": cid, "response": {"status_code": 200, "body": converted}}],
+                )
+                checkpoint(Outcome(responses={cid: converted}), batch_ids=[job_id])
+            else:
+                checkpoint(
+                    Outcome(
+                        failures=[
+                            {
+                                "custom_id": cid,
+                                "kind": "transport_refusal",
+                                "reason": f"HTTP {status_code}: {body}"[:300],
+                                "batch": job_id,
+                            }
+                        ]
+                    ),
+                    batch_ids=[job_id],
+                )
+        for row in err_rows:
+            cid = str(row.get("custom_id") or "")
+            checkpoint(
+                Outcome(
+                    failures=[
+                        {
+                            "custom_id": cid,
+                            "kind": "transport_refusal",
+                            "reason": str(row.get("error") or row)[:300],
+                            "batch": job_id,
+                        }
+                    ]
+                ),
+                batch_ids=[job_id],
+            )
     else:
         console.step(f"Asking {len(remaining):,} speeches directly ({args.concurrency} at a time)")
         live(
@@ -842,6 +1272,30 @@ def main() -> None:
     parser.add_argument("--concurrency", type=int, default=4, help="requests in flight")
     parser.add_argument("--temperature", type=float, required=True, help="sampling temperature")
     parser.add_argument("--top-p", type=float, required=True, help="nucleus-sampling probability")
+    parser.add_argument(
+        "--batch",
+        action="store_true",
+        help="submit through Mistral's Batch API (50%% off; requires MISTRAL_BASE_URL)",
+    )
+    parser.add_argument(
+        "--poll",
+        nargs="?",
+        const="auto",
+        default=None,
+        metavar="JOB_ID",
+        help="poll/collect an existing Mistral batch job (default: latest batch_id in manifest)",
+    )
+    parser.add_argument(
+        "--no-wait",
+        action="store_true",
+        help="return after submitting (or checking) a Mistral batch job",
+    )
+    parser.add_argument(
+        "--poll-interval",
+        type=float,
+        default=15.0,
+        help="seconds between Mistral batch job status polls (default: 15)",
+    )
     run(parser.parse_args())
 
 

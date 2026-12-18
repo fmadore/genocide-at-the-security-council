@@ -49,7 +49,7 @@ and compares their analytical values with `tests/golden/`. Leave them unset othe
 | 11 | `11_countries.py` | `speeches_flagged.parquet`; `config/entities.csv` for optional geography only | `derived/countries/countries.json` | ✅ |
 | 12 | `12_speaker_keyness.py` | `speeches_flagged.parquet`, `config/stopwords.txt` | `derived/countries/speaker_keyness.json` | ✅ |
 | 13 | `13_gold_sample.py` | `speeches_norm.parquet`, `config/lexicon.yml`, `config/lexicon.counts.json`, `annotations/genocide/`, `model_annotations/genocide/` | `data/interim/genocide_gold_*.csv`, including the blinded `packet` and the `design` | ✅ |
-| 14 | `14_llm_annotate.py` | `speeches_norm.parquet`, prompt, a local vLLM or Ollama Responses endpoint | `model_annotations/genocide/runs/<id>/` | ✋ scheduled, experimental |
+| 14 | `14_llm_annotate.py` | `speeches_norm.parquet`, prompt, a local vLLM, Ollama, or Mistral API endpoint | `model_annotations/genocide/runs/<id>/` | ✋ scheduled, experimental |
 | 15 | `15_usage.py` | `model_annotations/genocide/`, `annotations/genocide/`, `speeches_norm.parquet`, the gold design | `derived/usage/*.json`, `data/interim/genocide_first_events.csv` | 🧪 experimental |
 | 17 | `17_frames.py` | `speeches_flagged.parquet`, `config/lexicon.yml`, `model_annotations/genocide/` | `derived/frames/*.json` | ✅ |
 | 18 | `18_lexical_robustness.py` | `speeches_flagged.parquet`, `config/stopwords.txt`; with `--lemma-layer`, a validated 10 layer | `derived/lexical_robustness/`, or `derived/lexical_robustness_lemma/` | 🔬 diagnostic, `make robustness` |
@@ -61,6 +61,7 @@ and compares their analytical values with `tests/golden/`. Leave them unset othe
 | — | `score_intrusion.py` | `derived/topics/intrusion_{task,key}.csv` | `derived/topics/intrusion_score.json` | 🔬 after a human |
 | — | `probe_sampling.py` | the prompt, the population, a local vLLM endpoint | `data/interim/model_annotation_sampling/<id>/sampling.json` | 🖥️ before a run |
 | — | `run_mac_annotate.py` | `speeches_norm.parquet`, local or SSH-tunnelled Ollama | `data/interim/model_annotation_probes/<id>/`, `model_annotations/genocide/runs/<id>/` | 🖥️ Mac Ollama runner |
+| — | `run_mistral_annotate.py` | `speeches_norm.parquet`, Mistral 5 API (synchronous or Batch) | `data/interim/model_annotation_probes/<id>/`, `model_annotations/genocide/runs/<id>/` | 🌐 Mistral API runner |
 
 **06, 07 and 10 are not part of the release pipeline.** They need the extra dependencies in
 [`../requirements-cluster.txt`](../requirements-cluster.txt) — and, for 06, a GPU — and they
@@ -205,6 +206,22 @@ python scripts/run_mac_annotate.py --ssh-host <alias> --profile qwen4 --run-id <
 python scripts/run_mac_annotate.py --ssh-host <alias> --profile qwen4 --run-id <date>-qwen4-mac
 # On macOS itself, omit --ssh-host (connects directly to localhost:11434).
 # Other built-in profiles: gemma (gemma4:31b), gemma4-26b (gemma4:26b).
+```
+
+#### Running step 14 on the Mistral 5 API (synchronous or Batch)
+
+Step 14 also runs against Mistral's API (`mistral-5-0-flash` or `mistral-5-0-nano`) via
+[`run_mistral_annotate.py`](run_mistral_annotate.py), using only the locked Python
+environment and `MISTRAL_API_KEY` (from the environment or the git-ignored `.env`).
+Mistral 5 accepts `reasoning_effort` in `low`, `high` or `max` (default `max`, matching
+the top level verified by `probe_reasoning.py`), and requires `temperature=1.0`. Pass `--batch` for Mistral's asynchronous Batch API at **50% off list
+prices** (~USD 11 for all 4,576 speeches with `mistral-5-0-flash`; pass `--no-wait` to
+submit and collect later with `--batch --poll`):
+
+```bash
+python scripts/run_mistral_annotate.py --profile mistral5-flash --run-id <date>-mistral5-smoke --limit 3 --smoke
+python scripts/run_mistral_annotate.py --profile mistral5-flash --run-id <date>-mistral5-flash --batch
+python scripts/run_mistral_annotate.py --profile mistral5-flash --run-id <date>-mistral5-flash --batch --poll
 ```
 
 15 then computes where the two instruments disagree — per-field agreement with PABAK
