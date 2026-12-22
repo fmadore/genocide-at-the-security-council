@@ -1753,7 +1753,8 @@
 						<tr>
 							<td class="date">{isoDate(e.date)}</td>
 							<td>
-								{e.label}{#if e.note}<span class="note"> — {e.note}</span>{/if}
+								{e.label}
+								{#if e.note}<span class="note">— {e.note}</span>{/if}
 							</td>
 							<td><span class="kind" style:--chip={kindStroke(e.kind)}>{e.kind}</span></td>
 							<td><a href={e.source_url}>{e.source}</a></td>

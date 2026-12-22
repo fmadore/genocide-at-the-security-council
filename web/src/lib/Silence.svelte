@@ -111,8 +111,8 @@
 				used the word{:else}and another speaker used the word{/if}; the share is those in which it
 			joined in. Bars are 95% intervals, ticks shares, dashes the room's average{#if room !== null},
 				{percent(room)}{/if}. Strips run from 0 to {stripEnd(scale.end)}; longer intervals end in an
-			arrowhead{#if scale.clipped}
-				({count(scale.clipped)} here){/if}. Names open their uses.
+			{#if scale.clipped}arrowhead ({count(scale.clipped)} here){:else}arrowhead{/if}. Names open
+			their uses.
 		</p>
 	{/snippet}
 	{#snippet caveat()}

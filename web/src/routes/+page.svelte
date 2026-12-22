@@ -371,9 +371,10 @@
 			compared with {count(genocide.occurrences?.[index1994] ?? 0)} in 1994. Annual speech numbers also
 			changed: {years[final.complete]}, the last year the record covers whole, has {decimal(
 				corpus.speeches[final.complete]! / corpus.speeches[0]!
-			)} times the first year's total.{#if final.partial !== null && final.ends}
-				The record ends on {isoDate(final.ends)}, so {years[final.partial]} is a part-year: its counts
-				are drawn as an outline and are not comparable with a full year's; its share of speeches is.{/if}
+			)} times the first year's total. {#if final.partial !== null && final.ends}The record ends on {isoDate(
+					final.ends
+				)}, so {years[final.partial]} is a part-year: its counts are drawn as an outline and are not comparable
+				with a full year's; its share of speeches is.{/if}
 			Compare counts with the share of speeches using the term to distinguish repeated mentions from wider
 			use across speeches.
 		</p>

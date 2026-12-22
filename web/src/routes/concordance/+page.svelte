@@ -803,7 +803,8 @@
 									<div>
 										<dt>Speaker</dt>
 										<dd>
-											{line.country}{#if line.iso3}<span class="iso"> {line.iso3}</span>{/if}
+											{line.country}
+											{#if line.iso3}<span class="iso">{line.iso3}</span>{/if}
 										</dd>
 									</div>
 									<div>
