@@ -1442,7 +1442,7 @@
 		title="The vocabulary's calendar"
 		question="Month by month, are there times of year when the Council reaches for this vocabulary more than others?"
 		source="04_series.py → series/monthly.json"
-		note="Shading always carries a rate, never a count. Twice as dark is not twice the rate — read the key. A hatched square has no rate; it is not a zero."
+		note="Shading always carries a rate, never a count. Twice as strong is not twice the rate — read the key. A hatched square has no rate; it is not a zero."
 		download={{
 			name: ['unsc', 'month-grid', gridMeasure],
 			table: monthTable,
@@ -1473,7 +1473,7 @@
 
 		{#snippet reading()}
 			<p>
-				Each square is one month in one year. Darker shading means a higher {gridUnit ===
+				Each square is one month in one year. Stronger shading means a higher {gridUnit ===
 				'speech_rate'
 					? 'share of speeches'
 					: 'number of occurrences per 100,000 words'}, up to {showRate(heat.high)}. The square-root
@@ -1497,8 +1497,9 @@
 			</p>
 			<p>
 				The scale begins at zero and includes the highest rate. Its square-root transformation
-				spreads out lower values so they remain visible. A square twice as dark does not mean twice
-				the rate. The {count(heat.withheld)} months below the minimum retain their counts in the download.
+				spreads out lower values so they remain visible. A square twice as strong does not mean
+				twice the rate. The {count(heat.withheld)} months below the minimum retain their counts in the
+				download.
 			</p>
 		{/snippet}
 
