@@ -96,13 +96,13 @@
 		selectedLine = null;
 		if (!occurrence || !term) return;
 		const state = readConcordanceState(new URLSearchParams(search));
-		/* The referent filter reads the published run's placements, exactly as
-		   the concordance does, and only for the term that run annotated.
+		/* The referent filter reads the placements of the run the address names,
+		   exactly as the concordance does, and only for the term the models read.
 		   Without them it keeps nothing, so previous and next would vanish while
 		   the concordance the reader came from still listed the occurrence. */
 		const referents =
 			state.referent && term === USAGE_TERM
-				? usageReferents()
+				? usageReferents(undefined, state.run)
 						.then((file) => referentMap(file.placements))
 						.catch(() => null)
 				: Promise.resolve(null);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { densest, loudest, overviewTotals } from './overview';
+import { decadeShare, densest, loudest, overviewTotals } from './overview';
 import type { AnnualSeries, Measure } from './types';
 
 const measure = (over: Partial<Measure> = {}): Measure =>
@@ -56,6 +56,36 @@ describe('the two years the page names', () => {
 
 	it('names no year for a measure with no occurrence count', () => {
 		expect(loudest(years, measure({ occurrences: undefined }))).toBeUndefined();
+	});
+});
+
+describe('a decade’s share, with and without the procedural turns', () => {
+	const held = {
+		...series(),
+		corpus: { ...series().corpus, speeches: [100, 100, 100] },
+		terms: { genocide: measure({ speeches: [2, 6, 5] }) },
+		substantive: {
+			speeches: [40, 60, 90],
+			terms: { genocide: { speeches: [2, 6, 5] } }
+		}
+	} as unknown as AnnualSeries;
+
+	it('pools the decade: speeches over speeches, not a mean of yearly shares', () => {
+		expect(decadeShare(held, 'genocide', 1990)).toEqual({
+			all: 8 / 200,
+			substantive: 8 / 100,
+			procedural: 0.5
+		});
+	});
+
+	it('shows the two shares moving in opposite directions', () => {
+		const [then, now] = [1990, 2020].map((decade) => decadeShare(held, 'genocide', decade)!);
+		expect(now!.all).toBeGreaterThan(then!.all);
+		expect(now!.substantive).toBeLessThan(then!.substantive);
+	});
+
+	it('gives nothing for a decade the record does not hold', () => {
+		expect(decadeShare(held, 'genocide', 1950)).toBeNull();
 	});
 });
 

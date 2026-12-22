@@ -117,6 +117,16 @@ describe('what a view draws once it has a scope', () => {
 	});
 });
 
+it('withholds the share of a year that says it holds too few speeches', () => {
+	const year = { held: 4, scopes: { word: 1, vocabulary: 1, debate: 2 } };
+	expect(reading({ ...year, sufficient: false }, 'word')).toEqual({
+		speeches: 1,
+		held: 4,
+		share: null
+	});
+	expect(reading({ ...year, sufficient: true }, 'word').share).toBe(0.25);
+});
+
 describe('membership inside one meeting record', () => {
 	const hits = [{ genocide: [[0, 8]] }, { war_crimes: [[0, 10]] }, { icc: [[0, 3]] }, {}] as Record<
 		string,

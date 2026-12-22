@@ -48,12 +48,19 @@ export interface ScopeReading {
 	share: number | null;
 }
 
-export function reading(cut: ScopeCut, scope: ScopeId, minimum = 0): ScopeReading {
+export function reading(
+	cut: ScopeCut & { sufficient?: boolean },
+	scope: ScopeId,
+	minimum = 0
+): ScopeReading {
 	const speeches = cut.scopes[scope];
 	return {
 		speeches,
 		held: cut.held,
-		share: cut.held >= minimum && cut.held > 0 ? speeches / cut.held : null
+		// A year says itself whether it holds enough speeches; a delegation is held
+		// to the minimum its view declares.
+		share:
+			cut.sufficient !== false && cut.held >= minimum && cut.held > 0 ? speeches / cut.held : null
 	};
 }
 

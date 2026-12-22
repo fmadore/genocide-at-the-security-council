@@ -106,7 +106,8 @@ function validateMeta(record: JsonRecord, path: string): void {
 	}
 }
 
-const validateAnnual: Validator = (record, path) => {
+/** A series over periods: every column as long as the periods it is read against. */
+const validatePeriods = (record: Record<string, unknown>, path: string, fields: string[]) => {
 	const periods = arrayAt(record, 'periods');
 	const corpus = recordAt(record, 'corpus');
 	for (const field of ['speeches', 'words', 'meetings']) {
@@ -128,7 +129,7 @@ const validateAnnual: Validator = (record, path) => {
 	// interval onto the wrong year without failing anywhere.
 	for (const [name, measure] of Object.entries(recordAt(record, 'terms'))) {
 		if (!isRecord(measure)) throw new Error(`${path}.terms.${name} must be an object.`);
-		for (const field of ['speech_rate_low', 'speech_rate_high']) {
+		for (const field of fields) {
 			if (requireArray(measure, field, `${path}.terms.${name}`).length !== periods.length) {
 				throw new Error(`${path}.terms.${name}.${field} must align with periods.`);
 			}
@@ -136,8 +137,32 @@ const validateAnnual: Validator = (record, path) => {
 	}
 };
 
+const BOUNDED = ['speeches', 'speech_rate', 'speech_rate_low', 'speech_rate_high'];
+
+const validateQuarterly: Validator = (record, path) => validatePeriods(record, path, BOUNDED);
+
+const validateAnnual: Validator = (record, path) => {
+	validatePeriods(record, path, BOUNDED);
+	// The same shares without the procedural turns, read against the same years.
+	const periods = arrayAt(record, 'periods');
+	const substantive = recordAt(record, 'substantive');
+	const aligned = (owner: Record<string, unknown>, fields: string[], where: string) => {
+		for (const field of fields) {
+			if (requireArray(owner, field, where).length !== periods.length) {
+				throw new Error(`${where}.${field} must align with periods.`);
+			}
+		}
+	};
+	aligned(substantive, ['speeches', 'sufficient'], `${path}.substantive`);
+	for (const [name, measure] of Object.entries(recordAt(substantive, 'terms'))) {
+		if (!isRecord(measure)) throw new Error(`${path}.substantive.terms.${name} must be an object.`);
+		aligned(measure, BOUNDED, `${path}.substantive.terms.${name}`);
+	}
+};
+
 const validateMonthly: Validator = (record, path) => {
-	validateAnnual(record, path);
+	// A month carries no interval: most hold too few speeches for a rate at all.
+	validatePeriods(record, path, ['speeches', 'speech_rate']);
 	const periods = arrayAt(record, 'periods');
 	const years = arrayAt(record, 'years');
 	const sufficient = arrayAt(record, 'sufficient');
@@ -1039,7 +1064,13 @@ export function json<T>(
  * the representative file the contract samples.
  */
 export const REQUIRED = {
-	'series/annual.json': { meta: 'object', periods: 'array', corpus: 'object', terms: 'object' },
+	'series/annual.json': {
+		meta: 'object',
+		periods: 'array',
+		corpus: 'object',
+		terms: 'object',
+		substantive: 'object'
+	},
 	'series/quarterly.json': { meta: 'object', periods: 'array', corpus: 'object', terms: 'object' },
 	'series/monthly.json': {
 		meta: 'object',
@@ -1141,7 +1172,7 @@ const at =
 		json<T>(path, f, REQUIRED[path], validate);
 
 export const annual = at<AnnualSeries>('series/annual.json', validateAnnual);
-export const quarterly = at<PeriodSeries>('series/quarterly.json', validateAnnual);
+export const quarterly = at<PeriodSeries>('series/quarterly.json', validateQuarterly);
 export const monthly = at<MonthlySeries>('series/monthly.json', validateMonthly);
 export const breakdowns = at<Breakdowns>('series/breakdowns.json');
 export const changePoints = at<ChangePoints>('series/change_points.json', validateChangePoints);

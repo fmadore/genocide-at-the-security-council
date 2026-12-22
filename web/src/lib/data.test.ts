@@ -47,6 +47,7 @@ const annualPayload = (overrides: Record<string, unknown> = {}) => ({
 	periods: [1992, 1993],
 	corpus: { speeches: [12, 14], words: [900, 1100], meetings: [3, 4] },
 	terms: {},
+	substantive: { speeches: [8, 9], sufficient: [true, true], terms: {} },
 	...overrides
 });
 
@@ -310,6 +311,23 @@ describe('the validators that are about the research rather than the types', () 
 		// so the misalignment has to be refused here and it has to say which
 		// field is short.
 		await expect(annual(fetcher)).rejects.toThrow(/corpus\.words must align with periods/);
+	});
+
+	it('refuses a share without procedural turns that is one year short', async () => {
+		const { annual } = await fresh();
+		const { fetcher } = responder(
+			annualPayload({ substantive: { speeches: [8], sufficient: [true, true], terms: {} } })
+		);
+		await expect(annual(fetcher)).rejects.toThrow(/substantive\.speeches must align with periods/);
+	});
+
+	it('requires the interval a quarter is drawn with', async () => {
+		const { quarterly } = await fresh();
+		const { fetcher } = responder({
+			...annualPayload(),
+			terms: { genocide: { speeches: [1, 2], speech_rate: [0.1, 0.2] } }
+		});
+		await expect(quarterly(fetcher)).rejects.toThrow(/speech_rate_low must be an array/);
 	});
 
 	it('refuses a named comparison corpus that does not line up with its periods', async () => {
@@ -695,4 +713,58 @@ describe('the speech files are stored gzipped', () => {
 		const { meeting } = await fresh();
 		expect((await meeting('SC00001-01', fetcher)).basename).toBe('SC00001-01');
 	});
+});
+
+/**
+ * The fixtures are held to the pipeline's shape in `contract.test.ts`. This is
+ * the other half: each of them, read as a page reads it. A validator that still
+ * asks for a field the pipeline has stopped writing takes the page down with
+ * the payload in perfect order, and neither shape check can see it.
+ */
+describe('every fixture through the accessor a page reads it with', () => {
+	const files = import.meta.glob<unknown>('../../e2e/fixtures/data/**/*.json', {
+		eager: true,
+		import: 'default'
+	});
+	const served = ((url: string) => {
+		const path = String(url).split('/data/')[1] ?? '';
+		const file = files[`../../e2e/fixtures/data/${path}`];
+		return Promise.resolve({
+			ok: file !== undefined,
+			status: file === undefined ? 404 : 200,
+			json: () => Promise.resolve(file)
+		} as Response);
+	}) as unknown as typeof fetch;
+
+	it.each([
+		'annual',
+		'quarterly',
+		'monthly',
+		'breakdowns',
+		'changePoints',
+		'events',
+		'decomposition',
+		'scopeIndex',
+		'nodeFrames',
+		'countries',
+		'kwicIndex',
+		'usage',
+		'usageOccurrences',
+		'usageReferents'
+	] as const)('%s', async (name) => {
+		const data = await fresh();
+		await expect(data[name](served)).resolves.toBeTruthy();
+	});
+
+	it.each(['usage', 'usageOccurrences', 'usageReferents'] as const)(
+		'%s of every other run',
+		async (name) => {
+			const data = await fresh();
+			const { runs } = await data.usage(served);
+			expect(runs.length).toBeGreaterThan(1);
+			for (const run of runs.filter((entry) => !entry.default)) {
+				await expect(data[name](served, run.run_id)).resolves.toBeTruthy();
+			}
+		}
+	);
 });

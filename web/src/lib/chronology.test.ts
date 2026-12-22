@@ -76,6 +76,12 @@ describe('the headline the chronology opens on', () => {
 });
 
 describe('chronology URL state', () => {
+	it('offers the share without procedural turns by year, where it is counted', () => {
+		const unit = (query: string) => readChronologyState(new URLSearchParams(query), choices).unit;
+		expect(unit('unit=substantive_rate')).toBe('substantive_rate');
+		expect(unit('unit=substantive_rate&grain=quarter')).toBe('speech_rate');
+	});
+
 	it('round-trips every analytical control, including ordered multi-series state', () => {
 		const state: ChronologyState = {
 			unit: 'token_rate',

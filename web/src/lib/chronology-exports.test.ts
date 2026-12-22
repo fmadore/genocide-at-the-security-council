@@ -92,14 +92,30 @@ describe('the word list', () => {
 			speech_rate_meeting95_low: 0.05,
 			speech_rate_meeting95_high: 0.45,
 			occurrences: 6,
-			token_rate_per_100k: 272.7272727273
+			token_rate_per_100k: 272.7272727273,
+			substantive_corpus_speeches: 16,
+			substantive_speeches: 4,
+			substantive_rate: 0.25,
+			substantive_rate_wilson95_low: 0.102,
+			substantive_rate_wilson95_high: 0.495,
+			substantive_rate_meeting95_low: 0.06,
+			substantive_rate_meeting95_high: 0.5
 		});
 	});
 
 	it('names the quarterly file at a quarter’s grain', () => {
-		const request = seriesExport(series, { ...view, grain: 'quarter' });
+		// A quarter's file has no count without the procedural turns: its columns
+		// stay, and stay empty.
+		const request = seriesExport(
+			{ ...series, substantive: undefined },
+			{ ...view, grain: 'quarter' }
+		);
 		expect(request.provenance.artifact).toBe('series/quarterly.json');
-		expect(request.scope).toBe('every measure in the artefact at quarter grain, in all four units');
+		expect(request.scope).toBe('every measure in the artefact at quarter grain, in every unit');
+		expect(row(request, { period: '1994' })).toMatchObject({
+			substantive_corpus_speeches: null,
+			substantive_rate: null
+		});
 	});
 });
 

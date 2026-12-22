@@ -13,6 +13,9 @@
 	import RateSplit from '#lib/RateSplit.svelte';
 	import {
 		availableSplits as partsSplitsOf,
+		defaultSplit,
+		readTurns,
+		writeTurns,
 		readPartsSplit,
 		writePartsSplit
 	} from '#lib/decomposition.js';
@@ -20,6 +23,7 @@
 	import { figureId } from '#lib/figures.js';
 	import PageMeta from '#lib/PageMeta.svelte';
 	import {
+		carriesUnit,
 		chronologyParams,
 		readChronologyState,
 		splitEvidenceQuery,
@@ -108,6 +112,11 @@
 			note: 'speeches using the term ÷ speeches held'
 		},
 		{
+			id: 'substantive_rate',
+			label: 'Share, procedure left out',
+			note: "the same share without the presidency's procedural turns; by year only"
+		},
+		{
 			id: 'token_rate',
 			label: 'Per 100,000 words',
 			note: 'occurrences ÷ words spoken × 100,000'
@@ -121,6 +130,9 @@
 	];
 
 	let unit = $state<Unit>('speech_rate');
+	/* The share without procedural turns is a share of speeches over another
+	   denominator: it is drawn, banded and formatted as one, from its own values. */
+	const drawnAs = $derived(unit === 'substantive_rate' ? 'speech_rate' : unit);
 	const unitLabel = $derived(UNITS.find((u) => u.id === unit)?.label ?? unit);
 	let grain = $state<'year' | 'quarter'>('year');
 	let selected = $state<string[]>([
@@ -146,7 +158,9 @@
 	const source = $derived(grain === 'year' ? data.year : data.quarter);
 	const periods = $derived(source.periods.map(String));
 	/** Periods whose speeches are too few for a rate: counts only. */
-	const withheld = $derived(withheldPeriods(source));
+	const withheld = $derived(
+		withheldPeriods(unit === 'substantive_rate' ? data.year.substantive : source)
+	);
 	const genocideFreeAtrocity = $derived(data.year.corpora?.genocide_free_atrocity ?? null);
 	const genocideFreeAtrocitySpeeches = $derived(
 		(genocideFreeAtrocity?.speeches ?? []).reduce((total, value) => total + value, 0)
@@ -295,8 +309,21 @@
 	let rateSplit = $state<RateSplit | null>(null);
 
 	const allMeasures = $derived<Record<string, Measure & { kind: string }>>(
-		Object.fromEntries(Object.entries(source.terms).map(([k, v]) => [k, { ...v, kind: 'term' }]))
+		Object.fromEntries(
+			Object.entries(source.terms).map(([k, v]) => [
+				k,
+				{
+					...v,
+					...(unit === 'substantive_rate' ? data.year.substantive.terms[k] : {}),
+					kind: 'term'
+				}
+			])
+		)
 	);
+
+	$effect(() => {
+		if (!carriesUnit(unit, grain)) unit = 'speech_rate';
+	});
 
 	/* The picker, grouped: one group per register, holding that register's terms.
 	   The register itself used to be selectable here, and so did four named sets;
@@ -327,7 +354,7 @@
 			: [...selected, ...names.filter((name) => !selected.includes(name))];
 	}
 
-	const isRate = $derived(unit === 'speech_rate' || unit === 'token_rate');
+	const isRate = $derived(drawnAs === 'speech_rate' || unit === 'token_rate');
 	const unavailable = $derived(
 		selected.filter(
 			(name) => (unit === 'token_rate' || unit === 'occurrences') && !allMeasures[name]?.occurrences
@@ -451,7 +478,7 @@
 		// The band is drawn only for the share of speeches: it is the one unit
 		// that is a proportion with a known denominator, so it is the one unit
 		// with a Wilson interval to draw.
-		const banded = unit === 'speech_rate';
+		const banded = drawnAs === 'speech_rate';
 		const rateDecimals = percentDecimals(
 			Math.max(0, ...usable.flatMap((name) => allMeasures[name]!.speech_rate.map((v) => v ?? 0)))
 		);
@@ -493,7 +520,7 @@
 					const show = (v: unknown) =>
 						v == null
 							? '—'
-							: isRate && unit === 'speech_rate'
+							: isRate && drawnAs === 'speech_rate'
 								? percent(v as number)
 								: decimal(v as number);
 					// The two halves of a band are series too; the reader gets the
@@ -560,7 +587,7 @@
 						// As many decimals as the largest drawn share needs: a term at
 						// 0.2% of speeches used to get ticks reading 0.0%, 0.0%, 0.1%, 0.1%.
 						formatter: (v: number) =>
-							unit === 'speech_rate' ? `${(v * 100).toFixed(rateDecimals)}%` : count(v)
+							drawnAs === 'speech_rate' ? `${(v * 100).toFixed(rateDecimals)}%` : count(v)
 					}
 				},
 				{ type: 'value', gridIndex: 1, show: false, min: -1, max: 1 }
@@ -595,7 +622,7 @@
 					return {
 						name: measureLabel(name),
 						type: 'line',
-						data: allMeasures[name]![unit] ?? [],
+						data: allMeasures[name]![drawnAs] ?? [],
 						// The marker is the line's third code, after hue and dash. At a
 						// quarter's grain ECharts thins the markers to the axis labels'
 						// interval, so they still name the line without carpeting it.
@@ -642,7 +669,7 @@
 		{ id: 'agenda_item_manual', label: 'Agenda item' }
 	];
 
-	const seriesNames = (source: typeof data.year) => Object.keys(source.terms);
+	const seriesNames = (source: typeof data.quarter) => Object.keys(source.terms);
 	const urlChoices: ChronologyChoices = $derived.by(() => ({
 		series: { year: seriesNames(data.year), quarter: seriesNames(data.quarter) },
 		calendar: Object.fromEntries(
@@ -656,7 +683,10 @@
 
 	/* "Agenda or usage?": which grouping splits the decade-to-decade change. */
 	const partsSplits = $derived(partsSplitsOf(data.parts));
-	let partsSplit = $state<string>('agenda_item_manual');
+	// svelte-ignore state_referenced_locally
+	let partsSplit = $state<string>(defaultSplit(partsSplitsOf(data.parts)));
+	/** Which speeches the split counts: without the procedural turns, or all. */
+	let partsTurns = $state('');
 
 	urlState({
 		read: (params) => {
@@ -668,29 +698,34 @@
 			gridUnit = state.calendarUnit;
 			split = state.split;
 			partsSplit = readPartsSplit(params, partsSplits);
+			partsTurns = readTurns(params, data.parts);
 		},
 		/* The scope is layout state and the page owns everything else in the
 		   query, so it is merged back in here: a page that rebuilt its own URL
 		   from its own controls would silently drop the reader's reading set on
 		   the next keystroke. */
 		write: () =>
-			writePartsSplit(
-				withScope(
-					chronologyParams(
-						{
-							unit,
-							grain,
-							series: selected,
-							calendarMeasure: gridMeasure,
-							calendarUnit: gridUnit,
-							split
-						},
-						urlChoices
+			writeTurns(
+				writePartsSplit(
+					withScope(
+						chronologyParams(
+							{
+								unit,
+								grain,
+								series: selected,
+								calendarMeasure: gridMeasure,
+								calendarUnit: gridUnit,
+								split
+							},
+							urlChoices
+						),
+						scope
 					),
-					scope
+					partsSplit,
+					partsSplits
 				),
-				partsSplit,
-				partsSplits
+				partsTurns,
+				data.parts
 			)
 	});
 
@@ -957,7 +992,9 @@
 			<label>
 				Unit
 				<select bind:value={unit}>
-					{#each UNITS as u (u.id)}<option value={u.id}>{u.label}</option>{/each}
+					{#each UNITS as u (u.id)}<option value={u.id} disabled={!carriesUnit(u.id, grain)}>
+							{u.label}
+						</option>{/each}
 				</select>
 			</label>
 			<label>
@@ -1035,7 +1072,7 @@
 					some none: their rates are withheld and the lines break; the table keeps their counts.
 				</p>
 			{/if}
-			{#if unit === 'speech_rate'}
+			{#if drawnAs === 'speech_rate'}
 				<p>
 					The faint <strong>band</strong> spans two 95% intervals, one treating speeches as independent,
 					one resampling whole meetings, so it widens where a rate rests on a few debates and never closes
@@ -1142,10 +1179,10 @@
 					{#each periods as period, index (period)}
 						<tr>
 							<td>{period}</td>{#each usable as name (name)}{@const plotted =
-									allMeasures[name]![unit]?.[index] ?? null}{@const value =
+									allMeasures[name]![drawnAs]?.[index] ?? null}{@const value =
 									plotted == null
 										? 'withheld'
-										: unit === 'speech_rate'
+										: drawnAs === 'speech_rate'
 											? percent(Number(plotted))
 											: decimal(Number(plotted))}<td class="num">
 									<a href={plottedHref(name, period)}>{value}</a>
@@ -1252,7 +1289,12 @@
 	</Figure>
 
 	{#if data.parts && partsSplits.length}
-		<Decomposition data={data.parts} annual={data.year} bind:split={partsSplit} />
+		<Decomposition
+			data={data.parts}
+			annual={data.year}
+			bind:split={partsSplit}
+			bind:turns={partsTurns}
+		/>
 	{/if}
 
 	<Figure

@@ -137,10 +137,11 @@
 		`${decadeLabel(pair.from, pair.baseFrom)} → ${decadeLabel(pair.to, pair.baseTo)}`;
 
 	function describe(pair: PartsPair): string {
+		const said = note(pair);
 		return (
 			`${names(pair)}: share ${shareText(pair.rateFrom)} to ${shareText(pair.rateTo)}, ` +
 			`change ${points(pair.change)}, composition ${points(pair.composition)}, ` +
-			`within ${points(pair.within)}${pair.thin ? ', thin decade' : ''}`
+			`within ${points(pair.within)}${said ? `, ${said}` : ''}`
 		);
 	}
 

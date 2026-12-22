@@ -274,9 +274,12 @@ test('the rate test draws its split, and an unaccepted one says it is not a find
 	// Dashed, in the drawing and in words.
 	await expect(drawing.locator('path[stroke-dasharray="6 4"]').first()).toBeAttached();
 	const verdicts = figure.locator('ul.verdicts li');
-	await expect(verdicts).toHaveCount(1);
+	await expect(verdicts).toHaveCount(2);
 	await expect(verdicts.first()).toContainText('does not clear the corrected threshold');
 	await expect(verdicts.first()).toContainText('Drawn dashed: a best split, not a finding.');
+	// The same test again without the presidency's procedural turns.
+	await expect(verdicts.nth(1)).toContainText('Without procedural turns.');
+	await expect(verdicts.nth(1)).toContainText('does not clear the threshold');
 });
 
 /** The chronology, or another route, with one artefact changed (served on a client navigation). */
@@ -472,3 +475,20 @@ for (const width of [390, 1440]) {
 		expect(inside).toBe(true);
 	});
 }
+
+test('the share without procedural turns is a unit of its own, by year only', async ({ page }) => {
+	await page.goto(`${base}/chronology/?unit=substantive_rate`);
+	const unit = page.getByRole('combobox', { name: 'Unit', exact: true }).first();
+	await expect(unit).toHaveValue('substantive_rate');
+	const table = page
+		.locator('figure.figure')
+		.filter({ has: page.getByRole('heading', { name: 'The word list over time', level: 2 }) })
+		.locator('details.data-table');
+	await table.locator('summary').click();
+	// The fixture's 1992 holds too few substantive turns for a rate; 1994's is a quarter.
+	await expect(table.locator('tbody tr').nth(0)).toContainText('withheld');
+	await expect(table.locator('tbody tr').nth(1)).toContainText('25.00%');
+
+	await page.getByRole('combobox', { name: 'Time interval' }).selectOption('quarter');
+	await expect(unit).toHaveValue('speech_rate');
+});

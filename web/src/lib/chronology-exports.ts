@@ -14,7 +14,14 @@ import { measureLabel, percent } from './format';
 import { CALENDAR_COLUMNS, GRID_COLUMNS, calendarRows, gridRows } from './heatmap';
 import { RATE_EXPORT_COLUMNS, rateExportRows } from './ratesplit';
 import { SCOPE_IDS } from './scope';
-import type { AnnualSeries, Breakdowns, ChangePoints, MonthlySeries, ScopeIndex } from './types';
+import type {
+	AnnualSeries,
+	Breakdowns,
+	ChangePoints,
+	MonthlySeries,
+	PeriodSeries,
+	ScopeIndex
+} from './types';
 
 export function readingSetExport(index: ScopeIndex, drawn: string): ExportRequest {
 	return {
@@ -32,7 +39,7 @@ export function readingSetExport(index: ScopeIndex, drawn: string): ExportReques
 }
 
 /**
- * The series download: every measure and all four units, long-form.
+ * The series download: every measure and every unit, long-form.
  *
  * Not the selected terms and not the chosen unit. A reader who picked one
  * line out of thirty and downloaded it would have a file that agrees with
@@ -41,11 +48,13 @@ export function readingSetExport(index: ScopeIndex, drawn: string): ExportReques
  * filter line records what was drawn; the file carries the artefact.
  */
 export function seriesExport(
-	series: AnnualSeries,
+	series: PeriodSeries & Partial<Pick<AnnualSeries, 'substantive'>>,
 	view: { grain: 'year' | 'quarter'; selected: readonly string[]; unit: string; events: boolean }
 ): ExportRequest {
 	const rows: (string | number | null)[][] = [];
+	const substantive = series.substantive;
 	for (const [name, measure] of Object.entries(series.terms)) {
+		const without = substantive?.terms[name];
 		series.periods.map(String).forEach((period, index) => {
 			rows.push([
 				period,
@@ -61,7 +70,14 @@ export function seriesExport(
 				measure.speech_rate_cluster_low?.[index] ?? null,
 				measure.speech_rate_cluster_high?.[index] ?? null,
 				measure.occurrences?.[index] ?? null,
-				measure.token_rate?.[index] ?? null
+				measure.token_rate?.[index] ?? null,
+				substantive?.speeches[index] ?? null,
+				without?.speeches[index] ?? null,
+				without?.speech_rate[index] ?? null,
+				without?.speech_rate_low[index] ?? null,
+				without?.speech_rate_high[index] ?? null,
+				without?.speech_rate_cluster_low?.[index] ?? null,
+				without?.speech_rate_cluster_high?.[index] ?? null
 			]);
 		});
 	}
@@ -82,7 +98,15 @@ export function seriesExport(
 			'speech_rate_meeting95_low',
 			'speech_rate_meeting95_high',
 			'occurrences',
-			'token_rate_per_100k'
+			'token_rate_per_100k',
+			// The same share without the presidency's procedural turns; by year only.
+			'substantive_corpus_speeches',
+			'substantive_speeches',
+			'substantive_rate',
+			'substantive_rate_wilson95_low',
+			'substantive_rate_wilson95_high',
+			'substantive_rate_meeting95_low',
+			'substantive_rate_meeting95_high'
 		],
 		rows,
 		provenance: provenanceOf(
@@ -95,7 +119,7 @@ export function seriesExport(
 			`grain: ${view.grain}`,
 			`events overlay: ${view.events ? 'on' : 'off'}`
 		],
-		scope: `every measure in the artefact at ${view.grain} grain, in all four units`
+		scope: `every measure in the artefact at ${view.grain} grain, in every unit`
 	};
 }
 
