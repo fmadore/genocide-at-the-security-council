@@ -135,7 +135,7 @@ payload: $(PAYLOAD)
 # call and every `lib` module those import, plus the semantic restore the
 # deploy runs just before it. The deploy keys its payload cache on this list
 # rather than on all of scripts/, so an edit to a cluster script or to step 14
-# no longer throws away a 25-minute build. It is read off the graph above, not
+# no longer throws away a whole build. It is read off the graph above, not
 # kept beside it: make prints every payload recipe without running it (-nB),
 # with $(PY) standing for that rule's prerequisites ($^). That works because
 # every payload recipe starts with $(PY); a recipe that did not would still

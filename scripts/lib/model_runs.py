@@ -31,8 +31,8 @@ PROMPT = STORE / "PROMPT.md"
 #: every gold frame; written by `tools/map_prompt_examples.py`.
 PROMPT_EXAMPLES = STORE / "prompt_examples.csv"
 RUNS = STORE / "runs"
-#: The runs the dashboard shows, one id a line, the default first, and the one
-#: run allowed to be that default with a coverage gap. Committed, and changed as
+#: The runs the dashboard shows, one id a line, the default first, and the
+#: runs allowed to be that default with a coverage gap. Committed, and changed as
 #: reviewed diffs. The order says which run a page opens on and nothing else:
 #: no run is the reference the others are read against.
 PUBLISHED_RUNS = STORE / "published_runs.txt"
@@ -114,7 +114,7 @@ def partial_allowed(run_id: str) -> bool:
     into `--allow-partial`, and running the step directly refused the published
     run. A run read by path rather than by id is never allowed this way.
     """
-    return bool(run_id) and run_id == pointer(ALLOW_PARTIAL_RUN)
+    return bool(run_id) and run_id in pointers(ALLOW_PARTIAL_RUN)
 
 
 def population_problems(

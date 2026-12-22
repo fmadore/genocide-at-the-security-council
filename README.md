@@ -95,7 +95,8 @@ export_web.py          assembles and validates the dashboard payload
 
 Steps 06, 07, and 10 (embeddings, topics, and lemmatisation) remain optional and
 require the environment described in [`docs/CLUSTER.md`](docs/CLUSTER.md).
-Step 14 runs pinned open-weights models on university hardware and is never run by CI.
+Step 14 asks a language model to label each occurrence, on university hardware or through
+a hosted service, and is never run by CI.
 The GPU steps use *festus*, the cluster of the Bayreuth Centre for High Performance
 Computing; the acknowledgement they carry is in
 [`docs/CLUSTER.md`](docs/CLUSTER.md#acknowledgement).
@@ -137,24 +138,32 @@ npm --prefix web run build
 
 The four hosted 2026-08 runs under
 [`model_annotations/genocide/runs/`](model_annotations/genocide/runs/) remain
-versioned for provenance of the retired corpus. `current_run.txt` selects the
-`2026-11-03-qwen-131k` run, an unvalidated preview that covers all 4,576
-speeches and 8,611 occurrences; `comparison_run.txt` names the Gemma run
-`2026-11-03-gemma4` as the second opinion, which leaves out seven documented
-speeches. Both were merged on 3 November 2026. The September runs
+versioned for provenance of the retired corpus. [`published_runs.txt`](model_annotations/genocide/published_runs.txt) lists the
+runs the site shows, all unvalidated previews that answer the same questions.
+The first line is the default, the one the site opens on; none is a reference,
+and readers switch between them on the Usage page and in the Concordance:
+
+| Run | Model | Covers |
+|---|---|---|
+| `2026-12-18-mistral5-flash` (default) | `mistral-5-0-flash`, through Mistral's Batch API | all 8,611 occurrences |
+| `2026-11-03-gemma4` | `google/gemma-4-31B-it`, pinned revision, vLLM | 8,573; seven documented speeches missing |
+| `2026-11-03-qwen-131k` | `Qwen/Qwen3.8-27B`, pinned revision, vLLM | all 8,611 occurrences |
+
+To change the default, move a line to the top; to add or withdraw a model, add or
+remove a line; then run `make payload`. The Mistral run cannot be repeated
+exactly: the service pins no revision and the model samples at temperature 1.0.
+
+The Gemma and Qwen runs were merged on 3 November 2026. The September runs
 (`2026-09-08-qwen-131k`, `2026-09-09-gemma4`) were asked about v5.0:
 [`tools/carry_over_runs.py`](tools/carry_over_runs.py) carries their labels to
 v6.0 where the text around each occurrence is unchanged, and the remaining
 speeches were asked again in top-up batches on Festus. A run must cover every current occurrence (the
 population in `config/lexicon.counts.json`) unless its coverage gap is
-authorised in `allow_partial_run.txt`, which is now empty;
+authorised in `allow_partial_run.txt`, which names the Gemma run;
 see [`model_annotations/README.md`](model_annotations/README.md)
 and [`scripts/README.md`](scripts/README.md).
-The published instrument is `Qwen/Qwen3.8-27B` and the comparison instrument
-is `google/gemma-4-31B-it`, both served locally through vLLM at pinned Hugging
-Face revisions. `deepseek-ai/DeepSeek-V4-Flash-0731` remains a declared but
-unused profile, and `Qwen/Qwen4-35B-A3B-FP8` (profile `qwen4`) is declared and not
-yet run.
+`deepseek-ai/DeepSeek-V4-Flash-0731` remains a declared but unused profile, and
+`Qwen/Qwen4-35B-A3B-FP8` (profile `qwen4`) is declared and not yet run.
 
 ## Licence and citation
 

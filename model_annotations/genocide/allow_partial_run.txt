@@ -1,0 +1,5 @@
+# Runs allowed to be the site's default although they do not cover every
+# occurrence, one id a line. Gemma leaves out seven speeches (38 occurrences),
+# each documented in docs/VALIDATION.md, so it can be moved to the top of
+# published_runs.txt like the others.
+2026-11-03-gemma4

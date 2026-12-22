@@ -115,18 +115,19 @@ document contains 36 corpus speech records. Priority: low.
 `scripts/13_gold_sample.py` draws 469 candidates over 458 distinct `genocide` occurrences
 (redrawn on v6.0 from the merged Qwen run `2026-11-03-qwen-131k`, 3 November 2026; 453 under
 v5.0), from every occurrence except the ten behind the prompt's worked examples, in three
-frames. The `model_strata` frame is cut from the published run, so it is redrawn whenever
-`current_run.txt` changes; with the merged run published it is ready to be frozen and coded.
+frames. The `model_strata` frame is cut from the run named in
+`gold_run.txt`, which stays the Qwen run whatever model the site opens on; it is
+ready to be frozen and coded.
 
 | Frame | Rows | Read as |
 |---|---:|---|
 | probability | 120 | equal probability: an estimate of accuracy over the corpus on its own |
 | coverage | 80 | one occurrence per decade × usage-cue stratum, then a random fill |
-| model_strata | 269 | the published run's rare labels: 100 `rejects`, all 9 pre-onset referents, 40 `other`, 60 `reports_without_position`, 60 `conditional` |
+| model_strata | 269 | the Qwen run's rare labels: 100 `rejects`, all 9 pre-onset referents, 40 `other`, 60 `reports_without_position`, 60 `conditional` |
 
 Once a second run is named in `gold_comparison_run.txt`, step 13 draws the disagreement frame
 over the two runs in place of `model_strata`, which redraws the sample; it must therefore be
-frozen before coding starts. Naming a run in `comparison_run.txt`, which only the usage view
+frozen before coding starts. Publishing a run in `published_runs.txt`, which only the site
 reads, leaves the sample alone (decided by FM, 11 October 2026) ([EVALUATION_PLAN.md](EVALUATION_PLAN.md), section 3). The 59
 passages read against Qwen's labels on 10 September 2026 are flagged wherever they fall in
 the sample (decided by FM, 9 October 2026; same plan, section 4). Every frame is reported alone, and `genocide_gold_design.csv` records each
@@ -150,10 +151,10 @@ Step 15 writes every dated first the diffusion figure draws to
 and `note` columns. A first is a minimum over dates, so one mislabelled early occurrence
 moves it; the list is short enough to read whole. Priority: medium.
 
-### 6b. Victim groups, grouped — 650 rows, none checked
+### 6b. Victim groups, grouped — 1,328 rows, none checked
 
-The model writes `victim_group` in its own words: in the published Qwen run, 2,070 filled
-labels in 889 spellings, 675 of them used once, so "the Jewish people" and "Jews" were
+A model writes `victim_group` in its own words: in Qwen's September labels, 2,070
+filled ones in 889 spellings, 675 of them used once, so "the Jewish people" and "Jews" were
 counted apart (raised by FM, 23 October 2026). Step 15 now publishes each label unchanged
 and, beside it, `victim_group_grouped`: the group
 [`annotations/lexicon/victim_groups.csv`](../annotations/lexicon/victim_groups.csv) gives it,
@@ -164,6 +165,12 @@ The first draft of the table was made by Claude on 23 October 2026, from keyword
 the labels and a reading of each rule's output; every row carries `checked=no`. It groups
 1,883 of the 2,070 labels into 54 groups. The other 187, mostly labels used once, have no
 group, and step 15 lists every label with its count in `data/interim/victim_groups_review.csv`.
+On 22 December 2026, when Mistral became the default, 678 rows were added for its and
+Gemma's spellings under the same decisions, also `checked=no`: without them its
+Palestinians came out about 100 too low. The table now groups 2,314 of Mistral's 2,534
+labels, 2,035 of Gemma's 2,221 and 2,310 of Qwen's 2,443. The counts in the list below are
+those of the first draft.
+
 Decisions in the draft that a reader should check first:
 
 - **A people, not a place.** "Palestinians in Gaza", "the people of Gaza" and "the Palestinian
@@ -199,17 +206,17 @@ published unchecked; start with the rows behind the largest groups.
 Every run of `scripts/14_llm_annotate.py` is committed under
 [`model_annotations/genocide/runs/`](../model_annotations/genocide/) with its
 manifest — model id and revision, prompt version and hash, coverage, parse
-failures, invalid evidence quotes, token usage and runtime — and the run the
-dashboard reads is named in `current_run.txt` as a reviewed diff. Register of
-runs on the current corpus:
+failures, invalid evidence quotes, token usage and runtime — and the runs the
+site shows are listed in `published_runs.txt`, the default first, as a reviewed diff.
+Register of runs on the current corpus:
 
 | Run | Model | Prompt | Coverage | Parse failures | Evidence invalid | State |
 |---|---|---|---|---:|---:|---|
-| `2026-09-08-qwen-131k` | `Qwen/Qwen3.8-27B` at revision `1d4bf0f2ff60`, effort xhigh | v3 `3772c44d400f` | 4,097 of 4,133 speeches, 7,694 of 7,747 occurrences (lexicon 6) | 36 | 24 (3 relocated) | stopped partial run, published as a preview |
-| `2026-09-09-gemma4` | `google/gemma-4-31B-it` at revision `842da3794eaa`, thinking on | v3 `3772c44d400f` | 4,130 of 4,133 speeches, 7,725 of 7,747 occurrences (lexicon 7) | 3 | 30 (5 relocated) | merged from 17 batches on 11 October 2026 with three documented gaps; the second opinion until 3 November 2026 |
-| `2026-11-03-qwen-131k` | as `2026-09-08-qwen-131k` | v3 `3772c44d400f` | 4,576 of 4,576 speeches, 8,611 of 8,611 occurrences (lexicon 8, corpus v6.0) | 0 | 24 | complete; 6,790 rows carried from `2026-09-08-qwen-131k`, 812 speeches asked again in four top-up batches; **published** (`current_run.txt`) since 3 November 2026 |
-| `2026-11-03-gemma4` | as `2026-09-09-gemma4` | v3 `3772c44d400f` | 4,569 of 4,576 speeches, 8,573 of 8,611 occurrences (lexicon 8, corpus v6.0) | 7 | 33 | seven documented gaps; 6,818 rows carried from `2026-09-09-gemma4`, 781 speeches asked again; comparison instrument (`comparison_run.txt`) since 3 November 2026, not used by the gold sample |
-| `2026-12-18-mistral5-flash` | `mistral-5-0-flash` via Mistral Batch API, effort max | v3 `3772c44d400f` | 4,576 of 4,576 speeches, 8,611 of 8,611 occurrences (lexicon 8, corpus v6.0) | 0 | 17 (8 relocated) | complete; full corpus annotated in one Batch job plus one 3-speech retry; second comparison instrument (`comparison_run.txt`) since 18 December 2026, not used by the gold sample |
+| `2026-09-08-qwen-131k` | `Qwen/Qwen3.8-27B` at revision `1d4bf0f2ff60`, effort xhigh | v3 `3772c44d400f` | 4,097 of 4,133 speeches, 7,694 of 7,747 occurrences (lexicon 6) | 36 | 24 (3 relocated) | stopped partial run, a published preview until 3 November 2026 |
+| `2026-09-09-gemma4` | `google/gemma-4-31B-it` at revision `842da3794eaa`, thinking on | v3 `3772c44d400f` | 4,130 of 4,133 speeches, 7,725 of 7,747 occurrences (lexicon 7) | 3 | 30 (5 relocated) | merged from 17 batches on 11 October 2026 with three documented gaps; published until 3 November 2026 |
+| `2026-11-03-qwen-131k` | as `2026-09-08-qwen-131k` | v3 `3772c44d400f` | 4,576 of 4,576 speeches, 8,611 of 8,611 occurrences (lexicon 8, corpus v6.0) | 0 | 24 | complete; 6,790 rows carried from `2026-09-08-qwen-131k`, 812 speeches asked again in four top-up batches; published since 3 November 2026, the site's default until 22 December 2026; the gold sample is cut from it (`gold_run.txt`) |
+| `2026-11-03-gemma4` | as `2026-09-09-gemma4` | v3 `3772c44d400f` | 4,569 of 4,576 speeches, 8,573 of 8,611 occurrences (lexicon 8, corpus v6.0) | 7 | 33 | seven documented gaps; 6,818 rows carried from `2026-09-09-gemma4`, 781 speeches asked again; published since 3 November 2026, not used by the gold sample |
+| `2026-12-18-mistral5-flash` | `mistral-5-0-flash` via Mistral Batch API, effort max | v3 `3772c44d400f` | 4,576 of 4,576 speeches, 8,611 of 8,611 occurrences (lexicon 8, corpus v6.0) | 0 | 17 (8 relocated) | complete; full corpus annotated in one Batch job plus one 3-speech retry; published since 18 December 2026, **the site's default** since 22 December 2026 (decided by FM), not used by the gold sample |
 
 Of the Qwen run's 36 speeches without an accepted response, 34 carry a display
 name where a referent identifier was required and 2 were cut off at the output
@@ -218,7 +225,7 @@ including the 36 speeches a later pass recovered. Its 24 unlocated evidence quot
 `evidence_valid=false` and excluded from every discourse figure; nothing was
 repaired. Why its manifest still reads `in_progress` and why its commit ends in
 `-dirty` is explained in [`model_annotations/README.md`](../model_annotations/README.md).
-No human has checked either run (check 6).
+No human has checked any run (check 6).
 
 The Gemma run leaves out three speeches, 22 occurrences in all. Each failed the
 same way on all four of its batch's passes, the last on 10 October 2026. They are
@@ -245,8 +252,8 @@ Both runs were asked about v5.0. Since 2 November 2026 they are read through
 Gemma 6,912. The other 812 and 781 speeches were asked again on Festus and merged with the
 carried rows on 3 November 2026 into `2026-11-03-qwen-131k` and `2026-11-03-gemma4`, which
 the site now reads; the September runs stay committed, unedited, as the carried source. The
-top-up covered Qwen's 36 old gaps too, so the published run is no longer partial and
-`allow_partial_run.txt` is empty. Gemma leaves out seven speeches (38 occurrences), named in
+top-up covered Qwen's 36 old gaps too, so that run is no longer partial and
+needs no entry in `allow_partial_run.txt`. Gemma leaves out seven speeches (38 occurrences), named in
 the merge and in its manifest's `gaps`:
 
 | Speech | Batch | Occurrences | Last failure |
@@ -277,8 +284,15 @@ for 95.0% (kappa 0.908), `concrete_case` for 96.9% (kappa 0.929), and `quotation
 0.825), with 2,423 occurrences contested on at least one field. Across all three instruments
 (`Qwen/Qwen3.8-27B`, `google/gemma-4-31B-it`, `mistral-5-0-flash`) over their 8,573 shared
 occurrences, 4,617 (53.9%) are unanimous across all six compared fields and 3,956 (46.1%) differ on
-at least one field. Nothing is merged; `comparison_run.txt` lists both comparison runs and the
-`/usage` view displays each instrument and the three-way consensus separately.
+at least one field. Nothing is merged: the `/usage` view shows one model
+at a time and reports their agreement apart.
+
+Two things about this run cannot be repaired. Its manifest lists `batch_ids` in
+alphabetical order, so the retry comes first; the order of submission is the one given
+above. And it did not keep the model name the service returned with each answer, the only
+trace of what answered when no revision is pinned. Step 14 now records both
+(`batch_jobs`, `answered_by`). At temperature 1.0 on an unpinned service, asking again
+would not return the same labels.
 
 The records of the four hosted runs made on the retired corpus in August 2026 —
 their register, the recount of the Gemini manifest, the `cost_usd` check, the

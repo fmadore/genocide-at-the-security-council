@@ -39,7 +39,7 @@ occurrences of *genocide*, in three sampling frames of the same sizes
 |---|---:|---|
 | `probability` | 120 | Every occurrence had the same chance. The only frame that estimates anything about the corpus on its own. |
 | `coverage` | 80 | One occurrence per decade and usage cue, then a random fill, so every period is seen. |
-| `model_strata` | 269 | Over-samples the labels the published run assigns rarely: 100 `rejects`, all 9 occurrences dated before the first year of the referent the model gave them, 40 `other`, 60 `reports_without_position`, 60 `conditional`. |
+| `model_strata` | 269 | Over-samples the labels the Qwen run assigns rarely: 100 `rejects`, all 9 occurrences dated before the first year of the referent the model gave them, 40 `other`, 60 `reports_without_position`, 60 `conditional`. |
 
 The ten occurrences behind the prompt's worked examples are outside every frame,
 because their labels were dictated to the model.
@@ -80,8 +80,8 @@ once rows exist:
 
 ## 2. First decision: instrument v3 or v4
 
-The published Qwen run and the Gemma comparison run both use prompt v3 and
-codebook 3. The proposed instrument v4
+The three published runs (Mistral, Gemma, Qwen) all use prompt v3 and
+codebook 3, and each is scored against the same coded rows. The proposed instrument v4
 ([INSTRUMENT_V4_PROPOSAL.md](INSTRUMENT_V4_PROPOSAL.md)) splits `rejects` into
 `denies` (the speaker says there was no genocide) and `distances` (the speaker
 holds the word at arm's length: "so-called genocide", "allegations of
@@ -119,10 +119,12 @@ the codebook requires.
 
 The sample is not stored in the repository. Step 13 redraws it on every build,
 deterministically, from three inputs: the occurrence population (the lexicon),
-the run named in `model_annotations/genocide/current_run.txt`, and the run named
+the run named in `model_annotations/genocide/gold_run.txt`, and the run named
 in `gold_comparison_run.txt`. A change to any of them redraws the sample: on
 3 November 2026 the move to corpus v6.0 and the merged Qwen run did so, before any
-row was coded. Two foreseeable changes would redraw a different sample under the
+row was coded. The site's default model is not among them: since 22 December 2026 the sample has
+its own pointer, so choosing Mistral as the default left the 469 rows the same,
+byte for byte. Two foreseeable changes would redraw a different sample under the
 coders:
 
 - Naming the Gemma run in `gold_comparison_run.txt` makes step 13 replace the
@@ -130,9 +132,9 @@ coders:
   differ. That frame takes every occurrence either run calls `rejects`; counted
   against the September runs, the sample would have grown from 469 to 799 rows
   over 775 occurrences. The file is empty.
-  Until 11 October 2026 step 13 read `comparison_run.txt` instead; it was split
-  off so that the Gemma run could be published on the site without redrawing the
-  sample (decided by FM).
+  It is kept apart from the list of published runs so
+  that publishing a model does not redraw the sample (decided by FM,
+  11 October 2026).
 - A change to the `genocide` pattern changes the population.
 
 **Proposal.** Before the first scored row:
@@ -145,7 +147,7 @@ coders:
    the first release ([RELEASING.md](RELEASING.md)), or commit a copy to the
    repository by hand under a new folder outside `data/`.
 3. Until coding and adjudication are complete, do not change
-   `gold_comparison_run.txt` or the `genocide` pattern; or, if one must change, check
+   `gold_run.txt`, `gold_comparison_run.txt` or the `genocide` pattern; or, if one must change, check
    that step 13 still reproduces the recorded checksums before coding continues.
 
 ## 4. The 59 passages already reviewed
@@ -204,8 +206,7 @@ design files and not in the packet, after the draw, so the sample is unchanged.
 Step 15 repeats every gold figure without them in its note and in its manifest
 (`gold_without_prior_review`); the published payload keeps its shape.
 
-Against the sample step 13 draws on 9 October 2026 (lexicon 8, the Qwen run as
-the only published run), **5 of the 59 fall in the sample**, all in the
+Against the sample step 13 draws on 9 October 2026 (lexicon 8, the Qwen run alone), **5 of the 59 fall in the sample**, all in the
 `model_strata` frame. Against the redraw of 3 November 2026 (corpus v6.0, the
 merged run `2026-11-03-qwen-131k`), **3 of the 59** fall in the sample. The count
 holds for the frozen sample only if its checksums match the ones recorded under
@@ -310,7 +311,7 @@ least "tentative" agreement in section 7:
 | Who rejects the word | `speaker_position`: `rejects` |
 | Which genocide each delegation means | `referent`, each referent shown; `concrete_case` and `verdict` through eligibility |
 | When each delegation first said it | `referent`, plus `asserts` and `rejects` for two of the three milestones |
-| The contested passages | no accuracy claim: it shows where two models disagree |
+| The contested passages | no accuracy claim: it shows where the models disagree |
 | Concordance, referent filter | `referent` |
 | Language page, frame triangulation | none for the frames, which are computed; the model enters only the cross-tabulation |
 

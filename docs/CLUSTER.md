@@ -54,7 +54,7 @@ against the obvious mistake — pasting a working command into the documentation
 | `07_topics.py` | `submit_topics.sh`, CPU | extras | NMF/UMAP/HDBSCAN are not GPU work |
 | `10_lemmatise.py` | `submit_lemmas.sh`, CPU | extras | spaCy parallelises over processes |
 | `download_annotation_model.sh` | login node | vLLM | prefetches one pinned checkpoint |
-| `14_llm_annotate.py` | `submit_annotate.sh`, GPU | locked + client overlay; vLLM server | interprets occurrences through loopback |
+| `14_llm_annotate.py` | `submit_annotate.sh`, GPU | locked + client overlay; vLLM server | interprets occurrences through loopback; a Mistral run needs no cluster ([scripts/README.md](../scripts/README.md)) |
 | `04`, `05`, `08`, `09`, `11`, `12` | anywhere | locked | unchanged; a laptop is fine |
 
 Asking for a GPU that will sit idle means queueing behind everyone who needs
@@ -202,8 +202,8 @@ v6.0 where the text around each occurrence is unchanged
 Qwen's labels, 3,795 keep Gemma's. The other speeches, 812 and 781, were asked
 again in a top-up: a plan over only the speeches the run does not cover in full.
 Each top-up ran as four batches on Festus, and on 3 November 2026 they were merged
-with the carried rows into `2026-11-03-qwen-131k` (complete, now published) and
-`2026-11-03-gemma4` (seven documented gaps, now the second opinion); the
+with the carried rows into `2026-11-03-qwen-131k` (complete) and
+`2026-11-03-gemma4` (seven documented gaps), both published; the
 batch directories are not committed. The steps below are how it was done, and
 how a later top-up would be done.
 
@@ -261,8 +261,7 @@ UNSC_ANNOTATION_MODEL=qwen UNSC_RUN_ID=2026-09-04-qwen-smoke \
 UNSC_ANNOTATION_MODEL=qwen sbatch scripts/cluster/serve_annotation.sh
 ```
 
-`qwen` is the primary profile; `gemma` (Google Gemma 4 31B IT) is the selected
-second model. `deepseek` is retained as an unused optional profile.
+`qwen` and `gemma` (Google Gemma 4 31B IT) are the two profiles that have run. `deepseek` is retained as an unused optional profile.
 Gemma uses `enable_thinking=true`, not a graded reasoning-effort ladder:
 the probe aliases `low` to off and `high` to on, and the runtime records the
 actual boolean parameter. This follows the pinned template and the

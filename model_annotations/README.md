@@ -1,11 +1,24 @@
 # Model annotations
 
-## The published run is a complete, merged run
+## Three published runs, none a reference
 
-The run the site shows, `2026-11-03-qwen-131k`, was assembled on 3 November 2026 from
-the September run `2026-09-08-qwen-131k` and a top-up asked on Festus. It covers every
-occurrence of the current corpus, but no human has checked its labels: the gold sample
-is uncoded, so it remains an **unvalidated preview**.
+The site shows the runs listed in [`genocide/published_runs.txt`](genocide/published_runs.txt),
+one at a time. All answer prompt v3 over corpus v6.0. No human has checked their labels:
+the gold sample is uncoded, so each remains an **unvalidated preview**.
+
+| Run | Model | Occurrences | Can it be repeated? |
+|---|---|---:|---|
+| `2026-12-18-mistral5-flash` (default) | Mistral 5 Flash, through Mistral's Batch API | 8,611 of 8,611 | not exactly: no pinned revision, temperature 1.0 |
+| `2026-11-03-gemma4` | Gemma 4 31B IT | 8,573 of 8,611 | pinned revision, temperature 0 |
+| `2026-11-03-qwen-131k` | Qwen3.8-27B | 8,611 of 8,611 | pinned revision, temperature 0 |
+
+FM made Mistral the default on 22 December 2026. The default is the run the site opens
+on, and nothing else.
+
+## The Qwen run is a complete, merged run
+
+`2026-11-03-qwen-131k` was assembled on 3 November 2026 from the September run
+`2026-09-08-qwen-131k` and a top-up asked on Festus.
 
 - **Coverage.** Qwen3.8-27B (prompt v3) answered all 4,576 speeches and all 8,611
   occurrences of corpus v6.0 (lexicon v8). Its manifest reads `"status": "complete"`
@@ -20,12 +33,11 @@ is uncoded, so it remains an **unvalidated preview**.
   The manifest records the carried run under `carried` and the batches under
   `assembly`. The batch directories are not committed.
 - **What was missing, and is no longer.** The top-up included the 36 speeches the
-  September run never answered, so the published run has no gap.
+  September run never answered, so the merged run has no gap.
 - **What is excluded.** 24 evidence quotes could not be found in their speech; those
   rows are left out of every discourse figure.
-- **Why the build accepts it.** A run must cover the whole population unless its gap
-  is authorised in `allow_partial_run.txt`. This one has no gap, so that file is empty
-  and the Makefile no longer passes `--allow-partial` to step 15.
+- **Why the build accepts it.** The default run must cover the whole population unless
+  `allow_partial_run.txt` names it. This one has no gap; the file names only Gemma's run.
 
 **The carried source, `2026-09-08-qwen-131k`, stays committed and unedited.** It was
 stopped and published as a preview on 14 September 2026, and the site showed it until
@@ -52,7 +64,7 @@ were answered instead in the top-up, under the new run identity, and it is
 `98c473f2a1ae4245049ddebb308c7e8595920317-dirty`: the run was started from a
 working copy with uncommitted changes on top of commit `98c473f` (7 September
 2026). Those changes are not in git, and the exact code cannot be recovered after
-the fact. The 6,790 carried rows of the published run were answered by that code.
+the fact. The 6,790 carried rows of the merged run were answered by that code.
 What defines the instrument is recorded separately, by checksum, in
 `identity.json` and the manifest: the prompt, the referent list, the output
 schema (3.1), the occurrence population (lexicon 6), the exact requests sent, the
@@ -61,9 +73,8 @@ model revision, the vLLM version, the hardware and the sampling settings
 workspace has been pushed from a clean tree since 18 September 2026, so later
 runs, the top-up batches included, cite a commit that exists.
 
-The comparison run, `2026-11-03-gemma4` (Gemma 4 31B IT, same prompt), is
-published as the second opinion: `comparison_run.txt` names it since 3 November
-2026, in place of `2026-09-09-gemma4`, from which it was merged the same way (6,818
+The Gemma run, `2026-11-03-gemma4` (Gemma 4 31B IT, same prompt), took the place of
+`2026-09-09-gemma4` on 3 November 2026 and was merged from it the same way (6,818
 carried rows, 781 speeches asked again). The gold sample does not follow it (see
 `gold_comparison_run.txt` below). It covers 4,569 of the 4,576 speeches and 8,573 of
 the 8,611 occurrences. Its manifest reads `status: partial` and lists the seven
@@ -106,9 +117,10 @@ this directory at all, so no published lexicon count depends on a model having b
 genocide/
   PROMPT.md                    the current prompt; its raw bytes are hashed into every run
   prompts/v<n>.md              the superseded prompts, kept so their runs stay readable
-  current_run.txt              the run id the dashboard shows, or empty for none
-  comparison_run.txt           the run id read against it as a second opinion, or empty
-  gold_comparison_run.txt      the second run the gold sample's third frame is cut from, or empty
+  published_runs.txt           the run ids the site shows, the default first, or empty for none
+  gold_run.txt                 the run the gold sample's third frame is cut from
+  gold_comparison_run.txt      a second run for that frame, or empty
+  allow_partial_run.txt        the runs allowed to be the default with a coverage gap
   carry_over.json              how the runs asked about corpus v5.0 are read against v6.0
   runs/<run_id>/
     manifest.json              weights revision, runtime, prompt, counts, usage, status
@@ -167,41 +179,38 @@ sampling parameters, output ceiling and truncation count. The server command can
 be reconstructed from the run record. The four hosted 2026-08 runs predate these fields and
 are intentionally not back-filled with guesses.
 
-## `current_run.txt`
+## `published_runs.txt`
 
-One line: the run id under `runs/` that the dashboard reads, or empty when no run has been
-selected. It is the only switch in this directory, and changing it is a reviewed diff that
-changes what the site shows — which is the point of keeping it as a file rather than as a
-default in code. An empty file means the usage layer has no model run to display, and 15 says
-so instead of failing.
+One run id a line, each a directory under `runs/`. The first is the default, the run the
+site opens on. Move a line to the top to change the default; add or remove a line to
+publish or withdraw a model; then run `make payload`. Changing it is a reviewed diff that
+changes what the site shows, which is the point of keeping it as a file rather than as a
+default in code. With no run listed, 15 writes an empty usage layer and says so.
 
-## `comparison_run.txt`
+15 aggregates every listed run the same way and on its own, and computes the agreement of
+each pair, per field and per occurrence. It never merges them: no label from one run enters
+another's count or breaks a tie. Runs made with different prompts are refused, because a
+disagreement between two models asked two questions cannot be told apart from a
+disagreement about one.
 
-The same one line, naming the run read against the published one as a **counter-instrument**:
-a different model, given the same `PROMPT.md`, annotating the same occurrences. 15 computes
-the agreement between the two — per field, and per occurrence — and writes it into
-`usage.json` and `occurrences.json`. It never merges them: no label from the comparison run
-enters a count, replaces a published label, or breaks a tie. A comparison run made against a
-different prompt is refused outright, because a disagreement between two models asked two
-questions cannot be told apart from a disagreement about one. The prompt archive does not
-loosen this: it lets a v1 run and a v2 run each be published, one aggregation at a time,
-under the wording each was made with, and never lets one be laid over the other.
+Two models agreeing shows that a label is **stable across instruments**: the same
+questionnaire, answered twice, by machines with overlapping training and the same blind
+spots. It is not accuracy. The human gold sample under `annotations/` is the only
+calibration this project has, and a second or third model does not become one by agreeing.
 
-What agreement here means is narrow, and it is the reason the file is empty by default
-and was filled only by a recorded decision (FM, 11 October 2026, for `2026-09-09-gemma4`;
-its merged successor `2026-11-03-gemma4` took its place on 3 November 2026).
-Two models agreeing shows that a label is **stable across instruments** — the same
-questionnaire, answered twice, by two machines with overlapping training and the same blind
-spots. It is not validation and not accuracy. The human gold sample under `annotations/` is
-the only calibration this project has, and a second model does not become one by agreeing.
+## `gold_run.txt`
+
+The run the gold sample's model-stratified frame is cut from, `2026-11-03-qwen-131k`. It is
+kept apart from `published_runs.txt` so that changing the site's default does not redraw
+the sample under the coders. It says nothing about which model is right: every published
+run is scored against the same coded rows.
 
 ## `gold_comparison_run.txt`
 
 The second run `scripts/13_gold_sample.py` cuts the gold sample's third frame from. Empty, the
-frame is `model_strata`, read off the run in `current_run.txt` alone; naming a run there makes
+frame is `model_strata`, read off the run in `gold_run.txt` alone; naming a run there makes
 it the `disagreement` frame, cut from where the two runs differ. It is kept apart from
-`comparison_run.txt` so that publishing a second opinion on the site does not redraw the sample
-under the coders (decided by FM, 11 October 2026). With Gemma named, the disagreement frame
+`published_runs.txt` for the same reason (decided by FM, 11 October 2026). With Gemma named, the disagreement frame
 would take every occurrence either run calls `rejects`; counted against the September runs, it
 would have grown the sample from 469 to 799 rows.
 Changing this file redraws the sample; see

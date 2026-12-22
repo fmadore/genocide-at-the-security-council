@@ -47,7 +47,7 @@ runs:
     # The Python is taken exactly, from `make payload-code`: the scripts the
     # payload's recipes run and the modules they import, which tools/lib_deps.py
     # generates from the imports and tests/test_build_graph.py holds to them.
-    # Hashing all of scripts/ instead threw a 25-minute cache away for edits to
+    # Hashing all of scripts/ instead threw the whole cache away for edits to
     # the cluster harness, step 14 or a README, none of which the payload runs.
     # The configs and annotation stores are taken whole, not as the Makefile
     # names them, because `lib` reads files no rule declares (the council

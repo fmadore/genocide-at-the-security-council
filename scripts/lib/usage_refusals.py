@@ -14,7 +14,7 @@ They live in `lib` so that each rule can be tested on a constructed manifest;
 the step reads a run that needed a serving GPU and a corpus CI does not have,
 and cannot be. Every refusal raises :class:`lib.console.Refusal` carrying the
 message the step has always printed, which the step's `console.main` prints
-before it exits, and takes `what`, so that a comparison run is named as one. The
+before it exits, and takes `what`, so that the run at fault is named. The
 check over a run's rows that returns its problems instead of refusing,
 :func:`row_problems`, is here too, beside the refusal that reports them.
 """
@@ -57,9 +57,9 @@ def refuse_stale_lexicon(
     check is not redundant: the manifest is written once at the end of a run and
     the rows are appended as they arrive.
 
-    `what` names the run in the message. A comparison run is held to every
-    identity check the published one is, and a reader told "the run" when two
-    were read would have to guess which of them moved.
+    `what` names the run in the message. Every published run is held to
+    the same checks, and a reader told "the run" when several were read would
+    have to guess which of them moved.
     """
     since = lex.terms[TERM].pattern_since
     provenance = (
@@ -229,8 +229,8 @@ def resolve_referents(
 ) -> list[dict[str, object]]:
     """Rewrite each row's referent to whatever that identifier is called now.
 
-    So that a v1 run and a v2 run can be read side by side: the second-opinion
-    comparison counts agreement on the `referent` string, and `rwanda_1994`
+    So that a v1 run and a v2 run can be read side by side: the comparison of
+    models counts agreement on the `referent` string, and `rwanda_1994`
     against `rwanda` is a rename rather than a disagreement. The run's own
     version stays in the artefact's provenance block, and the file's
     `superseded_by` column says what was translated into what, so nothing is
@@ -444,8 +444,7 @@ def validated(
 ) -> tuple[list[dict[str, object]], dict[str, int], int]:
     """Every identity check a run must pass, then its rows in today's vocabulary.
 
-    One function for the published run and the comparison run, which used to
-    repeat the same five calls. The lexicon it was enumerated against, the
+    One function for every published run. The lexicon it was enumerated against, the
     occurrence identities and body digests, the codebook, and the referent list
     version, in that order; then superseded referents resolved onto their
     successors and schema-2 rows onto schema 3. Returns the rows, the schema
