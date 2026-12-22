@@ -164,9 +164,9 @@ jobs:
           # scripts/README.md and in docs/CLUSTER.md, and the three drifted.
           # `raw` is phony and always runs 00, which MD5-checks the corpus on
           # disk; on an empty tree `payload` builds everything. 14 never runs
-          # here: it needs a GPU, and 15 aggregates the committed run named in
-          # model_annotations/genocide/current_run.txt, or writes the usage
-          # artefacts in their waiting state when that file is empty.
+          # here: it needs a GPU, and 15 aggregates the committed runs named in
+          # model_annotations/genocide/published_runs.txt, or writes the usage
+          # artefacts in their waiting state when that file names none.
           #
           # One step at a time, on purpose. After 03, the steps up to the
           # export are independent, and in run 37827234106 the sequence took

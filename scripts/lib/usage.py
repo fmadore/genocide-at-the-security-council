@@ -42,55 +42,8 @@ from typing import Any, Final
 
 import pandas as pd
 
-from . import series
-
-# Every name imported with a redundant `as` is a re-export, kept importable from
-# this module for the callers and tests that still reach it here; new code
-# imports it from where it is defined. The `as` marks it as deliberate rather
-# than as an unused import.
-from .agreement import CLASS_SUPPORT_FLOOR as CLASS_SUPPORT_FLOOR
-from .agreement import FIELD_CATEGORIES as FIELD_CATEGORIES
-from .agreement import KAPPA_MINORITY_FLOOR as KAPPA_MINORITY_FLOOR
-from .agreement import SINGLE_LABEL_FIELDS as SINGLE_LABEL_FIELDS
+from . import model_runs, series
 from .agreement import _round, _text
-from .agreement import chance_corrected as chance_corrected
-from .agreement import classification as classification
-from .agreement import cohens_kappa as cohens_kappa
-from .agreement import jaccard as jaccard
-from .agreement import krippendorff_alpha_masi as krippendorff_alpha_masi
-from .agreement import masi_distance as masi_distance
-from .agreement import minority_share as minority_share
-from .agreement import observed_agreement as observed_agreement
-from .agreement import pabak as pabak
-from .agreement import per_class as per_class
-from .agreement import per_label_kappa as per_label_kappa
-from .gold_estimates import ABSTENTIONS as ABSTENTIONS
-from .gold_estimates import ADJUDICATOR as ADJUDICATOR
-from .gold_estimates import CODERS as CODERS
-from .gold_estimates import CORRECTED_FIELDS as CORRECTED_FIELDS
-from .gold_estimates import MINIMUM_GOLD as MINIMUM_GOLD
-from .gold_estimates import corrected_shares as corrected_shares
-from .gold_estimates import frame_rows as frame_rows
-from .gold_estimates import function_jaccard as function_jaccard
-from .gold_estimates import gold_block as gold_block
-from .gold_estimates import human_agreement as human_agreement
-from .gold_estimates import human_function_agreement as human_function_agreement
-from .gold_estimates import model_vs_human as model_vs_human
-from .gold_estimates import nonempty as nonempty
-from .gold_estimates import reference_coverage as reference_coverage
-from .gold_estimates import reference_labels as reference_labels
-from .gold_estimates import weighted_accuracy as weighted_accuracy
-from .usage_comparison import COMPARED_FIELDS as COMPARED_FIELDS
-from .usage_comparison import MULTI_LABEL_FIELD as MULTI_LABEL_FIELD
-from .usage_comparison import comparison_block as comparison_block
-from .usage_comparison import comparison_fields as comparison_fields
-from .usage_comparison import comparison_function_alpha as comparison_function_alpha
-from .usage_comparison import comparison_function_jaccard as comparison_function_jaccard
-from .usage_comparison import comparison_function_labels as comparison_function_labels
-from .usage_comparison import comparison_overlap as comparison_overlap
-from .usage_comparison import comparison_referents as comparison_referents
-from .usage_comparison import contested_rows as contested_rows
-from .usage_refusals import row_problems as row_problems
 
 #: Annotated occurrences a speaker needs before a *share* of them is published.
 #:
@@ -289,6 +242,22 @@ def funnel(rows: pd.DataFrame) -> dict[str, int]:
 # --- What produced the labels ------------------------------------------------
 
 
+#: Routes to a model served by its provider, who keeps the weights. A run made
+#: through one can name the model it asked for and no revision of it, so it
+#: cannot be repeated exactly; every other route serves pinned weights.
+HOSTED_ROUTES: Final[frozenset[str]] = frozenset({"mistral-chat-completions"})
+
+
+def hosted(manifest: Mapping[str, Any]) -> bool:
+    """Whether a run was answered by a provider's service rather than by weights we hold.
+
+    A manifest with no `runtime` is one of the first paid API runs, made before
+    the block existed.
+    """
+    runtime = manifest.get("runtime")
+    return not isinstance(runtime, dict) or str(runtime.get("route", "")) in HOSTED_ROUTES
+
+
 def model_block(
     manifest: dict[str, Any],
     run_id: str,
@@ -314,10 +283,12 @@ def model_block(
     if runtime is not None:
         if not isinstance(runtime, dict):
             raise ValueError("Run manifest runtime must be an object.")
-        if not str(runtime.get("model_revision", "")).strip():
+        if not hosted(manifest) and not str(runtime.get("model_revision", "")).strip():
             raise ValueError("Self-hosted run manifest has no model_revision.")
     block = {
         "id": str(manifest.get("model", "")),
+        "label": model_runs.model_label(str(manifest.get("model", ""))),
+        "hosted": hosted(manifest),
         "run_id": run_id or str(manifest.get("run_id", "")),
         "run_date": stamp[:10],
         # A string, because it is an identifier rather than a quantity: nothing
@@ -461,13 +432,12 @@ def matrix_rows(
     actor_rank = {name: position for position, name in enumerate(actor_order)}
     referent_rank = {name: position for position, name in enumerate(referent_order)}
     kept = rows.loc[assigned_mask(rows)]
+    disputes = kept["occurrence_id"].map(_text).isin(contested)
     cells: list[dict[str, object]] = []
     for (actor, referent), group in kept.groupby(
         [kept["country_org"].map(_text), kept["referent"].map(_text)], sort=False
     ):
-        disputed = (
-            int(group["occurrence_id"].map(_text).isin(contested).sum()) if contested else 0
-        )
+        disputed = int(disputes.loc[group.index].sum())
         cells.append(
             {
                 "actor": str(actor),
@@ -518,6 +488,7 @@ def position_rows(
     kept = rows.loc[eligible]
     grouped = {str(name): group for name, group in kept.groupby(kept["country_org"].map(_text))}
     everything = position_counts(kept)
+    rejecting = kept["speaker_position"].map(_text).eq("rejects")
     all_rejects, all_eligible = int(everything["rejects"]), int(sum(everything.values()))
     out: list[dict[str, Any]] = []
     for actor in actor_order:
@@ -540,6 +511,15 @@ def position_rows(
                 "eligible": total,
                 "sufficient": bool(enough),
                 "positions": counts,
+                # The same two counts by speech. An occurrence is not a separate
+                # act: one speech that says "so-called genocide" nine times is
+                # nine rejections above and one here.
+                "speeches": 0 if group is None else int(group["filename"].nunique()),
+                "rejecting_speeches": (
+                    0
+                    if group is None
+                    else int(group.loc[rejecting.loc[group.index], "filename"].nunique())
+                ),
                 "share_rejects": (
                     _round(rejects / total) if enough and total else None
                 ),
@@ -818,6 +798,7 @@ def timeline_block(
     referent_rank = {name: position for position, name in enumerate(referent_order)}
     named = assigned_mask(rows).loc[kept.index]
     assigned = kept.loc[named].assign(_year=years.loc[named])
+    disputes = assigned["occurrence_id"].map(_text).isin(contested)
     cells: list[dict[str, Any]] = []
     for (year, referent), group in assigned.groupby(
         [assigned["_year"], assigned["referent"].map(_text)], sort=False
@@ -827,9 +808,7 @@ def timeline_block(
                 "year": int(year),
                 "referent": str(referent),
                 "count": len(group),
-                "contested": (
-                    int(group["occurrence_id"].map(_text).isin(contested).sum()) if contested else 0
-                ),
+                "contested": int(disputes.loc[group.index].sum()),
             }
         )
     cells.sort(
@@ -850,11 +829,11 @@ def aggregate(
 ) -> dict[str, object]:
     """The four data blocks of `usage.json`, in one pass over one frame.
 
-    `contested` is the identities a second instrument read differently, and it
-    reaches the matrix so that each cell can say how much of itself is disputed.
-    Empty where no comparison run was made, which writes a zero on every cell —
-    the same reading the `comparison` block's own `state` gives at the top of
-    the artefact, and one a consumer must not read as agreement.
+    `contested` is the identities at least one other published run reads
+    differently, and it reaches the matrix so that each cell can say how much of
+    itself is disputed. Empty where only one run is published, which writes a
+    zero on every cell: the `agreement` block's own `state` says so, and a
+    consumer must not read it as agreement.
     """
     actors = actor_rows(rows, minimum)
     referent_block = referent_rows(rows, referents)

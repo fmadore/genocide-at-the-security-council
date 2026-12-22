@@ -1,7 +1,8 @@
 """Stdlib-only client for the static data published by Genocide at the Security Council.
 
 Reads either a local `web/static/data/` directory (`UNSC_DATA_DIR`) or the live
-GitHub Pages site (`UNSC_DATA_BASE_URL`, cached on disk in `UNSC_CACHE_DIR`).
+GitHub Pages site (`UNSC_DATA_BASE_URL`, cached on disk in `UNSC_CACHE_DIR`,
+one directory a release, so an answer never mixes two of them).
 Kept separate from `server.py` so the retrieval and filtering logic can be
 tested and reused without importing the MCP SDK.
 """
@@ -9,9 +10,11 @@ tested and reused without importing the MCP SDK.
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import os
 import re
+import tempfile
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -28,8 +31,9 @@ EPISTEMIC_RULES: tuple[str, ...] = (
     "model_derived_unvalidated endpoint.",
     "Counts are minimums in the English UN verbatim record (including UN translations) "
     "and exclude informal consultations and 717 meetings without speeches.",
-    "LLM labels in data/usage/occurrences.json are an unvalidated preview: never report "
-    "them as verified findings, and always surface contested/alt comparison-model labels.",
+    "LLM labels under data/usage/ are an unvalidated preview: never report "
+    "them as verified findings. No model is the reference for the others: name the model, and "
+    "always give the other models' readings of a contested passage.",
     "Verify textual claims by reading the full verbatim speech in "
     "data/speeches/{basename}.json.gz and citing its S/PV meeting symbol.",
     "Do not infer legal determinations of genocide or timeless national positions from "
@@ -73,6 +77,22 @@ class UnscDataClient:
         self.base_url = (base_url or os.environ.get("UNSC_DATA_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
         env_cache = os.environ.get("UNSC_CACHE_DIR")
         self.cache_dir = cache_dir or (Path(env_cache) if env_cache else DEFAULT_CACHE_DIR)
+        self._release: str | None = None
+
+    def _fetch(self, clean: str) -> bytes:
+        request = urllib.request.Request(
+            f"{self.base_url}/{clean}", headers={"User-Agent": "unsc-genocide-mcp-starter/0.1"}
+        )
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload: bytes = response.read()
+        return payload
+
+    def release(self) -> str:
+        """Which payload the site serves now: a digest of its manifest, asked once a session."""
+        if self._release is None:
+            manifest = self._fetch("data/manifest.json")
+            self._release = hashlib.sha256(manifest).hexdigest()[:16]
+        return self._release
 
     def _read_bytes(self, relative_site_path: str) -> bytes:
         clean = relative_site_path.lstrip("/")
@@ -83,18 +103,19 @@ class UnscDataClient:
                 raise ValueError(f"Path escapes UNSC_DATA_DIR: {relative_site_path!r}")
             return local_path.read_bytes()
 
-        cached = (self.cache_dir / clean).resolve()
-        if not cached.is_relative_to(self.cache_dir.resolve()):
+        root = (self.cache_dir / self.release()).resolve()
+        cached = (root / clean).resolve()
+        if not cached.is_relative_to(root):
             raise ValueError(f"Path escapes cache directory: {relative_site_path!r}")
         if cached.is_file():
             return cached.read_bytes()
 
-        url = f"{self.base_url}/{clean}"
-        request = urllib.request.Request(url, headers={"User-Agent": "unsc-genocide-mcp-starter/0.1"})
-        with urllib.request.urlopen(request, timeout=30) as response:
-            payload: bytes = response.read()
+        payload = self._fetch(clean)
         cached.parent.mkdir(parents=True, exist_ok=True)
-        cached.write_bytes(payload)
+        # Renamed into place, so an interrupted download is never read back as a file.
+        with tempfile.NamedTemporaryFile(dir=cached.parent, delete=False) as partial:
+            partial.write(payload)
+        os.replace(partial.name, cached)
         return payload
 
     def read_json(self, relative_site_path: str) -> Any:
@@ -243,24 +264,55 @@ class UnscDataClient:
                 }
         raise KeyError(f"Speech {clean_id!r} not found in meeting {basename}")
 
-    def get_model_labels(self, identifier: str) -> dict[str, Any]:
-        """Look up experimental, unvalidated LLM labels by line id or checksum occurrence_id."""
+    def list_models(self) -> list[dict[str, Any]]:
+        """The published model runs, the site's default first."""
+        runs: list[dict[str, Any]] = self.read_json("data/usage/usage.json")["runs"]
+        return runs
+
+    def get_model_labels(self, identifier: str, run_id: str | None = None) -> dict[str, Any]:
+        """Every published model's unvalidated labels for one occurrence.
+
+        `identifier` is a line id or a checksum `occurrence_id`. `run_id` picks
+        the run whose full row is returned, the site's default without it; the
+        other models' readings come with it either way.
+        """
         needle = identifier.strip()
-        usage = self.read_json("data/usage/occurrences.json")
-        meta = usage.get("meta", {})
+        runs = self.list_models()
+        shown = next((run for run in runs if run_id in (None, run["run_id"])), None)
+        if shown is None:
+            known = ", ".join(run["run_id"] for run in runs)
+            raise KeyError(f"Unknown run {run_id!r}. Published runs: {known}")
+        usage = self.read_json(f"data/usage/{shown['path']}occurrences.json")
         for row in usage.get("occurrences", []):
             if row.get("id") == needle or row.get("occurrence_id") == needle:
                 return {
                     "epistemic_layer": "model_derived_unvalidated",
                     "validated": False,
                     "warning": (
-                        "UNVALIDATED PREVIEW: generated by an open-weight LLM without human "
-                        "gold validation. Do not present as a verified finding; read the full "
-                        "speech via get_speech and report any contested/alt disagreements."
+                        "UNVALIDATED PREVIEW: generated by an LLM without human gold "
+                        "validation. No model is the reference for the others. Do not present "
+                        "as a verified finding; read the full speech via get_speech and report "
+                        "where the models disagree."
                     ),
-                    "run_id": meta.get("run_id"),
-                    "model": meta.get("model"),
-                    "comparison_run": meta.get("comparison_run"),
+                    "run_id": shown["run_id"],
+                    "model": shown["label"],
                     "labels": row,
+                    "other_models": [
+                        {
+                            "run_id": run["run_id"],
+                            "model": run["label"],
+                            # A model that agrees on every field is left out of `alts`,
+                            # and so is one whose run never reached the passage.
+                            "reading": row.get("alts", {}).get(run["run_id"])
+                            or (
+                                "the same on every compared field, unless its run "
+                                "did not reach this passage"
+                                if run["occurrences_annotated"] < shown["occurrences_annotated"]
+                                else "the same on every compared field"
+                            ),
+                        }
+                        for run in runs
+                        if run is not shown
+                    ],
                 }
         raise KeyError(f"No model annotation found for {needle!r}")

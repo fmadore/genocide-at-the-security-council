@@ -80,14 +80,26 @@ def test_the_referent_filter_gets_its_map_without_the_rows(tmp_path):
     (usage / "occurrences.json").write_text(
         json.dumps({"meta": meta, "occurrences": rows}), encoding="utf-8"
     )
+    runs = [{"run_id": "run", "path": ""}, {"run_id": "other", "path": "runs/other/"}]
+    (usage / "usage.json").write_text(json.dumps({"runs": runs}), encoding="utf-8")
+    other = usage / "runs" / "other"
+    other.mkdir(parents=True)
+    (other / "usage.json").write_text(json.dumps({"runs": runs}), encoding="utf-8")
+    (other / "occurrences.json").write_text(
+        json.dumps({"meta": {**meta, "run_id": "other"}, "occurrences": rows[:1]}),
+        encoding="utf-8",
+    )
     web = tmp_path / "web"
 
     export_web.copy_part((usage,), "usage", root=web)
 
-    assert {path.name for path in (web / "usage").iterdir()} == {
-        "occurrences.json",
-        export_web.PLACEMENTS,
-    }
+    files = {"usage.json", "occurrences.json", export_web.PLACEMENTS}
+    assert {path.name for path in (web / "usage").iterdir()} == {*files, "runs"}
+    # Every published run gets its own, so the filter can follow the reader's choice.
+    assert {path.name for path in (web / "usage" / "runs" / "other").iterdir()} == files
+    theirs = json.loads((web / "usage/runs/other" / export_web.PLACEMENTS).read_text("utf-8"))
+    assert (theirs["meta"]["run_id"], len(theirs["placements"])) == ("other", 1)
+    assert theirs["runs"] == runs
     written = (web / "usage" / export_web.PLACEMENTS).read_text(encoding="utf-8")
     cut = json.loads(written)
     assert cut["placements"] == {

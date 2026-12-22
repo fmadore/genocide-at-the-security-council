@@ -1,0 +1,4 @@
+# The run 13_gold_sample.py cuts the model-stratified frame of the human-coding
+# sample from. Frozen: it is not the site's default model, and changing it would
+# redraw the sample under the coders. See docs/EVALUATION_PLAN.md.
+2026-11-03-qwen-131k

@@ -27,7 +27,7 @@ Use this workflow whenever querying the `genocide-at-the-security-council` MCP s
 
 - Treat output from `get_model_labels` (`usage/occurrences.json`) strictly as an **unvalidated exploratory preview** until human gold coding is completed.
 - Exclude rows with `evidence_valid: false` from any summary.
-- Always surface `contested` fields and the comparison model's `alt` labels (Gemma 4 vs Qwen3.8). Agreement between two models measures stability, not accuracy.
+- Name the model whose labels you report, and give the other published models' readings of any `contested` field (`other_models`). None of them is the reference; agreement between models measures stability, not accuracy.
 - Never infer legal determinations of genocide or timeless national positions from delegation labels or vocabulary counts.
 
 ## 5. Citation

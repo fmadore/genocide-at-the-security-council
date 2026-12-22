@@ -28,11 +28,13 @@ from lib import (
     console,
     gold_estimates,
     lexicon,
+    model_runs,
     prompts,
     sampling,
     schema,
     usage,
     usage_comparison,
+    usage_note,
     usage_refusals,
 )
 
@@ -43,6 +45,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 ROW = {
     "occurrence_id": "",
+    "filename": "speech.txt",
     "country_org": "Rwanda",
     "iso3": "RWA",
     "entity_type": "state",
@@ -740,7 +743,7 @@ def test_the_gold_state_moves_from_not_started_to_complete() -> None:
     )
     assert empty["state"] == "not_started"
     assert (empty["coders"], empty["double_coded"], empty["adjudicated"]) == ([], 0, 0)
-    assert (empty["human_agreement"], empty["model_vs_human"]) == ([], [])
+    assert (empty["human_agreement"], empty["model_scores"]) == ([], [])
 
     started = gold_estimates.gold_block(
         annotations(annotation("occ-000", "FM")), rows(), sample_size=200,
@@ -1101,16 +1104,15 @@ def test_the_coders_multi_label_agreement_reports_alpha_and_the_label_table() ->
     empty = gold_estimates.human_function_agreement(annotations())
     assert (empty["n"], empty["alpha_masi"], empty["labels"]) == (0, None, [])
 
-# --- The second opinion -----------------------------------------------------
+# --- How far the runs agree --------------------------------------------------
 
 
 def second_run(*changes: dict[str, object]) -> list[dict[str, object]]:
-    """A comparison run's rows, in the shape `lib.model_runs.read_rows` gives them.
+    """Another run's rows, in the shape `lib.model_runs.read_rows` gives them.
 
-    A list of dicts and not a frame, because that is what `15_usage.py` has in
-    hand when it reads a second run: the comparison never joins the corpus, so
-    nothing builds a frame around it. Ids are assigned by position, as in
-    :func:`rows`, so the two runs line up unless a test says otherwise.
+    A list of dicts and not a frame, because that is what `15_usage.py` compares.
+    Ids are assigned by position, as in :func:`rows`, so the two runs line up
+    unless a test says otherwise.
     """
     return rows(*changes).to_dict(orient="records")
 
@@ -1120,14 +1122,18 @@ def second_run(*changes: dict[str, object]) -> list[dict[str, object]]:
 STANCE_OF = {"yes": "asserts", "no": "rejects"}
 
 
+def against(shown: object, other: object) -> dict:
+    return usage_comparison.contested_rows(shown, [("other", other)])
+
+
 def test_a_field_is_contested_only_where_the_two_runs_label_it_differently() -> None:
-    published = rows(*repeat(3, speaker_position="asserts"))
+    first = rows(*repeat(3, speaker_position="asserts"))
     second = second_run(
         {"speaker_position": "asserts"},
         {"speaker_position": "rejects"},
         {"speaker_position": "unclear"},
     )
-    table = {row["field"]: row for row in usage_comparison.comparison_fields(published, second)}
+    table = {row["field"]: row for row in usage_comparison.field_agreement(first, second)}
     assert table["speaker_position"]["n"] == 3
     assert table["speaker_position"]["contested"] == 2
     # The other three fields are identical in both runs and contest nothing.
@@ -1141,70 +1147,66 @@ def test_a_field_is_contested_only_where_the_two_runs_label_it_differently() -> 
 def test_the_multi_label_field_is_compared_as_a_set() -> None:
     # Order carries no meaning in `function`, so two spellings of one judgement
     # are not a disagreement; a strictly larger set is.
-    published = rows({"function": "a|b"}, {"function": "a"})
+    first = rows({"function": "a|b"}, {"function": "a"})
     second = second_run({"function": "b|a"}, {"function": "a|b"})
-    contested = usage_comparison.contested_rows(published, second)
-    assert contested["occ-000"] == ([], None)
+    contested = against(first, second)
+    assert contested["occ-000"] == ([], {})
     assert contested["occ-001"][0] == ["function"]
     # `function` carries no kappa, so it is absent from the per-field table and
     # reported as an overlap instead.
-    assert [row["field"] for row in usage_comparison.comparison_fields(published, second)] == list(
+    assert [row["field"] for row in usage_comparison.field_agreement(first, second)] == list(
         agreement.SINGLE_LABEL_FIELDS
     )
 
 
-def test_the_alternative_reading_is_carried_in_full_or_not_at_all() -> None:
-    published = rows({}, {})
-    second = second_run({"speaker_position": "rejects"}, {})
-    contested = usage_comparison.contested_rows(published, second)
-    fields, alternative = contested["occ-000"]
+def test_the_other_reading_is_carried_in_full_or_not_at_all() -> None:
+    contested = against(rows({}, {}), second_run({"speaker_position": "rejects"}, {}))
+    fields, alternatives = contested["occ-000"]
     assert fields == ["speaker_position"]
     # Every compared label, not only the contested one: a reader told an occurrence is
     # contested is being invited to read the other run's whole reading of it.
-    assert alternative == {
-        "verdict": "true_positive",
-        "quotation": "not_quoted",
-        "concrete_case": "yes",
-        "speaker_position": "rejects",
-        "function": "accusation_or_qualification",
-        "referent": "rwanda_1994",
+    assert alternatives == {
+        "other": {
+            "verdict": "true_positive",
+            "quotation": "not_quoted",
+            "concrete_case": "yes",
+            "speaker_position": "rejects",
+            "function": "accusation_or_qualification",
+            "referent": "rwanda_1994",
+        }
     }
-    assert list(alternative) == list(usage_comparison.COMPARED_FIELDS)
-    # Agreement carries no alternative: a reading identical to the published one
-    # is not an alternative to it.
-    assert contested["occ-001"] == ([], None)
+    assert list(alternatives["other"]) == list(usage_comparison.COMPARED_FIELDS)
+    # Agreement carries no alternative: an identical reading is not one.
+    assert contested["occ-001"] == ([], {})
 
 
 def test_the_overlap_is_what_both_runs_reached_and_nothing_else() -> None:
-    published = rows({"occurrence_id": "a"}, {"occurrence_id": "b"})
+    first = rows({"occurrence_id": "a"}, {"occurrence_id": "b"})
     second = second_run({"occurrence_id": "b"}, {"occurrence_id": "c"})
-    assert usage_comparison.comparison_overlap(published, second) == ["b"]
-    assert list(usage_comparison.contested_rows(published, second)) == ["b"]
-    assert usage_comparison.comparison_fields(published, second)[0]["n"] == 1
+    assert usage_comparison.overlap(first, second) == ["b"]
+    contested = against(first, second)
+    assert list(contested) == ["b"]
+    assert usage_comparison.field_agreement(first, second)[0]["n"] == 1
     # An occurrence only one run reached is absent from the mapping rather than
-    # present and agreeing, and the block says how far the two overlap.
-    block = usage_comparison.comparison_block(published, second)
-    assert (block["occurrences_annotated"], block["overlap"]) == (2, 1)
+    # present and agreeing, and the block says how many were compared.
+    assert usage_comparison.contested_block(contested)["compared"] == 1
 
 
 def test_a_refused_match_is_compared_rather_than_filtered_out() -> None:
-    # The published run called the match a false positive and the second called
-    # it a true positive. The eligibility gate every other block is cut on would
-    # drop this row, and it is the disagreement most worth reading.
-    contested = usage_comparison.contested_rows(rows(false_positive()), second_run({}))
-    fields, alternative = contested["occ-000"]
+    # One run called the match a false positive and the other a true positive.
+    # The eligibility gate every other block is cut on would drop this row, and
+    # it is the disagreement most worth reading.
+    fields, alternatives = against(rows(false_positive()), second_run({}))["occ-000"]
     assert fields == list(usage_comparison.COMPARED_FIELDS)
-    assert alternative["verdict"] == "true_positive"
+    assert alternatives["other"]["verdict"] == "true_positive"
     # Nor is an evidence quotation nobody could locate a reason to drop a row.
-    assert usage_comparison.contested_rows(rows({"evidence_valid": False}), second_run({})) == {
-        "occ-000": ([], None)
-    }
+    assert against(rows({"evidence_valid": False}), second_run({})) == {"occ-000": ([], {})}
 
 
 def test_observed_and_kappa_are_the_statistics_the_two_coders_are_scored_by() -> None:
-    published = rows(*[{"speaker_position": STANCE_OF[value]} for value in LEFT])
+    first = rows(*[{"speaker_position": STANCE_OF[value]} for value in LEFT])
     second = second_run(*[{"speaker_position": STANCE_OF[value]} for value in RIGHT])
-    table = {row["field"]: row for row in usage_comparison.comparison_fields(published, second)}
+    table = {row["field"]: row for row in usage_comparison.field_agreement(first, second)}
     # p_o = 0.70 and kappa = 0.40, hand-computed above LEFT and RIGHT.
     assert (table["speaker_position"]["observed"], table["speaker_position"]["kappa"]) == (0.7, 0.4)
     assert table["speaker_position"]["contested"] == 3
@@ -1216,26 +1218,28 @@ def test_observed_and_kappa_are_the_statistics_the_two_coders_are_scored_by() ->
 
 def test_the_multi_label_overlap_is_reported_where_kappa_cannot_be() -> None:
     # {a} vs {a} -> 1, {a,b} vs {a} -> 1/2, {a} vs {c} -> 0; mean 0.5.
-    published = rows({"function": "a"}, {"function": "a|b"}, {"function": "a"})
+    first = rows({"function": "a"}, {"function": "a|b"}, {"function": "a"})
     second = second_run({"function": "a"}, {"function": "a"}, {"function": "c"})
-    block = usage_comparison.comparison_block(published, second)
+    block = usage_comparison.pair_block(first, second)
     assert block["function_jaccard"] == 0.5
     assert block["function_contested"] == 2
     assert block["contested_any"] == 2
 
 
-def test_what_the_second_run_did_is_counted_over_all_of_its_rows() -> None:
-    published = rows({"occurrence_id": "a"})
-    second = second_run(
-        {"occurrence_id": "a"},
-        {"occurrence_id": "b", "referent": "unclear", "evidence_valid": False},
+def test_a_pair_reads_the_same_from_either_side() -> None:
+    """No run is the reference, so no figure may depend on which is named first."""
+    first = rows(
+        *repeat(20, referent="darfur"), *repeat(10, referent="gaza"), {"function": "a|b"}
     )
-    block = usage_comparison.comparison_block(published, second)
-    # The abstention and the unlocatable evidence belong to the second run and
-    # are reported whether or not the published run reached that occurrence; the
-    # agreement figures below them are over the overlap alone.
-    assert (block["evidence_invalid"], block["abstention"]["referent_unclear"]) == (1, 1)
-    assert (block["overlap"], block["contested_any"]) == (1, 0)
+    second = second_run(
+        *repeat(25, referent="darfur"), *repeat(5, referent="gaza"), {"function": "a"}
+    )
+    one, other = usage_comparison.pair_block(first, second), usage_comparison.pair_block(second, first)
+    for key in ("overlap", "contested_any", "fields", "function_jaccard", "function_alpha_masi"):
+        assert one[key] == other[key], key
+    for left, right in zip(one["referents"], other["referents"], strict=True):
+        assert (left["f1"], left["both"]) == (right["f1"], right["both"])
+        assert (left["left"], left["right"]) == (right["right"], right["left"])
 
 
 def test_a_self_hosted_model_block_publishes_and_requires_the_weights_revision() -> None:
@@ -1265,60 +1269,72 @@ def test_a_self_hosted_model_block_publishes_and_requires_the_weights_revision()
         )
 
 
-def test_an_empty_comparison_is_written_as_a_state_rather_than_as_an_absence() -> None:
-    published = rows({}, {})
-    empty = usage_comparison.comparison_block(published, [])
-    computed = usage_comparison.comparison_block(
-        published, second_run({"speaker_position": "unclear"}, {}), run_id="0000-00-00-second"
-    )
+def test_a_hosted_model_is_published_as_one_nobody_can_pin() -> None:
+    """The provider keeps the weights, so there is no revision to require."""
+    runtime = {"route": "mistral-chat-completions", "served_model": "mistral-5-0-flash"}
+    manifest = {"model": "mistral-5-0-flash", "runtime": runtime}
+    block = usage.model_block(manifest, "run", "f" * 64, rows({}), 1)
+    assert (block["hosted"], block["label"]) == (True, "Mistral 5 Flash")
+    assert usage.hosted({"model": "one of the first paid runs"})
+    assert not usage.hosted({"runtime": {"route": "openai-compatible-responses"}})
+
+
+def test_an_unlisted_model_is_named_by_the_last_part_of_its_id() -> None:
+    assert model_runs.model_label("someone/New-Model-9B") == "New-Model-9B"
+
+
+def test_one_published_run_leaves_the_agreement_block_in_its_empty_state() -> None:
+    alone = usage_comparison.agreement_block([("only", rows({}, {}))])
+    several = usage_comparison.agreement_block([("a", rows({})), ("b", rows({}))])
     # One builder, so the two states cannot drift apart: a consumer reads the
-    # same keys whether or not a second opinion was bought.
-    assert list(empty) == list(computed)
-    assert (empty["state"], computed["state"]) == ("none", "computed")
-    assert empty["fields"] == []
-    assert empty["function_jaccard"] is None
-    assert [
-        empty[key]
-        for key in ("run_id", "model", "run_date", "reasoning_effort", "prompt_sha256")
-    ] == [""] * 5
-    assert [
-        empty[key]
-        for key in (
-            "occurrences_annotated",
-            "overlap",
-            "evidence_invalid",
-            "function_contested",
-            "contested_any",
-        )
-    ] == [0] * 5
-    assert empty["abstention"] == {
-        "verdict_uncertain": 0,
-        "referent_unclear": 0,
-        "position_unclear": 0,
-    }
-    assert usage_comparison.contested_rows(published, []) == {}
+    # same keys however many models are published.
+    assert list(alone) == list(several)
+    assert (alone["state"], several["state"]) == ("none", "computed")
+    assert alone["pairs"] == alone["retest"] == alone["consensus"]["fields"] == []
+    # Two runs are a pair and not a consensus.
+    assert (len(several["pairs"]), several["consensus"]["state"]) == (1, "none")
 
 
-def test_the_comparison_run_is_scored_against_the_same_human_reference() -> None:
+def test_a_carried_row_is_not_a_second_answer() -> None:
+    """The site once reported Qwen agreeing with itself on 99% of 5,218 passages,
+    of which 5,155 were the first run's own rows, copied."""
+    earlier = second_run(*repeat(6, annotated_at="2026-09-08", rationale="r"))
+    later = [dict(row) for row in earlier]
+    for row in later[:2]:
+        row["annotated_at"] = "2026-11-02"
+    later[1]["speaker_position"] = "rejects"
+    fresh, copies = usage_comparison.asked_again(later, earlier)
+    assert ([row["occurrence_id"] for row in fresh], copies) == (["occ-000", "occ-001"], 4)
+
+    withheld = usage_comparison.retest_row(later, earlier, run_id="new", retest_run_id="old")
+    assert (withheld["asked_again"], withheld["carried"], withheld["identical"]) == (2, 4, 1)
+    assert (withheld["sufficient"], withheld["fields"]) == (False, [])
+    shown = usage_comparison.retest_row(
+        later, earlier, run_id="new", retest_run_id="old", minimum=2
+    )
+    position = next(row for row in shown["fields"] if row["field"] == "speaker_position")
+    assert (position["n"], position["observed"]) == (2, 0.5)
+
+
+def test_every_run_is_scored_against_the_same_human_reference() -> None:
     # occ-000's reference is `uncertain` and occ-001's is `true_positive`; the
-    # comparison run says `uncertain` to both, so one of two is right.
-    published = rows({}, {})
+    # second run says `uncertain` to both, so one of two is right.
+    first = rows({}, {})
     second = rows(
         *repeat(2, verdict="uncertain", quotation="unclear", speaker_position="unclear",
                 function="unclear", referent="unclear")
     )
     block = gold_estimates.gold_block(
-        ADJUDICATED, published, sample_size=200, unique_occurrences=2, comparison=second
+        ADJUDICATED,
+        first,
+        sample_size=200,
+        unique_occurrences=2,
+        runs=[("first", first), ("second", second)],
     )
-    scored = {row["field"]: row for row in block["model_vs_human_comparison"]}
-    assert (scored["verdict"]["n"], scored["verdict"]["accuracy"]) == (2, 0.5)
-    keys = list(block)
-    assert keys.index("model_vs_human_comparison") == keys.index("model_vs_human") + 1
-    # Empty rather than absent where no comparison run was read, as every other
-    # table in this block is until it can be computed.
-    assert gold_estimates.gold_block(
-        ADJUDICATED, published, sample_size=200, unique_occurrences=2
-    )["model_vs_human_comparison"] == []
+    assert [score["run_id"] for score in block["model_scores"]] == ["first", "second"]
+    for score in block["model_scores"]:
+        verdict = next(row for row in score["fields"] if row["field"] == "verdict")
+        assert (verdict["n"], verdict["accuracy"]) == (2, 0.5)
 
 
 # --- Refusals ---------------------------------------------------------------
@@ -1443,17 +1459,29 @@ def test_a_matrix_cell_says_how_much_of_itself_a_second_instrument_disputes() ->
     assert usage.matrix_rows(frame, ["Rwanda"], ["rwanda_1994"])[0]["contested"] == 0
 
 
-def test_the_referent_table_between_two_runs_is_cross_instrument_and_floored() -> None:
-    published = second_run(*({"referent": "rwanda_1994"},) * 25, {"referent": "gaza"})
-    comparison = second_run(*({"referent": "rwanda_1994"},) * 24, {"referent": "gaza"},
-                            {"referent": "gaza"})
-    table = {row["label"]: row for row in usage_comparison.comparison_referents(published, comparison)}
-    assert table["rwanda_1994"]["measurable"] is True
-    assert table["rwanda_1994"]["support"] == 25
-    # One occurrence of `gaza` in the published run: counted, never rated.
-    assert table["gaza"]["support"] == 1
+def test_a_referent_is_rated_only_where_both_runs_used_it_enough() -> None:
+    first = second_run(*({"referent": "rwanda_1994"},) * 25, *({"referent": "gaza"},) * 19)
+    second = second_run(*({"referent": "rwanda_1994"},) * 24, *({"referent": "gaza"},) * 20)
+    table = {row["referent"]: row for row in usage_comparison.referent_agreement(first, second)}
+    # 24 both, 25 and 24 placed: 48 / 49.
+    assert table["rwanda_1994"]["f1"] == pytest.approx(48 / 49, abs=1e-6)
+    # One run placed nineteen on `gaza`: counted, never rated.
+    assert (table["gaza"]["left"], table["gaza"]["right"], table["gaza"]["both"]) == (19, 20, 19)
     assert table["gaza"]["f1"] is None
-    assert usage_comparison.comparison_referents([], []) == []
+    assert usage_comparison.referent_agreement([], []) == []
+
+
+def test_rejections_are_counted_by_speech_as_well_as_by_occurrence() -> None:
+    """One speech that rejects the word nine times is one act and not nine."""
+    frame = rows(
+        *repeat(9, speaker_position="rejects", filename="one.txt"),
+        {"speaker_position": "rejects", "filename": "two.txt"},
+        {"filename": "two.txt"},
+        {"filename": "three.txt"},
+    )
+    row = usage.position_rows(frame, ["Rwanda"])[0]
+    assert row["positions"]["rejects"] == 10
+    assert (row["speeches"], row["rejecting_speeches"]) == (3, 2)
 
 
 def test_the_gold_frames_are_reported_apart_and_only_one_is_weighted() -> None:
@@ -1887,11 +1915,17 @@ def prior_review_fixture() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, se
 def test_every_gold_figure_is_reported_again_without_the_reviewed_passages() -> None:
     annotations, model, design, reviewed = prior_review_fixture()
     split = gold_estimates.without_prior_review(
-        annotations, model, reviewed=reviewed, design=design
+        annotations, model, reviewed=reviewed, runs=[("run", model)], design=design
     )
     every = gold_estimates.gold_block(
-        annotations, model, sample_size=40, unique_occurrences=40, design=design
+        annotations,
+        model,
+        sample_size=40,
+        unique_occurrences=40,
+        runs=[("run", model)],
+        design=design,
     )
+    (all_scores,), (scores,) = every["model_scores"], split["model_scores"]
     assert (split["reviewed"], split["coded"], split["flagged_coded"]) == (8, 40, 8)
 
     def position(block: list[dict[str, object]]) -> dict[str, object]:
@@ -1903,33 +1937,31 @@ def test_every_gold_figure_is_reported_again_without_the_reviewed_passages() -> 
     assert position(split["human_agreement"])["observed"] == 1.0
     # The model against the reference: the two disputed occurrences have none,
     # so it is scored on 38 with 32 right, and on 32 with all right.
-    assert position(every["model_vs_human"])["accuracy"] == pytest.approx(32 / 38)
-    assert position(split["model_vs_human"])["accuracy"] == 1.0
+    assert position(all_scores["fields"])["accuracy"] == pytest.approx(32 / 38)
+    assert position(scores["fields"])["accuracy"] == 1.0
     # Over every coded occurrence two disagreements wait for adjudication, so
     # the weighted figure waits too rather than scoring the easy 38.
-    assert position(every["weighted_accuracy"])["state"] == "waiting"
-    assert position(every["weighted_accuracy"])["pending_adjudication"] == 2
+    assert position(all_scores["weighted_accuracy"])["state"] == "waiting"
+    assert position(all_scores["weighted_accuracy"])["pending_adjudication"] == 2
     # Weighted to the corpus at one probability, the Hajek mean is the plain one.
-    assert position(split["weighted_accuracy"])["estimate"] == 1.0
-    assert position(split["weighted_accuracy"])["units"] == 32
+    assert position(scores["weighted_accuracy"])["estimate"] == 1.0
+    assert position(scores["weighted_accuracy"])["units"] == 32
     shares = {block["field"]: block for block in split["corrected_shares"]}
     assert shares["speaker_position"]["state"] == "computed"
-    assert split["model_vs_human_comparison"] == []
 
 
 def test_the_split_is_the_gold_block_over_the_rows_left() -> None:
     """Not a second computation: the same functions over fewer rows."""
     annotations, model, design, reviewed = prior_review_fixture()
     split = gold_estimates.without_prior_review(
-        annotations, model, reviewed=reviewed, comparison=model, design=design
+        annotations, model, reviewed=reviewed, runs=[("run", model)], design=design
     )
     kept = gold_estimates.without(annotations, reviewed)
     block = gold_estimates.gold_block(
-        kept, model, sample_size=32, unique_occurrences=32, comparison=model, design=design
+        kept, model, sample_size=32, unique_occurrences=32, runs=[("run", model)], design=design
     )
     for name in gold_estimates.PRIOR_REVIEW_FIGURES:
         assert split[name] == block[name], name
-    assert split["function_jaccard"] == gold_estimates.function_jaccard(kept, model)
 
 
 def test_nothing_coded_leaves_the_split_empty() -> None:
@@ -1937,9 +1969,7 @@ def test_nothing_coded_leaves_the_split_empty() -> None:
         annotations(), rows(), reviewed={"occ-000"}
     )
     assert (split["coded"], split["flagged_coded"]) == (0, 0)
-    assert split["human_agreement"] == split["model_vs_human"] == []
-    assert split["weighted_accuracy"] == split["corrected_shares"] == []
-    assert split["function_jaccard"] is None
+    assert split["human_agreement"] == split["model_scores"] == split["corrected_shares"] == []
 
 
 def test_coverage_inclusion_matches_what_the_sampler_records() -> None:
@@ -2068,62 +2098,68 @@ def test_an_empty_run_writes_an_empty_timeline() -> None:
     }
 
 
-def test_three_way_consensus_and_multi_contested_rows() -> None:
-    pub = rows(
-        {"occurrence_id": "occ-000", "referent": "rwanda_1994", "speaker_position": "asserts"},
-        {"occurrence_id": "occ-001", "referent": "rwanda_1994", "speaker_position": "asserts"},
-        {"occurrence_id": "occ-002", "referent": "rwanda_1994", "speaker_position": "asserts"},
-    )
-    comp_a = [
-        {**pub.iloc[0].to_dict()},
-        {**pub.iloc[1].to_dict(), "referent": "bosnia"},
-        {**pub.iloc[2].to_dict(), "referent": "bosnia"},
-    ]
-    comp_b = [
-        {**pub.iloc[0].to_dict()},
-        {**pub.iloc[1].to_dict()},
-        {**pub.iloc[2].to_dict(), "referent": "darfur"},
-    ]
-    multi = usage_comparison.multi_contested_rows(
-        pub, [("run-a", comp_a), ("run-b", comp_b)]
-    )
-    assert multi["occ-000"] == ([], {})
-    assert multi["occ-001"][0] == ["referent"]
-    assert list(multi["occ-001"][1]) == ["run-a"]
-    assert multi["occ-002"][0] == ["referent"]
-    assert list(multi["occ-002"][1]) == ["run-a", "run-b"]
+def test_three_runs_each_read_against_the_others() -> None:
+    first = second_run(*repeat(3, referent="rwanda_1994"))
+    a = [dict(first[0]), {**first[1], "referent": "bosnia"}, {**first[2], "referent": "bosnia"}]
+    b = [dict(first[0]), dict(first[1]), {**first[2], "referent": "darfur"}]
+    contested = usage_comparison.contested_rows(first, [("run-a", a), ("run-b", b)])
+    assert contested["occ-000"] == ([], {})
+    assert contested["occ-001"][0] == ["referent"]
+    assert list(contested["occ-001"][1]) == ["run-a"]
+    assert list(contested["occ-002"][1]) == ["run-a", "run-b"]
+    summary = usage_comparison.contested_block(contested)
+    assert (summary["compared"], summary["any"], summary["fields"]["referent"]) == (3, 2, 2)
 
-    cons = usage_comparison.consensus_block(
-        pub,
-        [("run-a", "model-a", comp_a), ("run-b", "model-b", comp_b)],
-        published_run_id="run-pub",
-        published_model="model-pub",
-    )
-    assert cons["state"] == "computed"
-    assert cons["overlap"] == 3
-    assert cons["unanimous_all"] == 1
-    assert cons["contested_any"] == 2
-    ref = next(row for row in cons["fields"] if row["field"] == "referent")
-    assert (ref["unanimous"], ref["majority"], ref["no_majority"]) == (1, 1, 1)
+    block = usage_comparison.agreement_block([("run-1", first), ("run-a", a), ("run-b", b)])
+    assert [(pair["left_run_id"], pair["right_run_id"]) for pair in block["pairs"]] == [
+        ("run-1", "run-a"),
+        ("run-1", "run-b"),
+        ("run-a", "run-b"),
+    ]
+    consensus = block["consensus"]
+    assert consensus["run_ids"] == ["run-1", "run-a", "run-b"]
+    assert (consensus["overlap"], consensus["unanimous_all"], consensus["contested_any"]) == (3, 1, 2)
+    referent = next(row for row in consensus["fields"] if row["field"] == "referent")
+    assert (referent["unanimous"], referent["majority"], referent["no_majority"]) == (1, 1, 1)
 
-    pair = usage_comparison.pairwise_block(
-        comp_a,
-        comp_b,
-        left_run_id="run-a",
-        left_model="model-a",
-        right_run_id="run-b",
-        right_model="model-b",
-    )
-    assert pair["overlap"] == 3
-    assert pair["contested_any"] == 2
+
+def test_the_note_gives_every_model_a_column_and_none_the_last_word() -> None:
+    names = ("Mistral 5 Flash", "Gemma 4 31B")
+    entries = [{"run_id": f"run-{n}", "label": name} for n, name in enumerate(names)]
+    frame = rows(*repeat(3, speaker_position="rejects"), {})
+    payloads = [
+        {
+            "runs": entries,
+            "model": {
+                **usage.model_block({"model": "m"}, entry["run_id"], "f" * 64, frame, 4),
+                "label": entry["label"],
+            },
+            "referents": [{"id": "rwanda_1994", "occurrences": 4}],
+            "minimum_occurrences": 20,
+            "position_by_actor": usage.position_rows(frame, ["France"]),
+            "agreement": usage_comparison.agreement_block(
+                [("run-0", frame), ("run-1", frame)]
+            ),
+            "gold": gold_estimates.gold_block(
+                annotations(), frame, sample_size=4, unique_occurrences=4
+            ),
+        }
+        for entry in entries
+    ]
+    text = usage_note.build(payloads, [usage.funnel(frame)] * 2)
+    assert "| Step | Mistral 5 Flash | Gemma 4 31B |" in text
+    assert "| Referent | Mistral 5 Flash | Gemma 4 31B |" in text
+    assert "No model is the reference for the others." in text
+    for word in ("second opinion", "published run", "comparison run"):
+        assert word not in text
 
 
 def test_model_runs_pointers_reads_multiple_lines_and_comments(tmp_path: Path) -> None:
     from lib import model_runs
 
-    pointer_file = tmp_path / "comparison_run.txt"
+    pointer_file = tmp_path / "published_runs.txt"
     pointer_file.write_text(
-        "# comparison instruments\n2026-11-03-gemma4\n\n2026-12-18-mistral5-flash # batch\n2026-11-03-gemma4\n",
+        "# the runs shown\n2026-11-03-gemma4\n\n2026-12-18-mistral5-flash # batch\n2026-11-03-gemma4\n",
         encoding="utf-8",
     )
     assert model_runs.pointers(pointer_file) == [

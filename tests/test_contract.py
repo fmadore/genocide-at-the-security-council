@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 
-import pandas as pd
 from lib import contract, usage_comparison
 from lib.paths import CONTRACT
 
@@ -234,25 +233,28 @@ class TestCommittedContract:
         without = [name for name, shape in promised.items() if "meta" not in shape]
         assert without == []
 
-    def test_the_empty_second_opinion_fits_the_shape_declared_from_a_full_one(self):
-        """Both states of the comparison block satisfy one contract.
+    def test_one_published_model_fits_the_shape_declared_from_several(self):
+        """The `agreement` block satisfies one contract however many runs it covers.
 
-        `15_usage.py` writes the block whether or not a comparison run was
-        selected, and the committed shape is regenerated from the synthetic pair,
-        where one was. The empty block is therefore the state the contract is
-        never generated from and the state any build without a second opinion is
-        in — `model_annotations/genocide/comparison_run.txt` empty — so the one
-        leaf that differs between them, `function_jaccard`, is declared as
-        `float|null` by hand. Regenerating the contract from a computed payload
-        narrows it back to `float`, and the next build against the ordinary state
-        would be refused for a change nobody made. This is what says so first.
+        The committed shape is regenerated from a payload with several, and the
+        block is empty with one. Its statistics are null where they are not
+        defined, so `float|null` is declared by hand where every pair happens
+        to have a value: regenerating narrows it back, and this says so first.
         """
-        promised = json.loads(CONTRACT.read_text(encoding="utf-8"))
-        empty = contract.skeleton(usage_comparison.comparison_block(pd.DataFrame(), []))
-        assert (
-            list(contract.differences(promised["usage/usage.json"]["comparison"], empty))
-            == []
-        )
+        promised = json.loads(CONTRACT.read_text(encoding="utf-8"))["usage/usage.json"]
+        empty = contract.skeleton(usage_comparison.agreement_block([]))
+        assert list(contract.differences(promised["agreement"], empty)) == []
+        pair = contract.skeleton(usage_comparison.pair_block([], []))
+        assert list(contract.differences(promised["agreement"]["pairs"][0], pair)) == []
+
+    def test_every_run_is_held_to_the_one_declared_shape(self, tmp_path):
+        """Only the default's artefacts are declared; the others are the same code's."""
+        for folder, value in (("usage", 1), ("usage/runs/other", "one")):
+            (tmp_path / folder).mkdir(parents=True)
+            (tmp_path / folder / "usage.json").write_text(json.dumps({"n": value}))
+        problems, _ = contract.check(tmp_path, {"usage/usage.json": {"n": "int"}})
+        assert len(problems) == 1
+        assert problems[0].startswith("usage/runs/other/usage.json")
 
     def test_a_payload_matching_the_contract_reports_nothing(self, tmp_path):
         """The round trip, on a payload built for the purpose.
@@ -306,5 +308,6 @@ def test_the_wilson_bounds_share_the_rate_shape_everywhere() -> None:
             for value in node:
                 walk(value, f"{path}[]")
 
-    walk(promised, "")
+    # The calendar shades months and draws no band, so its months carry no bounds.
+    walk({name: shape for name, shape in promised.items() if name != "series/monthly.json"}, "")
     assert mismatched == []

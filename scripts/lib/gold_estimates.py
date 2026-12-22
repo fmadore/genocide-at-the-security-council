@@ -13,7 +13,7 @@ tested on constructed rows, by a machine with no corpus and no run.
 from __future__ import annotations
 
 import math
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from typing import Any, Final
 
 import numpy as np
@@ -620,6 +620,30 @@ def weighted_accuracy(
     return out
 
 
+def model_scores(
+    annotations: pd.DataFrame,
+    runs: Sequence[tuple[str, pd.DataFrame]],
+    design: pd.DataFrame | None = None,
+    candidates: pd.DataFrame | None = None,
+) -> list[dict[str, object]]:
+    """Every published run against the human reference, one entry a run.
+
+    The same computation for each, so that no model's score is the one the
+    others are read beside. The tables are empty until something is coded.
+    """
+    return [
+        {
+            "run_id": run_id,
+            "fields": model_vs_human(annotations, rows),
+            "function_jaccard": function_jaccard(annotations, rows),
+            "weighted_accuracy": (
+                [] if design is None else weighted_accuracy(annotations, rows, design, candidates)
+            ),
+        }
+        for run_id, rows in runs
+    ]
+
+
 def corrected_shares(
     annotations: pd.DataFrame,
     model: pd.DataFrame,
@@ -693,7 +717,7 @@ def gold_block(
     *,
     sample_size: int,
     unique_occurrences: int,
-    comparison: pd.DataFrame | None = None,
+    runs: Sequence[tuple[str, pd.DataFrame]] = (),
     candidates: pd.DataFrame | None = None,
     design: pd.DataFrame | None = None,
 ) -> dict[str, object]:
@@ -705,11 +729,11 @@ def gold_block(
     until they can be computed, so a consumer renders "not yet" from an empty
     array rather than from a null it has to special-case.
 
-    `comparison`, when given, is a second run's rows, scored against the same
-    human reference by the same computation. Two models scored against one gold
-    sample is the only place in this artefact where the word "accuracy" is
-    defensible about either of them: everything the `comparison` block reports is
-    the two models against each other, which measures neither.
+    `model` is the run this artefact shows, whose shares are corrected; `runs`
+    is every published run by id, each scored against the same human reference
+    by :func:`model_scores`. That is the only place in the artefact where the
+    word "accuracy" is defensible about any of them: the `agreement` block is
+    the models against each other, which measures none.
     """
     coded = nonempty(annotations)
     identifiers = (
@@ -740,13 +764,7 @@ def gold_block(
         "frames": [] if candidates is None else frame_rows(candidates, annotations),
         "human_agreement": human_agreement(annotations),
         "human_function": human_function_agreement(annotations),
-        "model_vs_human": model_vs_human(annotations, model),
-        "model_vs_human_comparison": (
-            [] if comparison is None else model_vs_human(annotations, comparison)
-        ),
-        "weighted_accuracy": (
-            [] if design is None else weighted_accuracy(annotations, model, design, candidates)
-        ),
+        "model_scores": model_scores(annotations, runs, design, candidates),
         "corrected_shares": (
             [] if design is None else corrected_shares(annotations, model, design, candidates)
         ),
@@ -762,9 +780,7 @@ def gold_block(
 PRIOR_REVIEW_FIGURES: Final[tuple[str, ...]] = (
     "human_agreement",
     "human_function",
-    "model_vs_human",
-    "model_vs_human_comparison",
-    "weighted_accuracy",
+    "model_scores",
     "corrected_shares",
 )
 
@@ -782,7 +798,7 @@ def without_prior_review(
     model: pd.DataFrame,
     *,
     reviewed: Collection[str],
-    comparison: pd.DataFrame | None = None,
+    runs: Sequence[tuple[str, pd.DataFrame]] = (),
     design: pd.DataFrame | None = None,
     candidates: pd.DataFrame | None = None,
 ) -> dict[str, object]:
@@ -799,8 +815,7 @@ def without_prior_review(
 
     The same functions over the same rows less the flagged occurrences', so the
     two readings differ by the rows and never by the arithmetic. The figures
-    are :data:`PRIOR_REVIEW_FIGURES` and the `function` Jaccard the note
-    reports; each comes back empty, in :func:`gold_block`'s idiom, until there
+    are :data:`PRIOR_REVIEW_FIGURES`; each comes back empty, in :func:`gold_block`'s idiom, until there
     is something to compute. `reviewed` counts the flagged occurrences handed
     in, and `coded` and `flagged_coded` the coded occurrences and how many of
     them were reviewed, which is how far apart the two readings can be.
@@ -815,15 +830,8 @@ def without_prior_review(
         "flagged_coded": len(identifiers & flagged),
         "human_agreement": human_agreement(kept),
         "human_function": human_function_agreement(kept),
-        "model_vs_human": model_vs_human(kept, model),
-        "model_vs_human_comparison": (
-            [] if comparison is None else model_vs_human(kept, comparison)
-        ),
-        "weighted_accuracy": (
-            [] if design is None else weighted_accuracy(kept, model, design, candidates)
-        ),
+        "model_scores": model_scores(kept, runs, design, candidates),
         "corrected_shares": (
             [] if design is None else corrected_shares(kept, model, design, candidates)
         ),
-        "function_jaccard": function_jaccard(kept, model),
     }

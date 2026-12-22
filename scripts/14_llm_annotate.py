@@ -57,7 +57,7 @@ STORE = model_runs.STORE
 PROMPT = model_runs.PROMPT
 RUNS = model_runs.RUNS
 SMOKE_RUNS = model_runs.SMOKE_RUNS
-CURRENT_RUN = model_runs.CURRENT_RUN
+PUBLISHED_RUNS = model_runs.PUBLISHED_RUNS
 REFERENTS = model_runs.REFERENTS
 
 #: Raw API bodies, for debugging one run rather than for citing it. Under
@@ -1236,7 +1236,7 @@ def _run(args: argparse.Namespace) -> None:
     )
     if manifest["status"] == "complete":
         console.info(
-            f"commit {rel(directory)}, then put {args.run_id} in {rel(CURRENT_RUN)} to publish it"
+            f"commit {rel(directory)}, then add {args.run_id} to {rel(PUBLISHED_RUNS)} to publish it"
         )
     else:
         console.info(f"resume with --run-id {args.run_id} and the same model settings")

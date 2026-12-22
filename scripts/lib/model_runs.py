@@ -31,15 +31,17 @@ PROMPT = STORE / "PROMPT.md"
 #: every gold frame; written by `tools/map_prompt_examples.py`.
 PROMPT_EXAMPLES = STORE / "prompt_examples.csv"
 RUNS = STORE / "runs"
-#: The run the dashboard publishes, the counter-instrument read against it,
-#: and the one run allowed to publish with a coverage gap. One run id each, or
-#: empty; committed and changed as reviewed diffs.
-CURRENT_RUN = STORE / "current_run.txt"
-COMPARISON_RUN = STORE / "comparison_run.txt"
+#: The runs the dashboard shows, one id a line, the default first, and the one
+#: run allowed to be that default with a coverage gap. Committed, and changed as
+#: reviewed diffs. The order says which run a page opens on and nothing else:
+#: no run is the reference the others are read against.
+PUBLISHED_RUNS = STORE / "published_runs.txt"
 ALLOW_PARTIAL_RUN = STORE / "allow_partial_run.txt"
-#: The second run 13 cuts the gold sample's disagreement frame from, or empty for
-#: the frame cut from `CURRENT_RUN` alone. Kept apart from `COMPARISON_RUN` so
-#: that publishing a second opinion does not redraw the sample under the coders.
+#: The run 13 cuts the gold sample's model-stratified frame from, and the second
+#: run it cuts the disagreement frame from, or empty for no such frame. Kept
+#: apart from `PUBLISHED_RUNS` so that changing the site's default, or adding a
+#: model to it, does not redraw the sample under the coders.
+GOLD_RUN = STORE / "gold_run.txt"
 GOLD_COMPARISON_RUN = STORE / "gold_comparison_run.txt"
 #: Run rows asked about the v5.0 corpus, carried to v6.0: re-pointed at the
 #: same passage where its text did not change, dropped where it did. Written by
@@ -68,6 +70,19 @@ GOLD_DESIGN = INTERIM / "genocide_gold_design.csv"
 GOLD_PACKET = INTERIM / "genocide_gold_packet.csv"
 
 
+#: What a reader is shown for a model id. An id not listed shows its last part,
+#: so publishing a new model needs no edit here to work.
+MODEL_LABELS = {
+    "mistral-5-0-flash": "Mistral 5 Flash",
+    "google/gemma-4-31B-it": "Gemma 4 31B",
+    "Qwen/Qwen3.8-27B": "Qwen 3.8 27B",
+}
+
+
+def model_label(model: str) -> str:
+    return MODEL_LABELS.get(model, model.rsplit("/", 1)[-1])
+
+
 def pointers(path: Path) -> list[str]:
     """All run ids a pointer file names (one per line, ignoring blanks and `#` comments)."""
     if not path.is_file():
@@ -84,6 +99,11 @@ def pointer(path: Path) -> str:
     """The first run id a pointer file names, or the empty string."""
     ids = pointers(path)
     return ids[0] if ids else ""
+
+
+def published() -> list[str]:
+    """The run ids the site shows, the default first."""
+    return pointers(PUBLISHED_RUNS)
 
 
 def partial_allowed(run_id: str) -> bool:

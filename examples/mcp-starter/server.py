@@ -72,9 +72,15 @@ def get_speech(speech_id: str) -> str:
 
 
 @mcp.tool()
-def get_model_labels(identifier: str) -> str:
-    """Fetch unvalidated experimental LLM labels (Qwen3.8 + Gemma 4 disagreements) for one genocide occurrence."""
-    result = data.get_model_labels(identifier)
+def list_models() -> str:
+    """List the published LLM runs. The first is the site's default, not an authority."""
+    return json.dumps(data.list_models(), ensure_ascii=False, indent=2)
+
+
+@mcp.tool()
+def get_model_labels(identifier: str, run_id: str | None = None) -> str:
+    """Fetch unvalidated LLM labels for one genocide occurrence, with every published model's reading."""
+    result = data.get_model_labels(identifier, run_id)
     return json.dumps(result, ensure_ascii=False, indent=2)
 
 

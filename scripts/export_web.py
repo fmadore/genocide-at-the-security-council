@@ -129,9 +129,10 @@ FILE_BUDGETS: list[tuple[str, int]] = [
     ("kwic/*.json", 14_500_000),  # 10,757,221: impunity
     ("semantic/neighbours/*", 250_000),  # 187,240
     ("semantic/*", 12_000_000),  # 8,934,933: map.json
-    ("usage/occurrences.json", 11_000_000),  # 9,900,000: 8,611 occurrences + per-model alts (Gemma 4 31B, Mistral 5 Flash)
-    ("usage/referents.json", 375_000),  # 271,258
-    ("usage/*", 1_200_000),  # 866,653: usage.json
+    # One of each per published run; a page fetches the run its reader chose.
+    ("usage/*occurrences.json", 13_250_000),  # 9,961,000: Mistral 5 Flash's rows
+    ("usage/*referents.json", 375_000),  # 272,900
+    ("usage/*usage.json", 1_050_000),  # 771,000
     ("actor_year/*", 6_250_000),  # 4,594,895: actor_year.csv
     ("meetings.json", 4_250_000),  # 3,144,792
     ("countries/*", 3_000_000),  # 2,242,639: speaker_keyness.json
@@ -174,9 +175,10 @@ def copy_part(sources: Sequence[Path], name: str, *, root: Path | None = None) -
                 ignore=shutil.ignore_patterns(*NOT_SHIPPED.get(name, ())),
             )
         if name == "usage":
-            artifacts.atomic_write_json(
-                staged / PLACEMENTS, placements(sources[0] / "occurrences.json")
-            )
+            # One map a run: the filter follows the model the reader has chosen.
+            for rows in sorted(sources[0].rglob("occurrences.json")):
+                folder = staged / rows.parent.relative_to(sources[0])
+                artifacts.atomic_write_json(folder / PLACEMENTS, placements(rows))
         if name == "semantic":
             # The geometry is the release's; the colours are this corpus's.
             display = semantic_release.rebind(
@@ -193,19 +195,23 @@ def placements(source: Path) -> dict[str, object]:
     """The occurrence → referent map, with provenance naming the rows it was cut from.
 
     An occurrence the run left unplaced is not in the map, which is what makes a
-    referent filter keep none of them.
+    referent filter keep none of them. `runs` is copied from the `usage.json`
+    beside the rows, so a view that filters by referent can offer the other
+    models without fetching the aggregate.
     """
     document = artifacts.read_json(source)
     if not isinstance(document, dict):
         console.fail(f"{rel(source)} is not an object")
     rows, origin = document["occurrences"], document["meta"]
+    aggregate = artifacts.read_json(source.with_name("usage.json"))
     return {
         "meta": artifacts.provenance(
             ROOT,
             "export_web.py",
-            inputs=[source],
+            inputs=[source, source.with_name("usage.json")],
             extra={key: origin[key] for key in PLACEMENT_META if key in origin},
         ),
+        "runs": aggregate["runs"],  # type: ignore[index]
         "placements": {row["id"]: row["referent"] for row in rows if row["referent"]},
     }
 

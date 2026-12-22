@@ -69,6 +69,6 @@ UNSC_DATA_DIR=./web/static/data uv run --with "mcp>=2.3.0,<3" python examples/mc
 This starter intentionally exposes only the core surface so students and researchers can extend and audit it:
 
 - Add delegation tools over `data/countries/countries.json`, `data/countries/speaker_keyness.json`, and `data/actor_year/actor_year.csv`.
-- Add a model-disagreement audit tool that filters `data/usage/occurrences.json` for rows where `contested` is non-empty (Qwen3.8 vs Gemma 4) and fetches the full speech for close reading.
+- Add a model-disagreement audit tool that filters `data/usage/occurrences.json` for rows where `contested` is non-empty (the published models differ) and fetches the full speech for close reading.
 - Build a local SQLite FTS5 index over `data/kwic/genocide.json` or a subset of `data/speeches/*.json.gz` for full-text search across debates.
 - Pair new tools with updates to `SKILL.md` and evaluate how the agent handles withheld rates, translation caveats, and unvalidated labels.

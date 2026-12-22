@@ -103,14 +103,33 @@ def _build_fixture_data(root: Path) -> Path:
         ],
     }
     meeting_path.write_bytes(gzip.compress(json.dumps(meeting_payload).encode("utf-8")))
+    runs = [
+        {"run_id": "run-a", "label": "Model A", "path": "", "occurrences_annotated": 1},
+        {"run_id": "run-b", "label": "Model B", "path": "runs/run-b/", "occurrences_annotated": 1},
+        {"run_id": "run-c", "label": "Model C", "path": "runs/run-c/", "occurrences_annotated": 1},
+    ]
+    _write_json(root / "usage" / "usage.json", {"runs": runs})
+    _write_json(
+        root / "usage" / "runs" / "run-b" / "occurrences.json",
+        {
+            "meta": {},
+            "occurrences": [
+                {
+                    "id": "SC03377-01-004#1",
+                    "speaker_position": "reports_without_position",
+                    "contested": ["speaker_position"],
+                    "alts": {
+                        "run-a": {"speaker_position": "asserts"},
+                        "run-c": {"speaker_position": "asserts"},
+                    },
+                }
+            ],
+        },
+    )
     _write_json(
         root / "usage" / "occurrences.json",
         {
-            "meta": {
-                "run_id": "2026-11-03-qwen-131k",
-                "model": "Qwen/Qwen3.8-27B",
-                "comparison_run": "2026-11-03-gemma4",
-            },
+            "meta": {"run_id": "run-a"},
             "occurrences": [
                 {
                     "id": "SC03377-01-004#1",
@@ -120,7 +139,7 @@ def _build_fixture_data(root: Path) -> Path:
                     "speaker_position": "asserts",
                     "evidence_valid": True,
                     "contested": ["speaker_position"],
-                    "alt": {"speaker_position": "reports_without_position"},
+                    "alts": {"run-b": {"speaker_position": "reports_without_position"}},
                 }
             ],
         },
@@ -167,6 +186,41 @@ def test_local_client_queries_and_epistemic_labels(tmp_path: Path) -> None:
     assert labels["validated"] is False
     assert "UNVALIDATED" in labels["warning"]
     assert labels["labels"]["contested"] == ["speaker_position"]
+    assert labels["model"] == "Model A"
+    assert [entry["model"] for entry in labels["other_models"]] == ["Model B", "Model C"]
+    assert labels["other_models"][0]["reading"] == {
+        "speaker_position": "reports_without_position"
+    }
+    assert "the same" in labels["other_models"][1]["reading"]
+    # Any published run can be the one asked for, and an unknown one says which can.
+    other = client.get_model_labels("SC03377-01-004#1", run_id="run-b")
+    assert (other["model"], other["labels"]["speaker_position"]) == (
+        "Model B",
+        "reports_without_position",
+    )
+    with pytest.raises(KeyError, match="run-c"):
+        client.get_model_labels("SC03377-01-004#1", run_id="nope")
+
+
+def test_the_cache_never_mixes_two_releases(tmp_path: Path, monkeypatch) -> None:
+    mod = _load_client_module()
+    site = {"data/manifest.json": b"one", "data/scopes.json": b"[1]"}
+    fetched: list[str] = []
+
+    def fetch(self, clean: str) -> bytes:
+        fetched.append(clean)
+        return site[clean]
+
+    monkeypatch.setattr(mod.UnscDataClient, "_fetch", fetch)
+    monkeypatch.delenv("UNSC_DATA_DIR", raising=False)
+
+    def read() -> object:
+        return mod.UnscDataClient(cache_dir=tmp_path).read_json("data/scopes.json")
+
+    assert (read(), read()) == ([1], [1])
+    assert fetched.count("data/scopes.json") == 1
+    site |= {"data/manifest.json": b"two", "data/scopes.json": b"[2]"}
+    assert read() == [2]
 
 
 def test_starter_skill_file_has_valid_frontmatter() -> None:

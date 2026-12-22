@@ -46,9 +46,9 @@ Three properties it is built for:
   other's work.
 
 The disagreement frame reads `model_annotations/genocide/` — the run named in
-`current_run.txt` and the second run named in `gold_comparison_run.txt` — and
+`gold_run.txt` and the second run named in `gold_comparison_run.txt` — and
 reads nothing else from them. That second pointer is the sample's own, apart
-from the `comparison_run.txt` the usage view reads, so that publishing a second
+from the `published_runs.txt` the usage view reads, so that publishing a second
 opinion on the site does not redraw the sample under the coders (decided by FM,
 11 October 2026). **A model label is a sampling stratum here in
 exactly the sense the cue is**: it says this occurrence is worth a coder's time,
@@ -160,8 +160,8 @@ REFERENTS = model_runs.REFERENTS
 
 #: The committed model runs the second frame is cut from, named the way
 #: `15_usage.py` names them: one file holding one run id, or empty. The second
-#: is the sample's own pointer, not the usage view's `comparison_run.txt`.
-CURRENT_RUN = model_runs.CURRENT_RUN
+#: is the sample's own pointer, not the usage view's `published_runs.txt`.
+GOLD_RUN = model_runs.GOLD_RUN
 GOLD_COMPARISON_RUN = model_runs.GOLD_COMPARISON_RUN
 RUNS = model_runs.RUNS
 
@@ -207,7 +207,7 @@ def stratify(
     after `data/` is rebuilt: the disagreement frame is then empty, the
     probability and coverage frames are unaffected, and the note says as much.
     """
-    published_id, comparison_id = named_run(CURRENT_RUN), named_run(GOLD_COMPARISON_RUN)
+    published_id, comparison_id = named_run(GOLD_RUN), named_run(GOLD_COMPARISON_RUN)
     published, comparison = read_run(published_id), read_run(comparison_id)
     population = set(candidates["occurrence_id"].astype(str))
     candidates.attrs["model_overlap"] = {
@@ -283,7 +283,7 @@ def stratum_rows(
     drawn = sample.loc[sample["sampling_frame"] == third]
     if drawn.empty:
         return [
-            "No committed run, so no third frame. `current_run.txt` names the run the",
+            "No committed run, so no third frame. `gold_run.txt` names the run the",
             "model-stratified frame is cut from, and `gold_comparison_run.txt` the second",
             "run the disagreement frame needs beside it.",
         ]
@@ -557,7 +557,7 @@ def run(probability: int, coverage: int, seed: int) -> None:
     manifest = artifacts.provenance(
         ROOT,
         "13_gold_sample.py",
-        inputs=[SPEECHES_NORM, CURRENT_RUN, GOLD_COMPARISON_RUN,
+        inputs=[SPEECHES_NORM, GOLD_RUN, GOLD_COMPARISON_RUN,
                 *(path for name in (published_run, comparison_run) if name
                   for path in model_runs.files(RUNS / name))],
         configs=[LEXICON, GOLD_ANNOTATIONS, REFERENTS, PROMPT_EXAMPLES, PRIOR_REVIEW,

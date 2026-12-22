@@ -35,7 +35,7 @@ from .paths import LEXICON, rel
 TERM = model_runs.TERM
 PROMPT = model_runs.PROMPT
 REFERENTS = model_runs.REFERENTS
-COMPARISON_RUN = model_runs.COMPARISON_RUN
+PUBLISHED_RUNS = model_runs.PUBLISHED_RUNS
 
 
 def refuse_stale_lexicon(
@@ -303,50 +303,48 @@ def resolve_prompt(
     return pack
 
 
-def refuse_other_prompt(manifest: dict[str, object], digest: str) -> None:
-    """A second opinion is a second model, not a second questionnaire.
+def refuse_other_prompt(manifest: dict[str, object], digest: str, *, what: str = "a run") -> None:
+    """Published runs are different models, not different questionnaires.
 
-    The comparison run must have been made from the same prompt bytes as the
-    published one. If it was not, every disagreement between the two confounds
-    the instrument with the questionnaire — the models were asked different
-    questions — and no arithmetic downstream can say which difference produced
-    which disagreement. There is nothing to repair here: the comparison is either
-    of the same question or it is not a comparison.
+    Every run a page can be switched between must have been made from the same
+    prompt bytes. If one was not, each disagreement confounds the instrument
+    with the questionnaire — the models were asked different questions — and no
+    arithmetic downstream can say which difference produced which disagreement.
 
     The archive does not loosen this. It lets a v1 run and a v2 run each be
     published, one aggregation at a time, under the wording each was made with;
-    it does not let one be laid over the other and the difference called an
-    instrument effect. So this compares against the digest
-    :func:`resolve_prompt` returned for the published run, which is that run's
-    own and not the file's.
+    it does not let one be laid over the other. So this compares against the
+    digest :func:`resolve_prompt` returned for the first run published.
     """
     recorded = str(manifest.get("prompt_sha256", ""))
     if recorded != digest:
         raise console.Refusal(
-            "the comparison run was made with a different prompt",
+            f"{what} was made with a different prompt",
             [
-                f"the comparison run records {recorded[:12] or '(none)'}..., "
-                f"the published run was made with {digest[:12]}...",
+                f"it records {recorded[:12] or '(none)'}..., "
+                f"the default run was made with {digest[:12]}...",
                 "agreement across two prompts measures the questionnaire and the model "
                 "at once and cannot separate them",
-                "annotate the comparison run against this prompt, or select a comparison "
-                "run that was",
+                f"annotate again against this prompt, or take it out of {rel(PUBLISHED_RUNS)}",
             ],
         )
 
 
-def refuse_self_comparison(published: Path, comparison: Path) -> None:
+def refuse_repeated_run(directories: Sequence[Path]) -> None:
     """A run compared against itself agrees everywhere and measures nothing."""
-    if published.resolve() == comparison.resolve():
-        raise console.Refusal(
-            "the comparison run is the published run",
-            [
-                f"both point at {rel(published)}",
-                "a run agrees with itself on every field of every occurrence, which is "
-                "arithmetic rather than a finding",
-                f"name a different run in {rel(COMPARISON_RUN)}, or empty it",
-            ],
-        )
+    seen: set[Path] = set()
+    for directory in directories:
+        if directory.resolve() in seen:
+            raise console.Refusal(
+                "one run is selected twice",
+                [
+                    f"{rel(directory)} is named more than once",
+                    "a run agrees with itself on every field of every occurrence, which is "
+                    "arithmetic rather than a finding",
+                    f"name each run once in {rel(PUBLISHED_RUNS)}",
+                ],
+            )
+        seen.add(directory.resolve())
 
 
 def row_problems(

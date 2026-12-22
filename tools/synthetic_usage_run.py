@@ -7,15 +7,15 @@ and `0000-00-00-synthetic-comparison`, attributed to models called
 values for a real run: run ids are dates and the model field records an exact API
 model id. `15_usage.py` will aggregate them happily, and the artefacts it
 produces are a shape and not a finding. Never put either run id in
-`model_annotations/genocide/current_run.txt` or `comparison_run.txt`, and never
-read a number out of the `usage.json` built from them.
+`model_annotations/genocide/published_runs.txt`, and never read a number out of
+the `usage.json` built from them.
 
-The second run is the **counter-instrument** the comparison block is declared
-from: the same occurrences and the same prompt hash, a different model id, and
+The second run is the **other model** the agreement block is declared from: the
+same occurrences and the same prompt hash, a different model id, and
 labels that are the first run's with some decisions deterministically redrawn, so
 that every compared field carries both agreements and disagreements. It also
-omits a small share of the occurrences outright, because a comparison run may
-legitimately cover less of the corpus than the published one and the artefact has
+omits a small share of the occurrences outright, because a run may
+legitimately cover less of the corpus than the default and the artefact has
 to have a shape for that.
 
 Two things it is for:
@@ -47,7 +47,7 @@ the naming above is trying to prevent.
 
     python tools/synthetic_usage_run.py
     python scripts/15_usage.py --run-dir data/interim/synthetic_run \
-        --comparison-run-dir data/interim/synthetic_run_comparison
+        --run-dir data/interim/synthetic_run_comparison
 
 Requires an x64 Python 3.12 — pyarrow publishes no 32-bit wheel.
 """
@@ -763,11 +763,11 @@ def build(limit: int | None) -> None:
     console.warn(
         f"both runs are fabricated: {RUN_ID} / {MODEL} and {COMPARISON_RUN_ID} / "
         f"{COMPARISON_MODEL}. Never put either in model_annotations/genocide/"
-        "current_run.txt or comparison_run.txt."
+        "published_runs.txt."
     )
     console.info(
         f"aggregate them with: python scripts/15_usage.py --run-dir {rel(OUTPUT)} "
-        f"--comparison-run-dir {rel(COMPARISON_OUTPUT)}"
+        f"--run-dir {rel(COMPARISON_OUTPUT)}"
     )
 
 

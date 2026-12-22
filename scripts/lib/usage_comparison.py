@@ -1,38 +1,43 @@
-"""A second model run read against the published one.
+"""How far the published model runs agree, with none of them as the reference.
 
-**A second opinion is not a second measurement.** A comparison run is a different
-model answering the same questionnaire about the same occurrences, and the
-functions that read one are counted over the *overlap* — the occurrences both
-runs reached — on raw labels with no eligibility filter, because the verdict the
-filter is cut from is itself one of the things being compared. Where two models
-agree, what has been measured is the stability of a label across instruments; the
-human gold sample, in `lib.gold_estimates`, stays the only calibration.
+**A second reading is not a second measurement.** The runs are different models
+answering one questionnaire about the same occurrences. Everything here is
+counted over an *overlap* — the occurrences both runs of a pair reached, or all
+of them — on raw labels with no eligibility filter, because the verdict that
+filter is cut from is itself one of the things being compared. Where models
+agree, what has been measured is the stability of a label across instruments;
+the human gold sample, in `lib.gold_estimates`, stays the only calibration.
+
+Every figure is symmetric: swapping the two runs of a pair changes nothing but
+the order their counts are written in.
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
+from itertools import combinations
 from typing import Final
 
 import pandas as pd
 
 from .agreement import (
+    CLASS_SUPPORT_FLOOR,
     FIELD_CATEGORIES,
     SINGLE_LABEL_FIELDS,
     _multi,
+    _round,
     _text,
     chance_corrected,
     jaccard,
     krippendorff_alpha_masi,
-    per_class,
     per_label_kappa,
 )
 
-#: Every field a second opinion is compared on, in the order `lib.llm` writes
-#: them into a row and :func:`contested_rows` lists them. The single-label
-#: fields plus `function`, which is here because a reader looking at a
-#: disagreement wants all six labels and not the ones a statistic happens to be
-#: defined on.
+#: Every field the runs are compared on, in the order `lib.llm` writes them
+#: into a row and :func:`contested_rows` lists them. The single-label fields
+#: plus `function`, which is here because a reader looking at a disagreement
+#: wants all six labels and not the ones a statistic happens to be defined on.
 COMPARED_FIELDS: Final[tuple[str, ...]] = (
     "verdict",
     "quotation",
@@ -46,41 +51,47 @@ COMPARED_FIELDS: Final[tuple[str, ...]] = (
 #: therefore the one compared as a set rather than as a string.
 MULTI_LABEL_FIELD: Final = "function"
 
-
-# --- The second opinion ------------------------------------------------------
-
-
-def _records(
-    rows: pd.DataFrame | Sequence[Mapping[str, object]],
-) -> list[Mapping[str, object]]:
-    """Either shape a run arrives in, as a list of mappings.
-
-    The published run reaches this module as a frame joined to the corpus and a
-    comparison run as the list of dicts `lib.model_runs.read_rows` returns.
-    Neither is converted into the other: five string columns is all a comparison
-    reads, and building a frame around 6,092 raw rows to read them would copy
-    the run for nothing.
-    """
-    if isinstance(rows, pd.DataFrame):
-        return [] if rows.empty else rows.to_dict(orient="records")
-    return list(rows)
+#: Occurrences a model must have been asked about twice before its agreement with
+#: itself is published. At 200 the 95% interval of an agreement of 80% is about
+#: 5.5 points either way, narrower than the gaps between two models it would be
+#: laid beside; at 63, all that has been asked twice, it is ten.
+RETEST_MINIMUM: Final = 200
 
 
-def _compared(
-    rows: pd.DataFrame | Sequence[Mapping[str, object]],
-) -> dict[str, dict[str, str]]:
-    """One run's compared labels, normalised, keyed by occurrence identity.
+# --- One run's labels --------------------------------------------------------
+
+
+class Labels(dict[str, dict[str, str]]):
+    """One run's compared labels, normalised once, keyed by occurrence identity."""
+
+
+type Rows = pd.DataFrame | Sequence[Mapping[str, object]] | Labels
+
+
+def labels(rows: Rows) -> Labels:
+    """A run in the form every function here compares, whichever shape it arrives in.
 
     Keyed on `occurrence_id` — the identity `lib.occurrences` builds over the
     span and the digest of the speech body — so two runs can only be compared
     where they read the same text. A row carrying no identity is dropped rather
-    than compared against whatever else the blank key collides with.
+    than compared against whatever else the blank key collides with. A run
+    already normalised is returned as it is, so a caller comparing it several
+    times normalises it once.
     """
-    return {
-        identifier: {field: _text(row.get(field)) for field in COMPARED_FIELDS}
-        for row in _records(rows)
-        if (identifier := _text(row.get("occurrence_id")))
-    }
+    if isinstance(rows, Labels):
+        return rows
+    records = (
+        ([] if rows.empty else rows.to_dict(orient="records"))
+        if isinstance(rows, pd.DataFrame)
+        else rows
+    )
+    return Labels(
+        {
+            identifier: {field: _text(row.get(field)) for field in COMPARED_FIELDS}
+            for row in records
+            if (identifier := _text(row.get("occurrence_id")))
+        }
+    )
 
 
 def _same(field: str, left: str, right: str) -> bool:
@@ -98,416 +109,314 @@ def _same(field: str, left: str, right: str) -> bool:
     return left == right
 
 
-def comparison_overlap(
-    published: pd.DataFrame | Sequence[Mapping[str, object]],
-    comparison: pd.DataFrame | Sequence[Mapping[str, object]],
-) -> list[str]:
+def _differing(left: Mapping[str, str], right: Mapping[str, str]) -> list[str]:
+    """The fields two readings of one occurrence differ on, in :data:`COMPARED_FIELDS` order."""
+    return [field for field in COMPARED_FIELDS if not _same(field, left[field], right[field])]
+
+
+# --- Two runs ----------------------------------------------------------------
+
+
+def overlap(left: Rows, right: Rows) -> list[str]:
     """The occurrences both runs annotated, sorted by identity.
 
-    Everything a comparison reports is counted over this set and over nothing
-    else. Two runs that reached different parts of the corpus have nothing to
-    disagree about there, and counting an absence as a disagreement would make
-    the run that stopped early look like the more contested one.
-
-    **No eligibility filter.** Everywhere else in this module a discourse label
-    is counted only when the verdict was `true_positive` and the evidence was
-    located. Here the verdict is one of the things being compared, and the
-    occurrence one model called a true positive while the other refused the match
-    outright is precisely the disagreement worth reading; filtering on either
-    run's verdict would drop it.
+    Everything a pair reports is counted over this set and over nothing else.
+    Two runs that reached different parts of the corpus have nothing to disagree
+    about there, and counting an absence as a disagreement would make the run
+    that stopped early look like the more contested one.
     """
-    first, second = _compared(published), _compared(comparison)
-    return sorted(set(first) & set(second))
+    first, second = labels(left), labels(right)
+    return sorted(first.keys() & second.keys())
 
 
-def comparison_fields(
-    published: pd.DataFrame | Sequence[Mapping[str, object]],
-    comparison: pd.DataFrame | Sequence[Mapping[str, object]],
-) -> list[dict[str, object]]:
+def field_agreement(left: Rows, right: Rows) -> list[dict[str, object]]:
     """Per single-label field: how far the two runs agree over the overlap.
 
     `observed`, `kappa`, `pabak` and `minority_share` are the statistics
-    :func:`human_agreement` reports between the two human coders, computed by
+    `gold_estimates.human_agreement` reports between the two human coders, by
     the same :func:`chance_corrected` and withheld on the same rule, so that the
     two tables can be read against each other. `contested` is the count of
-    overlapping occurrences the two runs label differently, which is the number
-    a reader can go and look at.
-
-    `function` is absent: kappa is not defined on a multi-label field, and the
-    overlap on it is reported by :func:`comparison_function_jaccard` instead. An
-    empty list where the two runs overlap nowhere, as `human_agreement` returns
-    one where no occurrence has been coded twice.
+    occurrences the two runs label differently, which a reader can go and look
+    at. `function` is absent: kappa is not defined on a multi-label field.
     """
-    first, second = _compared(published), _compared(comparison)
-    shared = sorted(set(first) & set(second))
+    first, second = labels(left), labels(right)
+    shared = overlap(first, second)
     if not shared:
         return []
     out: list[dict[str, object]] = []
     for field in SINGLE_LABEL_FIELDS:
-        left = [first[key][field] for key in shared]
-        right = [second[key][field] for key in shared]
+        a = [first[key][field] for key in shared]
+        b = [second[key][field] for key in shared]
         out.append(
             {
                 "field": field,
                 "n": len(shared),
-                **chance_corrected(left, right, categories=FIELD_CATEGORIES[field]),
-                "contested": int(
-                    sum(not _same(field, x, y) for x, y in zip(left, right, strict=True))
-                ),
+                **chance_corrected(a, b, categories=FIELD_CATEGORIES[field]),
+                "contested": sum(x != y for x, y in zip(a, b, strict=True)),
             }
         )
     return out
 
 
-def comparison_function_jaccard(
-    published: pd.DataFrame | Sequence[Mapping[str, object]],
-    comparison: pd.DataFrame | Sequence[Mapping[str, object]],
-) -> float | None:
-    """Mean set overlap on `function` between two runs, over the overlap.
+def referent_agreement(left: Rows, right: Rows) -> list[dict[str, object]]:
+    """Per referent: how far the two runs place the same occurrences there.
 
-    The same statistic :func:`function_jaccard` reports against the human
-    reference, between the two machines instead. None where the two runs overlap
-    nowhere, because zero pairs overlapping zero times is not 0%.
+    `f1` is twice the occurrences both place on the referent over the number
+    each places there, added up: one minus the share of the two runs' placings
+    the other does not confirm. It measures how well a referent survives being
+    read by another model and says nothing about whether either was right. A
+    diffusion curve for a referent two models agree on 60% of the time is a
+    chronology of one model's habits, and the view withholds it on this number.
+
+    Withheld where either run placed fewer than :data:`CLASS_SUPPORT_FLOOR`
+    occurrences on the referent; the counts are written at every support.
     """
-    first, second = _compared(published), _compared(comparison)
-    shared = sorted(set(first) & set(second))
-    return jaccard(
-        [first[key][MULTI_LABEL_FIELD] for key in shared],
-        [second[key][MULTI_LABEL_FIELD] for key in shared],
+    first, second = labels(left), labels(right)
+    shared = overlap(first, second)
+    a = Counter(first[key]["referent"] for key in shared)
+    b = Counter(second[key]["referent"] for key in shared)
+    both = Counter(
+        first[key]["referent"]
+        for key in shared
+        if first[key]["referent"] == second[key]["referent"]
     )
+    return [
+        {
+            "referent": name,
+            "left": a[name],
+            "right": b[name],
+            "both": both[name],
+            "f1": (
+                _round(2 * both[name] / (a[name] + b[name]))
+                if min(a[name], b[name]) >= CLASS_SUPPORT_FLOOR
+                else None
+            ),
+        }
+        for name in sorted(a.keys() | b.keys())
+    ]
 
 
-def comparison_referents(
-    published: pd.DataFrame | Sequence[Mapping[str, object]],
-    comparison: pd.DataFrame | Sequence[Mapping[str, object]],
-) -> list[dict[str, object]]:
-    """Per referent: how far the two instruments place the same occurrences there.
-
-    :func:`per_class` with the published run as the reference, which makes the
-    F1 a *cross-instrument* figure and not an accuracy: it says how reliably a
-    referent survives being read by a second model, and says nothing about
-    whether either model was right. The review of 1 September 2026 (§4.6) is
-    what it is for — a diffusion curve for a referent the two instruments agree
-    on 60% of the time is a chronology of one model's habits, and the view
-    withholds it below 0.8 on this number.
-
-    The support floor applies as everywhere else, so a referent the published
-    run placed fewer than twenty times comes back with its counts and no rates,
-    and is withheld for the same reason a rate at n = 3 is.
-    """
-    first, second = _compared(published), _compared(comparison)
-    shared = sorted(set(first) & set(second))
-    if not shared:
-        return []
-    return per_class(
-        [first[key]["referent"] for key in shared],
-        [second[key]["referent"] for key in shared],
-    )
+def pair_block(
+    left: Rows, right: Rows, *, left_run_id: str = "", right_run_id: str = ""
+) -> dict[str, object]:
+    """Everything published about one pair of runs, over their overlap."""
+    first, second = labels(left), labels(right)
+    shared = overlap(first, second)
+    a = [first[key][MULTI_LABEL_FIELD] for key in shared]
+    b = [second[key][MULTI_LABEL_FIELD] for key in shared]
+    differing = [_differing(first[key], second[key]) for key in shared]
+    return {
+        "left_run_id": left_run_id,
+        "right_run_id": right_run_id,
+        "overlap": len(shared),
+        "contested_any": sum(bool(fields) for fields in differing),
+        "fields": field_agreement(first, second),
+        "function_jaccard": jaccard(a, b),
+        "function_alpha_masi": krippendorff_alpha_masi(a, b),
+        "function_contested": sum(MULTI_LABEL_FIELD in fields for fields in differing),
+        "function_labels": per_label_kappa(a, b),
+        "referents": referent_agreement(first, second),
+    }
 
 
-def comparison_function_alpha(
-    published: pd.DataFrame | Sequence[Mapping[str, object]],
-    comparison: pd.DataFrame | Sequence[Mapping[str, object]],
-) -> float | None:
-    """Krippendorff's alpha under MASI between two runs, over the overlap."""
-    first, second = _compared(published), _compared(comparison)
-    shared = sorted(set(first) & set(second))
-    return krippendorff_alpha_masi(
-        [first[key][MULTI_LABEL_FIELD] for key in shared],
-        [second[key][MULTI_LABEL_FIELD] for key in shared],
-    )
-
-
-def comparison_function_labels(
-    published: pd.DataFrame | Sequence[Mapping[str, object]],
-    comparison: pd.DataFrame | Sequence[Mapping[str, object]],
-) -> list[dict[str, object]]:
-    """Per `function` label: how far two runs agree that it applies.
-
-    One mean overlap says how far apart two readings of the field are; it does
-    not say which label they are apart on, and on this corpus almost all of it
-    is in one place. The table is what a prompt revision is written against.
-    """
-    first, second = _compared(published), _compared(comparison)
-    shared = sorted(set(first) & set(second))
-    return per_label_kappa(
-        [first[key][MULTI_LABEL_FIELD] for key in shared],
-        [second[key][MULTI_LABEL_FIELD] for key in shared],
-    )
+# --- One run among the others ------------------------------------------------
 
 
 def contested_rows(
-    published: pd.DataFrame | Sequence[Mapping[str, object]],
-    comparison: pd.DataFrame | Sequence[Mapping[str, object]],
-) -> dict[str, tuple[list[str], dict[str, str] | None]]:
-    """Per overlapping occurrence: what the two runs differ on, and what the other said.
-
-    The fields are listed in :data:`COMPARED_FIELDS` order — the order `lib.llm`
-    writes them into a row — so a reader moving between two artefacts meets them
-    in one order. The second element carries the comparison run's own six labels
-    in full, so that whoever has been told an occurrence is contested can see
-    what the other reading was without loading a second run; it is None exactly
-    where the two runs agree on everything, because a reading identical to the
-    published one is not an alternative to it.
-
-    An occurrence only one run reached is **absent** from the mapping rather than
-    present with an empty list. `15_usage.py` writes `contested: []` for it, which
-    is what "compared and agreed" also looks like from the outside; the `overlap`
-    count in the comparison block is what tells those two apart.
-    """
-    first, second = _compared(published), _compared(comparison)
-    out: dict[str, tuple[list[str], dict[str, str] | None]] = {}
-    for key in sorted(set(first) & set(second)):
-        differing = [
-            field
-            for field in COMPARED_FIELDS
-            if not _same(field, first[key][field], second[key][field])
-        ]
-        out[key] = (differing, dict(second[key]) if differing else None)
-    return out
-
-
-def comparison_block(
-    published: pd.DataFrame | Sequence[Mapping[str, object]],
-    comparison: pd.DataFrame | Sequence[Mapping[str, object]],
-    *,
-    run_id: str = "",
-    model: str = "",
-    run_date: str = "",
-    reasoning_effort: str = "",
-    prompt_sha256: str = "",
-) -> dict[str, object]:
-    """The whole `comparison` block, including its state.
-
-    Written from one place in both states, so the block a consumer reads when no
-    counter-instrument has been run carries the same keys as the one it reads
-    when one has: `state` is `none`, the strings are empty, the counts are zero
-    and `fields` is an empty array — the idiom :func:`gold_block` uses to leave
-    its agreement tables empty until they can be computed. A null block would
-    make every consumer special-case its absence, and the absence is the ordinary
-    case.
-
-    The counts that describe the *run* — how many occurrences it annotated, how
-    often it abstained, how much of its evidence could not be located — are over
-    all of its rows, as `15_usage.py` measures the published run's. The counts
-    that describe the *comparison* are over the overlap alone. Both are written,
-    because a run that annotated half the corpus and agreed on all of it is not
-    the same finding as one that annotated all of it and agreed on half.
-
-    None of this is a validation. Two models agreeing is the same questionnaire
-    answered twice by two machines with overlapping training: it measures how
-    stable a label is across instruments and says nothing about whether either
-    one is right. The gold sample is the only calibration in this artefact.
-    """
-    contested = contested_rows(published, comparison)
-    rows = _records(comparison)
-    return {
-        "state": "computed" if rows else "none",
-        "run_id": run_id,
-        "model": model,
-        "run_date": run_date,
-        "reasoning_effort": reasoning_effort,
-        "prompt_sha256": prompt_sha256,
-        "occurrences_annotated": len(rows),
-        "overlap": len(contested),
-        "evidence_invalid": int(sum(not bool(row.get("evidence_valid")) for row in rows)),
-        "abstention": {
-            "verdict_uncertain": int(
-                sum(_text(row.get("verdict")) == "uncertain" for row in rows)
-            ),
-            "referent_unclear": int(
-                sum(_text(row.get("referent")) == "unclear" for row in rows)
-            ),
-            "position_unclear": int(
-                sum(_text(row.get("speaker_position")) == "unclear" for row in rows)
-            ),
-        },
-        "fields": comparison_fields(published, comparison),
-        "referents": comparison_referents(published, comparison),
-        "function_alpha_masi": comparison_function_alpha(published, comparison),
-        "function_labels": comparison_function_labels(published, comparison),
-        "function_jaccard": comparison_function_jaccard(published, comparison),
-        "function_contested": int(
-            sum(MULTI_LABEL_FIELD in fields for fields, _ in contested.values())
-        ),
-        "contested_any": int(sum(bool(fields) for fields, _ in contested.values())),
-    }
-
-
-def multi_contested_rows(
-    published: pd.DataFrame | Sequence[Mapping[str, object]],
-    comparisons: Sequence[tuple[str, pd.DataFrame | Sequence[Mapping[str, object]]]],
+    shown: Rows, others: Sequence[tuple[str, Rows]]
 ) -> dict[str, tuple[list[str], dict[str, dict[str, str]]]]:
-    """Per occurrence reached by any comparison run: union of differing fields and each differing run's labels.
+    """Per occurrence of one run that any other reached: what they read differently.
 
-    `differing` lists fields in :data:`COMPARED_FIELDS` order where at least one
-    comparison instrument disagrees with the published run. `alts` maps each
-    disagreeing comparison `run_id` (in `comparisons` order) to that run's six
-    compared labels; runs that agreed on every field are omitted so the payload
-    stays compact and only genuine alternatives are carried.
+    The first element lists the fields at least one other run labels otherwise,
+    in :data:`COMPARED_FIELDS` order. The second maps each run that differs to
+    its own six labels in full, so whoever has been told an occurrence is
+    contested can see the other readings without loading another run; a run that
+    agreed on every field is left out.
+
+    An occurrence no other run reached is **absent** rather than present with an
+    empty list. `15_usage.py` writes `contested: []` for it, which is what
+    "compared and agreed" also looks like from the outside; `contested.compared`
+    in `usage.json` tells the two apart.
     """
-    if not comparisons:
-        return {}
-    first = _compared(published)
-    others = [(run_id, _compared(rows)) for run_id, rows in comparisons]
-    reached: set[str] = set()
-    for _, second in others:
-        reached.update(set(first) & set(second))
+    first = labels(shown)
+    rest = [(run_id, labels(rows)) for run_id, rows in others]
     out: dict[str, tuple[list[str], dict[str, dict[str, str]]]] = {}
-    for key in sorted(reached):
-        differing_set: set[str] = set()
-        alts: dict[str, dict[str, str]] = {}
-        for run_id, second in others:
-            if key not in second:
-                continue
-            diff = [
-                field
-                for field in COMPARED_FIELDS
-                if not _same(field, first[key][field], second[key][field])
-            ]
-            if diff:
-                differing_set.update(diff)
-                alts[run_id] = dict(second[key])
-        ordered = [field for field in COMPARED_FIELDS if field in differing_set]
-        out[key] = (ordered, alts)
+    for key in sorted(first):
+        reached = [(run_id, run[key]) for run_id, run in rest if key in run]
+        if not reached:
+            continue
+        alternatives = {
+            run_id: (reading, fields)
+            for run_id, reading in reached
+            if (fields := _differing(first[key], reading))
+        }
+        differing = {field for _, fields in alternatives.values() for field in fields}
+        out[key] = (
+            [field for field in COMPARED_FIELDS if field in differing],
+            {run_id: dict(reading) for run_id, (reading, _) in alternatives.items()},
+        )
     return out
 
 
-def pairwise_block(
-    left: pd.DataFrame | Sequence[Mapping[str, object]],
-    right: pd.DataFrame | Sequence[Mapping[str, object]],
-    *,
-    left_run_id: str,
-    left_model: str,
-    right_run_id: str,
-    right_model: str,
+def contested_block(
+    contested: Mapping[str, tuple[list[str], dict[str, dict[str, str]]]],
 ) -> dict[str, object]:
-    """Cross-instrument agreement between two comparison runs (e.g. Gemma vs Mistral)."""
-    contested = contested_rows(left, right)
+    """How much of one run at least one other reads differently, in all and per field."""
+    by_field = Counter(field for fields, _ in contested.values() for field in fields)
     return {
-        "left_run_id": left_run_id,
-        "left_model": left_model,
-        "right_run_id": right_run_id,
-        "right_model": right_model,
-        "overlap": len(contested),
-        "fields": comparison_fields(left, right),
-        "referents": comparison_referents(left, right),
-        "function_alpha_masi": comparison_function_alpha(left, right),
-        "function_jaccard": comparison_function_jaccard(left, right),
-        "function_contested": int(
-            sum(MULTI_LABEL_FIELD in fields for fields, _ in contested.values())
-        ),
-        "contested_any": int(sum(bool(fields) for fields, _ in contested.values())),
+        "compared": len(contested),
+        "any": sum(bool(fields) for fields, _ in contested.values()),
+        "fields": {field: by_field[field] for field in COMPARED_FIELDS},
     }
 
 
-def consensus_block(
-    published: pd.DataFrame | Sequence[Mapping[str, object]],
-    comparisons: Sequence[tuple[str, str, pd.DataFrame | Sequence[Mapping[str, object]]]],
-    *,
-    published_run_id: str = "",
-    published_model: str = "",
-) -> dict[str, object]:
-    """Multi-instrument consensus across the published run and all comparison runs.
+# --- All the runs ------------------------------------------------------------
 
-    Computed over the *common overlap* — occurrences annotated by every
-    instrument — only when at least two comparison instruments are present
-    (three or more instruments in total). Never merges labels into a synthetic
-    authority: reports how often all instruments agree unanimously, how often a
-    strict majority agrees, and how often every instrument gives a different
-    reading.
+
+def consensus_block(runs: Sequence[tuple[str, Rows]]) -> dict[str, object]:
+    """How often all the runs say the same thing, over what every one of them reached.
+
+    Computed for three runs or more; for two the pair says it all. It never
+    merges labels into a synthetic authority: per field it counts how often
+    every run agrees, how often a strict majority does, and how often there is
+    no majority at all.
     """
-    if len(comparisons) < 2:
-        return {
-            "state": "none",
-            "models": [],
-            "overlap": 0,
-            "unanimous_all": 0,
-            "contested_any": 0,
-            "fields": [],
-            "function_unanimous": 0,
-            "function_unanimous_share": None,
-        }
-    first = _compared(published)
-    others = [(run_id, model, _compared(rows)) for run_id, model, rows in comparisons]
-    shared_set = set(first)
-    for _, _, second in others:
-        shared_set &= set(second)
-    shared = sorted(shared_set)
-    models = [
-        {"role": "published", "run_id": published_run_id, "model": published_model},
-        *[
-            {"role": "comparison", "run_id": run_id, "model": model}
-            for run_id, model, _ in others
-        ],
-    ]
+    empty: dict[str, object] = {
+        "state": "none",
+        "run_ids": [],
+        "overlap": 0,
+        "unanimous_all": 0,
+        "contested_any": 0,
+        "fields": [],
+        "function_unanimous": 0,
+        "function_unanimous_share": None,
+    }
+    if len(runs) < 3:
+        return empty
+    read = [labels(rows) for _, rows in runs]
+    identifiers = [run_id for run_id, _ in runs]
+    shared = sorted(set.intersection(*(set(run) for run in read)))
     if not shared:
-        return {
-            "state": "none",
-            "models": models,
-            "overlap": 0,
-            "unanimous_all": 0,
-            "contested_any": 0,
-            "fields": [],
-            "function_unanimous": 0,
-            "function_unanimous_share": None,
-        }
-
-    all_maps = [first, *(second for _, _, second in others)]
-    k = len(all_maps)
+        return {**empty, "run_ids": identifiers}
     n = len(shared)
 
-    unanimous_all = 0
-    for key in shared:
-        if all(
-            all(_same(field, all_maps[0][key][field], m[key][field]) for m in all_maps[1:])
-            for field in COMPARED_FIELDS
-        ):
-            unanimous_all += 1
+    def unanimous(field: str, key: str) -> bool:
+        return all(_same(field, read[0][key][field], run[key][field]) for run in read[1:])
 
-    field_rows: list[dict[str, object]] = []
+    agreed = {
+        field: [unanimous(field, key) for key in shared] for field in COMPARED_FIELDS
+    }
+    unanimous_all = sum(all(row) for row in zip(*agreed.values(), strict=True))
+    fields: list[dict[str, object]] = []
     for field in SINGLE_LABEL_FIELDS:
-        unanimous = 0
-        majority = 0
-        no_majority = 0
-        for key in shared:
-            values = [m[key][field] for m in all_maps]
-            counts: dict[str, int] = {}
-            for v in values:
-                counts[v] = counts.get(v, 0) + 1
-            top = max(counts.values())
-            if top == k:
-                unanimous += 1
-            elif top > k / 2:
-                majority += 1
-            else:
-                no_majority += 1
-        field_rows.append(
+        largest = [max(Counter(run[key][field] for run in read).values()) for key in shared]
+        whole = sum(agreed[field])
+        majority = sum(len(read) / 2 < count < len(read) for count in largest)
+        fields.append(
             {
                 "field": field,
                 "n": n,
-                "unanimous": unanimous,
+                "unanimous": whole,
+                "unanimous_share": _round(whole / n),
                 "majority": majority,
-                "no_majority": no_majority,
-                "unanimous_share": round(unanimous / n, 4),
+                "majority_share": _round(majority / n),
+                "no_majority": n - whole - majority,
+                "no_majority_share": _round((n - whole - majority) / n),
             }
         )
-
-    function_unanimous = sum(
-        1
-        for key in shared
-        if all(
-            _same(MULTI_LABEL_FIELD, all_maps[0][key][MULTI_LABEL_FIELD], m[key][MULTI_LABEL_FIELD])
-            for m in all_maps[1:]
-        )
-    )
+    function = sum(agreed[MULTI_LABEL_FIELD])
     return {
         "state": "computed",
-        "models": models,
+        "run_ids": identifiers,
         "overlap": n,
         "unanimous_all": unanimous_all,
         "contested_any": n - unanimous_all,
-        "fields": field_rows,
-        "function_unanimous": function_unanimous,
-        "function_unanimous_share": round(function_unanimous / n, 4),
+        "fields": fields,
+        "function_unanimous": function,
+        "function_unanimous_share": _round(function / n),
+    }
+
+
+# --- One model against itself ------------------------------------------------
+
+
+def asked_again(
+    rows: Sequence[Mapping[str, object]], earlier: Sequence[Mapping[str, object]]
+) -> tuple[list[Mapping[str, object]], int]:
+    """The rows whose passage was really put to the model a second time, and the copies.
+
+    A run made after the corpus or the lexicon moved carries its predecessor's
+    rows over where nothing about the passage changed. Such a row is the earlier
+    answer and not a second one, down to the rationale and the date, and
+    counting it as agreement reports a model that never contradicts itself.
+    """
+    before = {_text(row.get("occurrence_id")): row for row in earlier}
+    fields = ("annotated_at", "rationale", "evidence_quote", *COMPARED_FIELDS)
+    fresh: list[Mapping[str, object]] = []
+    copies = 0
+    for row in rows:
+        previous = before.get(_text(row.get("occurrence_id")))
+        if previous is None:
+            continue
+        if all(_text(row.get(field)) == _text(previous.get(field)) for field in fields):
+            copies += 1
+        else:
+            fresh.append(row)
+    return fresh, copies
+
+
+def retest_row(
+    rows: Sequence[Mapping[str, object]],
+    earlier: Sequence[Mapping[str, object]],
+    *,
+    run_id: str,
+    retest_run_id: str,
+    minimum: int = RETEST_MINIMUM,
+) -> dict[str, object]:
+    """One model, one prompt, asked twice: how far it agrees with itself.
+
+    Two models disagreeing on a fifth of the position labels means little until
+    a reader knows how far *one* disagrees with itself (the review of
+    1 September 2026, §4.6). The statistics are :func:`field_agreement`'s, so
+    one table can be laid over the other, and they are withheld below `minimum`
+    passages asked again. Not an accuracy: a model that always agrees with
+    itself may always be wrong.
+    """
+    fresh, copies = asked_again(rows, earlier)
+    enough = len(fresh) >= minimum
+    pair = pair_block(fresh, earlier)
+    return {
+        "run_id": run_id,
+        "retest_run_id": retest_run_id,
+        "asked_again": len(fresh),
+        "carried": copies,
+        "identical": pair["overlap"] - pair["contested_any"],  # type: ignore[operator]
+        "minimum": minimum,
+        "sufficient": enough,
+        "fields": pair["fields"] if enough else [],
+        "function_jaccard": pair["function_jaccard"] if enough else None,
+    }
+
+
+def agreement_block(
+    runs: Sequence[tuple[str, Rows]], retest: Sequence[Mapping[str, object]] = ()
+) -> dict[str, object]:
+    """The `agreement` block, the same in every run's artefact.
+
+    `state` is `none` with fewer than two runs, and every list is then empty:
+    the keys do not depend on how many models are published.
+
+    None of this is a validation. Models agreeing is one questionnaire answered
+    several times by machines with overlapping training. The gold sample is the
+    only calibration in this artefact.
+    """
+    read = [(run_id, labels(rows)) for run_id, rows in runs]
+    return {
+        "state": "computed" if len(read) > 1 else "none",
+        "pairs": [
+            pair_block(left, right, left_run_id=left_id, right_run_id=right_id)
+            for (left_id, left), (right_id, right) in combinations(read, 2)
+        ],
+        "consensus": consensus_block(read),
+        "retest": [dict(row) for row in retest],
     }

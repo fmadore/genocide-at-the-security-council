@@ -563,6 +563,9 @@
       "counts": [
        "int"
       ],
+      "design_effect": [
+       "float"
+      ],
       "exposure": [
        "int"
       ],
@@ -1721,6 +1724,7 @@
    "scope": "str",
    "script": "str"
   },
+  "minimum_speeches": "int",
   "scopes": [
    {
     "definition": "str",
@@ -1738,6 +1742,7 @@
      "vocabulary": "int",
      "word": "int"
     },
+    "sufficient": "bool",
     "year": "int"
    }
   ]
@@ -1830,6 +1835,39 @@
   "record": {
    "first_date": "str",
    "last_date": "str"
+  },
+  "substantive": {
+   "definition": "str",
+   "id": "str",
+   "label": "str",
+   "speeches": [
+    "int"
+   ],
+   "sufficient": [
+    "bool"
+   ],
+   "terms": {
+    "*": {
+     "speech_rate": [
+      "float|null"
+     ],
+     "speech_rate_cluster_high": [
+      "float|null"
+     ],
+     "speech_rate_cluster_low": [
+      "float|null"
+     ],
+     "speech_rate_high": [
+      "float|null"
+     ],
+     "speech_rate_low": [
+      "float|null"
+     ],
+     "speeches": [
+      "int"
+     ]
+    }
+   }
   },
   "sufficient": [
    "bool"
@@ -2015,6 +2053,38 @@
    "method": "str",
    "null": "str",
    "per_test_alpha": "float",
+   "sensitivity": {
+    "substantive": {
+     "accepted": "bool",
+     "after": "float",
+     "after_ci95": [
+      "float"
+     ],
+     "alpha": "float",
+     "before": "float",
+     "before_ci95": [
+      "float"
+     ],
+     "blocks": "int",
+     "counts": [
+      "int"
+     ],
+     "design_effect": [
+      "float"
+     ],
+     "exposure": [
+      "int"
+     ],
+     "family": "str",
+     "gain": "float",
+     "index": "int",
+     "label": "str",
+     "null": "str",
+     "p_value": "float",
+     "p_value_independent": "float",
+     "ratio": "float"
+    }
+   },
    "series": {
     "*": {
      "speech_rate": {
@@ -2031,6 +2101,9 @@
       "blocks": "int",
       "counts": [
        "int"
+      ],
+      "design_effect": [
+       "float"
       ],
       "exposure": [
        "int"
@@ -2058,6 +2131,9 @@
       "blocks": "int",
       "counts": [
        "int"
+      ],
+      "design_effect": [
+       "float"
       ],
       "exposure": [
        "int"
@@ -2219,43 +2295,181 @@
   },
   "method": "str",
   "periods": "str",
+  "populations": [
+   {
+    "definition": "str",
+    "id": "str",
+    "label": "str",
+    "speeches": "int"
+   }
+  ],
   "splits": {
-   "agenda_item_manual": [
-    {
-     "change": "float",
-     "composition": "float",
-     "from": "int",
-     "group_column": "str",
-     "largest": [
-      {
-       "contribution": "float",
-       "group": "str"
-      }
-     ],
-     "rate_from": "float",
-     "rate_to": "float",
-     "to": "int",
-     "within": "float"
-    }
-   ],
-   "speaker_group": [
-    {
-     "change": "float",
-     "composition": "float",
-     "from": "int",
-     "group_column": "str",
-     "largest": [
-      {
-       "contribution": "float",
-       "group": "str"
-      }
-     ],
-     "rate_from": "float",
-     "rate_to": "float",
-     "to": "int",
-     "within": "float"
-    }
-   ]
+   "all": {
+    "agenda_item1": [
+     {
+      "change": "float",
+      "common": [
+       "float"
+      ],
+      "composition": "float",
+      "composition_ci95": [
+       "float"
+      ],
+      "from": "int",
+      "group_column": "str",
+      "largest": [
+       {
+        "contribution": "float",
+        "group": "str"
+       }
+      ],
+      "rate_from": "float",
+      "rate_to": "float",
+      "to": "int",
+      "within": "float",
+      "within_ci95": [
+       "float"
+      ]
+     }
+    ],
+    "agenda_item_manual": [
+     {
+      "change": "float",
+      "common": [
+       "float"
+      ],
+      "composition": "float",
+      "composition_ci95": [
+       "float"
+      ],
+      "from": "int",
+      "group_column": "str",
+      "largest": [
+       {
+        "contribution": "float",
+        "group": "str"
+       }
+      ],
+      "rate_from": "float",
+      "rate_to": "float",
+      "to": "int",
+      "within": "float",
+      "within_ci95": [
+       "float"
+      ]
+     }
+    ],
+    "speaker_group": [
+     {
+      "change": "float",
+      "common": [
+       "float"
+      ],
+      "composition": "float",
+      "composition_ci95": [
+       "float"
+      ],
+      "from": "int",
+      "group_column": "str",
+      "largest": [
+       {
+        "contribution": "float",
+        "group": "str"
+       }
+      ],
+      "rate_from": "float",
+      "rate_to": "float",
+      "to": "int",
+      "within": "float",
+      "within_ci95": [
+       "float"
+      ]
+     }
+    ]
+   },
+   "substantive": {
+    "agenda_item1": [
+     {
+      "change": "float",
+      "common": [
+       "float"
+      ],
+      "composition": "float",
+      "composition_ci95": [
+       "float"
+      ],
+      "from": "int",
+      "group_column": "str",
+      "largest": [
+       {
+        "contribution": "float",
+        "group": "str"
+       }
+      ],
+      "rate_from": "float",
+      "rate_to": "float",
+      "to": "int",
+      "within": "float",
+      "within_ci95": [
+       "float"
+      ]
+     }
+    ],
+    "agenda_item_manual": [
+     {
+      "change": "float",
+      "common": [
+       "float"
+      ],
+      "composition": "float",
+      "composition_ci95": [
+       "float"
+      ],
+      "from": "int",
+      "group_column": "str",
+      "largest": [
+       {
+        "contribution": "float",
+        "group": "str"
+       }
+      ],
+      "rate_from": "float",
+      "rate_to": "float",
+      "to": "int",
+      "within": "float",
+      "within_ci95": [
+       "float"
+      ]
+     }
+    ],
+    "speaker_group": [
+     {
+      "change": "float",
+      "common": [
+       "float"
+      ],
+      "composition": "float",
+      "composition_ci95": [
+       "float"
+      ],
+      "from": "int",
+      "group_column": "str",
+      "largest": [
+       {
+        "contribution": "float",
+        "group": "str"
+       }
+      ],
+      "rate_from": "float",
+      "rate_to": "float",
+      "to": "int",
+      "within": "float",
+      "within_ci95": [
+       "float"
+      ]
+     }
+    ]
+   }
   },
   "term": "str",
   "unit": "str"
@@ -2507,12 +2721,6 @@
     "speech_rate": [
      "float|null"
     ],
-    "speech_rate_high": [
-     "float|null"
-    ],
-    "speech_rate_low": [
-     "float|null"
-    ],
     "speeches": [
      "int"
     ],
@@ -2761,7 +2969,6 @@
   "occurrences": [
    {
     "accused_actor": "str",
-    "alt": "null|object",
     "alts": {
      "*?": {
       "concrete_case": "str",
@@ -2826,7 +3033,27 @@
   },
   "placements": {
    "*": "str"
-  }
+  },
+  "runs": [
+   {
+    "abstention": {
+     "position_unclear": "int",
+     "referent_unclear": "int",
+     "verdict_uncertain": "int"
+    },
+    "default": "bool",
+    "eligible": "int",
+    "evidence_invalid": "int",
+    "hosted": "bool",
+    "label": "str",
+    "model": "str",
+    "occurrences_annotated": "int",
+    "path": "str",
+    "reasoning_effort": "str",
+    "run_date": "str",
+    "run_id": "str"
+   }
+  ]
  },
  "usage/usage.json": {
   "actors": [
@@ -2841,138 +3068,108 @@
     "sufficient": "bool"
    }
   ],
-  "comparison": {
-   "abstention": {
-    "position_unclear": "int",
-    "referent_unclear": "int",
-    "verdict_uncertain": "int"
-   },
-   "contested_any": "int",
-   "evidence_invalid": "int",
-   "fields": [
-    {
-     "contested": "int",
-     "field": "str",
-     "kappa": "float|null",
-     "kappa_withheld": "bool",
-     "minority_share": "float",
-     "n": "int",
-     "observed": "float",
-     "pabak": "float"
-    }
-   ],
-   "function_alpha_masi": "float|null",
-   "function_contested": "int",
-   "function_jaccard": "float|null",
-   "function_labels": [
-    {
-     "kappa": "float",
-     "label": "str",
-     "left": "int",
-     "observed": "float",
-     "right": "int"
-    }
-   ],
-   "model": "str",
-   "occurrences_annotated": "int",
-   "overlap": "int",
-   "prompt_sha256": "str",
-   "reasoning_effort": "str",
-   "referents": [
-    {
-     "correct": "int",
-     "f1": "float|null",
-     "label": "str",
-     "measurable": "bool",
-     "precision": "float|null",
-     "predicted": "int",
-     "recall": "float|null",
-     "support": "int"
-    }
-   ],
-   "run_date": "str",
-   "run_id": "str",
-   "state": "str"
-  },
-  "comparisons": [
-   {
-    "abstention": {
-     "position_unclear": "int",
-     "referent_unclear": "int",
-     "verdict_uncertain": "int"
-    },
+  "agreement": {
+   "consensus": {
     "contested_any": "int",
-    "evidence_invalid": "int",
     "fields": [
      {
-      "contested": "int",
       "field": "str",
-      "kappa": "float|null",
-      "kappa_withheld": "bool",
-      "minority_share": "float",
+      "majority": "int",
+      "majority_share": "float",
       "n": "int",
-      "observed": "float",
-      "pabak": "float"
+      "no_majority": "int",
+      "no_majority_share": "float",
+      "unanimous": "int",
+      "unanimous_share": "float"
      }
     ],
-    "function_alpha_masi": "float|null",
-    "function_contested": "int",
-    "function_jaccard": "float|null",
-    "function_labels": [
-     {
-      "kappa": "float",
-      "label": "str",
-      "left": "int",
-      "observed": "float",
-      "right": "int"
-     }
-    ],
-    "model": "str",
-    "occurrences_annotated": "int",
+    "function_unanimous": "int",
+    "function_unanimous_share": "float|null",
     "overlap": "int",
-    "prompt_sha256": "str",
-    "reasoning_effort": "str",
-    "referents": [
-     {
-      "correct": "int",
-      "f1": "float|null",
-      "label": "str",
-      "measurable": "bool",
-      "precision": "float|null",
-      "predicted": "int",
-      "recall": "float|null",
-      "support": "int"
-     }
+    "run_ids": [
+     "str"
     ],
-    "run_date": "str",
-    "run_id": "str",
-    "state": "str"
+    "state": "str",
+    "unanimous_all": "int"
+   },
+   "pairs": [
+    {
+     "contested_any": "int",
+     "fields": [
+      {
+       "contested": "int",
+       "field": "str",
+       "kappa": "float|null",
+       "kappa_withheld": "bool",
+       "minority_share": "float",
+       "n": "int",
+       "observed": "float",
+       "pabak": "float"
+      }
+     ],
+     "function_alpha_masi": "float|null",
+     "function_contested": "int",
+     "function_jaccard": "float|null",
+     "function_labels": [
+      {
+       "kappa": "float",
+       "label": "str",
+       "left": "int",
+       "observed": "float",
+       "right": "int"
+      }
+     ],
+     "left_run_id": "str",
+     "overlap": "int",
+     "referents": [
+      {
+       "both": "int",
+       "f1": "float|null",
+       "left": "int",
+       "referent": "str",
+       "right": "int"
+      }
+     ],
+     "right_run_id": "str"
+    }
+   ],
+   "retest": [
+    {
+     "asked_again": "int",
+     "carried": "int",
+     "fields": [
+      {
+       "contested": "int",
+       "field": "str",
+       "kappa": "float|null",
+       "kappa_withheld": "bool",
+       "minority_share": "float",
+       "n": "int",
+       "observed": "float",
+       "pabak": "float"
+      }
+     ],
+     "function_jaccard": "float|null",
+     "identical": "int",
+     "minimum": "int",
+     "retest_run_id": "str",
+     "run_id": "str",
+     "sufficient": "bool"
+    }
+   ],
+   "state": "str"
+  },
+  "contested": {
+   "any": "int",
+   "compared": "int",
+   "fields": {
+    "concrete_case": "int",
+    "function": "int",
+    "quotation": "int",
+    "referent": "int",
+    "speaker_position": "int",
+    "verdict": "int"
    }
-  ],
-  "consensus": {
-   "contested_any": "int",
-   "fields": [
-    {
-     "field": "str",
-     "majority": "int",
-     "n": "int",
-     "no_majority": "int",
-     "unanimous": "int",
-     "unanimous_share": "float"
-    }
-   ],
-   "function_unanimous": "int",
-   "function_unanimous_share": "float|null",
-   "models": [
-    {
-     "model": "str",
-     "role": "str",
-     "run_id": "str"
-    }
-   ],
-   "overlap": "int",
-   "state": "str",
-   "unanimous_all": "int"
   },
   "diffusion": {
    "milestones": [
@@ -2989,12 +3186,7 @@
        "speaker_position": "str"
       }
      ],
-     "exposed": [
-      {
-       "actor": "str",
-       "date": "str"
-      }
-     ],
+     "exposed": "int",
      "id": "str"
     }
    ]
@@ -3030,22 +3222,27 @@
     "n": "int"
    },
    "minimum_gold": "int",
-   "model_vs_human": [],
-   "model_vs_human_comparison": [],
+   "model_scores": [
+    {
+     "fields": [],
+     "function_jaccard": "null",
+     "run_id": "str",
+     "weighted_accuracy": [
+      {
+       "estimate": "null",
+       "field": "str",
+       "high": "null",
+       "low": "null",
+       "pending_adjudication": "int",
+       "state": "str",
+       "units": "int"
+      }
+     ]
+    }
+   ],
    "sample_size": "int",
    "state": "str",
-   "unique_occurrences": "int",
-   "weighted_accuracy": [
-    {
-     "estimate": "null",
-     "field": "str",
-     "high": "null",
-     "low": "null",
-     "pending_adjudication": "int",
-     "state": "str",
-     "units": "int"
-    }
-   ]
+   "unique_occurrences": "int"
   },
   "matrix": [
    {
@@ -3122,7 +3319,9 @@
     "verdict_uncertain": "int"
    },
    "evidence_invalid": "int",
+   "hosted": "bool",
    "id": "str",
+   "label": "str",
    "occurrences_annotated": "int",
    "occurrences_total": "int",
    "parse_failures": "int",
@@ -3135,21 +3334,22 @@
    "run_date": "str",
    "run_id": "str",
    "runtime": {
+    "api_base?": "str",
     "environments": {
      "annotator": "str",
      "server": "str"
     },
-    "hardware": {
+    "hardware?": {
      "gpu_count": "int",
      "gpu_model": "str"
     },
     "max_output_tokens": "int",
-    "model_revision": "str",
-    "quantization": "str",
+    "model_revision?": "str",
+    "quantization?": "str",
     "reasoning": {
      "location": "str",
      "parameter": "str",
-     "value": "str"
+     "value": "bool|str"
     },
     "route": "str",
     "sampling": {
@@ -3157,7 +3357,7 @@
      "top_p": "float"
     },
     "served_model": "str",
-    "serving": {
+    "serving?": {
      "max_model_len": "int",
      "max_num_seqs": "int",
      "moe_backend": "null",
@@ -3166,7 +3366,7 @@
      "speculative_decoding": "null",
      "tensor_parallel_size": "int"
     },
-    "vllm_version": "str"
+    "vllm_version?": "str"
    },
    "tokens": {
     "input": "int",
@@ -3174,43 +3374,6 @@
    },
    "truncation_count": "int"
   },
-  "pairwise_comparisons": [
-   {
-    "contested_any": "int",
-    "fields": [
-     {
-      "contested": "int",
-      "field": "str",
-      "kappa": "float|null",
-      "kappa_withheld": "bool",
-      "minority_share": "float",
-      "n": "int",
-      "observed": "float",
-      "pabak": "float"
-     }
-    ],
-    "function_alpha_masi": "float|null",
-    "function_contested": "int",
-    "function_jaccard": "float|null",
-    "left_model": "str",
-    "left_run_id": "str",
-    "overlap": "int",
-    "referents": [
-     {
-      "correct": "int",
-      "f1": "float|null",
-      "label": "str",
-      "measurable": "bool",
-      "precision": "float|null",
-      "predicted": "int",
-      "recall": "float|null",
-      "support": "int"
-     }
-    ],
-    "right_model": "str",
-    "right_run_id": "str"
-   }
-  ],
   "position_by_actor": [
    {
     "actor": "str",
@@ -3227,10 +3390,12 @@
      "unclear": "int"
     },
     "q_value": "float|null",
+    "rejecting_speeches": "int",
     "separated": "bool",
     "share_high": "float|null",
     "share_low": "float|null",
     "share_rejects": "float|null",
+    "speeches": "int",
     "sufficient": "bool"
    }
   ],
@@ -3250,27 +3415,24 @@
     "years": "str"
    }
   ],
-  "retest": [
+  "runs": [
    {
-    "fields": [
-     {
-      "contested": "int",
-      "field": "str",
-      "kappa": "float|null",
-      "kappa_withheld": "bool",
-      "minority_share": "float",
-      "n": "int",
-      "observed": "float",
-      "pabak": "float"
-     }
-    ],
-    "function_jaccard": "float",
-    "identical": "int",
+    "abstention": {
+     "position_unclear": "int",
+     "referent_unclear": "int",
+     "verdict_uncertain": "int"
+    },
+    "default": "bool",
+    "eligible": "int",
+    "evidence_invalid": "int",
+    "hosted": "bool",
+    "label": "str",
     "model": "str",
-    "overlap": "int",
-    "retest_run_id": "str",
-    "run_id": "str",
-    "which": "str"
+    "occurrences_annotated": "int",
+    "path": "str",
+    "reasoning_effort": "str",
+    "run_date": "str",
+    "run_id": "str"
    }
   ],
   "timeline": {

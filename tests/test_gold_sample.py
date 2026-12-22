@@ -443,7 +443,7 @@ def test_the_single_run_frame_is_named_for_what_it_is() -> None:
 
 def test_publishing_a_second_opinion_does_not_redraw_the_sample(tmp_path, monkeypatch) -> None:
     """13 takes its second run from `gold_comparison_run.txt`, never from the
-    `comparison_run.txt` the usage view reads (decided by FM, 11 October 2026)."""
+    `published_runs.txt` the usage view reads (decided by FM, 11 October 2026)."""
     spec = importlib.util.spec_from_file_location(
         "gold_sample_step", Path(__file__).resolve().parents[1] / "scripts" / "13_gold_sample.py"
     )
@@ -453,9 +453,9 @@ def test_publishing_a_second_opinion_does_not_redraw_the_sample(tmp_path, monkey
     pointers["current"].write_text("published\n", encoding="utf-8")
     pointers["comparison"].write_text("second\n", encoding="utf-8")
     pointers["gold"].write_text("", encoding="utf-8")
-    monkeypatch.setattr(step, "CURRENT_RUN", pointers["current"])
+    monkeypatch.setattr(step, "GOLD_RUN", pointers["current"])
     monkeypatch.setattr(step, "GOLD_COMPARISON_RUN", pointers["gold"])
-    monkeypatch.setattr(model_runs, "COMPARISON_RUN", pointers["comparison"])
+    monkeypatch.setattr(model_runs, "PUBLISHED_RUNS", pointers["comparison"])
     runs = {"published": PUBLISHED, "second": COMPARISON}
     monkeypatch.setattr(step, "read_run", lambda run_id: runs.get(run_id, {}))
     monkeypatch.setattr(step.gold_sample, "onset_years", lambda _referents: ONSETS)
@@ -467,6 +467,13 @@ def test_publishing_a_second_opinion_does_not_redraw_the_sample(tmp_path, monkey
     assert contested() == ("", ""), "the usage view's comparison reached the sample"
     pointers["gold"].write_text("second\n", encoding="utf-8")
     assert contested() == ("second", "contested_speaker_position_or_referent")
+
+
+def test_changing_the_default_model_does_not_redraw_the_sample() -> None:
+    """The default moved to Mistral on 22 December 2026; the sample stays Qwen's strata."""
+    assert model_runs.pointer(model_runs.GOLD_RUN) == "2026-11-03-qwen-131k"
+    step = (Path(__file__).resolve().parents[1] / "scripts" / "13_gold_sample.py").read_text("utf-8")
+    assert "PUBLISHED_RUNS" not in step
 
 
 def test_the_packet_carries_no_reason_an_occurrence_was_drawn() -> None:
