@@ -12,8 +12,8 @@
 		"preview": "vite preview",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json && tsc -p src/service-worker",
 		"lint": "prettier --check . && eslint . && node scripts/word-budget.mjs && node scripts/figure-provenance.mjs",
-		"test": "vitest run",
-		"test:coverage": "vitest run --coverage",
+		"test": "svelte-kit sync && vitest run",
+		"test:coverage": "svelte-kit sync && vitest run --coverage",
 		"test:e2e": "playwright test",
 		"test:e2e:sw": "playwright test --config playwright.sw.config.ts"
 	},
