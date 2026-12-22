@@ -351,7 +351,7 @@ below. What items 12, 13, 14 and 17 already hold is not repeated.
 
 ### From the review of 21 December 2026
 
-73. **Are hosted models an accepted path?** (Waits on FM.) Mistral 5 Flash is the
+73. **Are hosted models an accepted path?** (Waits on FM, [#96](https://github.com/fmadore/genocide-at-the-security-council/issues/96).) Mistral 5 Flash is the
     default by decision of 22 December 2026, but it is hosted, sampled at
     temperature 1.0, with no pinned revision. PLAN's research contract still
     prefers pinned open weights and records this run as a departure.

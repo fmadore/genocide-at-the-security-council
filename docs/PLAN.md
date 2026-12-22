@@ -40,6 +40,7 @@ figure resting on model labels is validated.
 | 7 | R12 / R13 / R15: editorial decisions | The purpose of disputed figures decided; Joël's signed epistemological text and approved attribution obtained. The government overlay stays unadopted. |
 | 8 | S1 / S5: read the robustness results | Fragile speaker keywords and stopword leaks inspected before any strong interpretation (§6). |
 | 9 | M1–M3: measured maintenance | Initial concordance transfer and startup; physical-device measurements remain open (§7). |
+| 10 | Decide between Mistral 5 Nano on pinned weights and accepting hosted models ([#96](https://github.com/fmadore/genocide-at-the-security-council/issues/96)); before any new hosted run | FM has chosen an option, it is recorded with its date under "Hosted models" below, and the Mistral run meets it or is replaced as the default. |
 
 ## Research contract
 
@@ -55,9 +56,33 @@ Keep the numbered Python pipeline, plain artefact files, static SvelteKit hostin
 and lazy evidence loading. No backend, accounts, orchestration framework or model
 registry is currently justified. Open weights on university hardware are the
 chosen inference path because weights and runtime can be recorded and pinned. The
-Mistral run departs from this: it is hosted, with no pinned revision. FM made it
-the site's default on 22 December 2026; whether hosted runs become an accepted
-path, or stay one exception, is still to be decided.
+Mistral run departs from this; see "Hosted models" below.
+
+### Hosted models (open, [#96](https://github.com/fmadore/genocide-at-the-security-council/issues/96))
+
+FM made the hosted run `2026-12-18-mistral5-flash` the site's default on
+22 December 2026. Whether hosted runs are an accepted method, or this one stays an
+exception, is not decided. What is known (checked 22 December 2026):
+
+- The hosted service does not say which revision answered. Mistral 5 Flash is a Public
+  Preview there: Mistral may update it silently, or retire it with one month's notice.
+  The run sampled at temperature 1.0 and has had no repeat test.
+- Mistral 5 Flash and the smaller Mistral 5 Nano both have open weights on Hugging Face,
+  so either can be run at a fixed revision. Nano is listed for one H100, which Festus
+  has. Flash is listed for four H200s or eight H100s, which Festus does not have.
+
+**Preferred candidate, not decided:** FM suggested on 22 December 2026 that Nano may be
+the better choice. A Nano run on Festus would keep the rule above. It needs a pinned
+vLLM build, since no release was found to carry the model, then the reasoning probe, a
+12-speech smoke test and a full run on prompt v3. How well it reads these passages is
+unknown. The hosted Flash run stays the default until then.
+
+**If hosted runs are kept instead**, the proposed conditions are: (1) the exact model
+name, the settings and the model name returned with each answer are recorded; (2) the
+validated labels are committed; (3) about 200 random passages are sent again and the
+agreement is published; (4) a run on pinned weights with the same prompt is published
+beside it; and (5) the site and `CITATION.cff` say it was hosted and cannot be repeated
+exactly. The December run does not meet (3), and did not keep the returned name in (1).
 
 ### Decisions from the preliminary Qwen review (10 September 2026)
 
