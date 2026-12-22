@@ -88,6 +88,9 @@ def by_year(speeches: pd.DataFrame) -> list[dict[str, object]]:
     from them, so a consumer cannot divide one reading set by another and call
     the result a rate.  That is the trap R9 names, and the artefact refuses to
     hold the shape that invites it.
+
+    `sufficient` is the annual series' own rule (`MIN_SPEECHES_PER_PERIOD`): a
+    year under it keeps its counts, and a share of it is not drawn.
     """
     _require(speeches, ["year"])
     masks = speech_masks(speeches)
@@ -97,6 +100,7 @@ def by_year(speeches: pd.DataFrame) -> list[dict[str, object]]:
         {
             "year": int(year),
             "held": int(total),
+            "sufficient": bool(total >= series.MIN_SPEECHES_PER_PERIOD),
             "scopes": {key: int(counted[key].get(year, 0)) for key in masks},
         }
         for year, total in held.items()
@@ -200,6 +204,7 @@ def scope_payload(speeches: pd.DataFrame, meta: dict[str, object]) -> dict[str, 
             "meetings": int(speeches["meeting_symbol"].nunique()),
         },
         "scopes": summary(speeches),
+        "minimum_speeches": series.MIN_SPEECHES_PER_PERIOD,
         "years": by_year(speeches),
         "delegations": by_delegation(speeches),
     }

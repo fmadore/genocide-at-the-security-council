@@ -632,142 +632,598 @@
   }
  },
  "decomposition": {
-  "agenda_item_manual": [
-   {
-    "change": -0.028586,
-    "composition": 1.1e-05,
-    "from": 1990,
-    "group_column": "agenda_item_manual",
-    "largest": [
-     {
-      "contribution": -0.017683,
-      "group": "Syria"
-     },
-     {
-      "contribution": -0.010903,
-      "group": "Rwanda"
-     }
-    ],
-    "rate_from": 0.069264,
-    "rate_to": 0.040678,
-    "to": 2000,
-    "within": -0.028597
-   },
-   {
-    "change": -0.004254,
-    "composition": 0.00068,
-    "from": 2000,
-    "group_column": "agenda_item_manual",
-    "largest": [
-     {
-      "contribution": -0.017106,
-      "group": "Rwanda"
-     },
-     {
-      "contribution": 0.012852,
-      "group": "Syria"
-     }
-    ],
-    "rate_from": 0.040678,
-    "rate_to": 0.036424,
-    "to": 2010,
-    "within": -0.004934
-   },
-   {
-    "change": -0.019617,
-    "composition": -0.000239,
-    "from": 2010,
-    "group_column": "agenda_item_manual",
-    "largest": [
-     {
-      "contribution": -0.029801,
-      "group": "Syria"
-     },
-     {
-      "contribution": 0.010184,
-      "group": "Rwanda"
-     }
-    ],
-    "rate_from": 0.036424,
-    "rate_to": 0.016807,
-    "to": 2020,
-    "within": -0.019378
-   }
-  ],
-  "speaker_group": [
-   {
-    "change": -0.028586,
-    "composition": 0.002127,
-    "from": 1990,
-    "group_column": "speaker_group",
-    "largest": [
-     {
-      "contribution": -0.024463,
-      "group": "P5"
-     },
-     {
-      "contribution": -0.007147,
-      "group": "E10"
-     },
-     {
-      "contribution": 0.003023,
-      "group": "Non-member state"
-     }
-    ],
-    "rate_from": 0.069264,
-    "rate_to": 0.040678,
-    "to": 2000,
-    "within": -0.030713
-   },
-   {
-    "change": -0.004254,
-    "composition": 9e-05,
-    "from": 2000,
-    "group_column": "speaker_group",
-    "largest": [
-     {
-      "contribution": -0.010405,
-      "group": "Non-member state"
-     },
-     {
-      "contribution": 0.009698,
-      "group": "E10"
-     },
-     {
-      "contribution": -0.003547,
-      "group": "P5"
-     }
-    ],
-    "rate_from": 0.040678,
-    "rate_to": 0.036424,
-    "to": 2010,
-    "within": -0.004344
-   },
-   {
-    "change": -0.019617,
-    "composition": -0.001019,
-    "from": 2010,
-    "group_column": "speaker_group",
-    "largest": [
-     {
-      "contribution": -0.019868,
-      "group": "E10"
-     },
-     {
-      "contribution": 0.006873,
-      "group": "Non-member state"
-     },
-     {
-      "contribution": -0.006623,
-      "group": "P5"
-     }
-    ],
-    "rate_from": 0.036424,
-    "rate_to": 0.016807,
-    "to": 2020,
-    "within": -0.018598
-   }
-  ]
+  "all": {
+   "agenda_item1": [
+    {
+     "change": -0.028586,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": 0.0,
+     "composition_ci95": [
+      0.0,
+      0.0
+     ],
+     "from": 1990,
+     "group_column": "agenda_item1",
+     "largest": [
+      {
+       "contribution": -0.028586,
+       "group": "Africa"
+      }
+     ],
+     "rate_from": 0.069264,
+     "rate_to": 0.040678,
+     "to": 2000,
+     "within": -0.028586,
+     "within_ci95": [
+      -0.07592,
+      0.013997
+     ]
+    },
+    {
+     "change": -0.004254,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": 0.0,
+     "composition_ci95": [
+      0.0,
+      0.0
+     ],
+     "from": 2000,
+     "group_column": "agenda_item1",
+     "largest": [
+      {
+       "contribution": -0.004254,
+       "group": "Africa"
+      }
+     ],
+     "rate_from": 0.040678,
+     "rate_to": 0.036424,
+     "to": 2010,
+     "within": -0.004254,
+     "within_ci95": [
+      -0.033584,
+      0.027531
+     ]
+    },
+    {
+     "change": -0.019617,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": 0.0,
+     "composition_ci95": [
+      0.0,
+      0.0
+     ],
+     "from": 2010,
+     "group_column": "agenda_item1",
+     "largest": [
+      {
+       "contribution": -0.019617,
+       "group": "Africa"
+      }
+     ],
+     "rate_from": 0.036424,
+     "rate_to": 0.016807,
+     "to": 2020,
+     "within": -0.019617,
+     "within_ci95": [
+      -0.053157,
+      0.012417
+     ]
+    }
+   ],
+   "agenda_item_manual": [
+    {
+     "change": -0.028586,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": 1.1e-05,
+     "composition_ci95": [
+      -0.002249,
+      0.001779
+     ],
+     "from": 1990,
+     "group_column": "agenda_item_manual",
+     "largest": [
+      {
+       "contribution": -0.017683,
+       "group": "Syria"
+      },
+      {
+       "contribution": -0.010903,
+       "group": "Rwanda"
+      }
+     ],
+     "rate_from": 0.069264,
+     "rate_to": 0.040678,
+     "to": 2000,
+     "within": -0.028597,
+     "within_ci95": [
+      -0.075683,
+      0.013742
+     ]
+    },
+    {
+     "change": -0.004254,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": 0.00068,
+     "composition_ci95": [
+      -0.001156,
+      0.003726
+     ],
+     "from": 2000,
+     "group_column": "agenda_item_manual",
+     "largest": [
+      {
+       "contribution": -0.017106,
+       "group": "Rwanda"
+      },
+      {
+       "contribution": 0.012852,
+       "group": "Syria"
+      }
+     ],
+     "rate_from": 0.040678,
+     "rate_to": 0.036424,
+     "to": 2010,
+     "within": -0.004934,
+     "within_ci95": [
+      -0.03412,
+      0.026539
+     ]
+    },
+    {
+     "change": -0.019617,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": -0.000239,
+     "composition_ci95": [
+      -0.003035,
+      0.002174
+     ],
+     "from": 2010,
+     "group_column": "agenda_item_manual",
+     "largest": [
+      {
+       "contribution": -0.029801,
+       "group": "Syria"
+      },
+      {
+       "contribution": 0.010184,
+       "group": "Rwanda"
+      }
+     ],
+     "rate_from": 0.036424,
+     "rate_to": 0.016807,
+     "to": 2020,
+     "within": -0.019378,
+     "within_ci95": [
+      -0.051688,
+      0.011459
+     ]
+    }
+   ],
+   "speaker_group": [
+    {
+     "change": -0.028586,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": 0.002127,
+     "composition_ci95": [
+      -0.001963,
+      0.007967
+     ],
+     "from": 1990,
+     "group_column": "speaker_group",
+     "largest": [
+      {
+       "contribution": -0.024463,
+       "group": "P5"
+      },
+      {
+       "contribution": -0.007147,
+       "group": "E10"
+      },
+      {
+       "contribution": 0.003023,
+       "group": "Non-member state"
+      }
+     ],
+     "rate_from": 0.069264,
+     "rate_to": 0.040678,
+     "to": 2000,
+     "within": -0.030713,
+     "within_ci95": [
+      -0.081471,
+      0.013706
+     ]
+    },
+    {
+     "change": -0.004254,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": 9e-05,
+     "composition_ci95": [
+      -0.002741,
+      0.00344
+     ],
+     "from": 2000,
+     "group_column": "speaker_group",
+     "largest": [
+      {
+       "contribution": -0.010405,
+       "group": "Non-member state"
+      },
+      {
+       "contribution": 0.009698,
+       "group": "E10"
+      },
+      {
+       "contribution": -0.003547,
+       "group": "P5"
+      }
+     ],
+     "rate_from": 0.040678,
+     "rate_to": 0.036424,
+     "to": 2010,
+     "within": -0.004344,
+     "within_ci95": [
+      -0.035072,
+      0.028213
+     ]
+    },
+    {
+     "change": -0.019617,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": -0.001019,
+     "composition_ci95": [
+      -0.006041,
+      0.004149
+     ],
+     "from": 2010,
+     "group_column": "speaker_group",
+     "largest": [
+      {
+       "contribution": -0.019868,
+       "group": "E10"
+      },
+      {
+       "contribution": 0.006873,
+       "group": "Non-member state"
+      },
+      {
+       "contribution": -0.006623,
+       "group": "P5"
+      }
+     ],
+     "rate_from": 0.036424,
+     "rate_to": 0.016807,
+     "to": 2020,
+     "within": -0.018598,
+     "within_ci95": [
+      -0.054027,
+      0.014329
+     ]
+    }
+   ]
+  },
+  "substantive": {
+   "agenda_item1": [
+    {
+     "change": -0.028586,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": 0.0,
+     "composition_ci95": [
+      0.0,
+      0.0
+     ],
+     "from": 1990,
+     "group_column": "agenda_item1",
+     "largest": [
+      {
+       "contribution": -0.028586,
+       "group": "Africa"
+      }
+     ],
+     "rate_from": 0.069264,
+     "rate_to": 0.040678,
+     "to": 2000,
+     "within": -0.028586,
+     "within_ci95": [
+      -0.07592,
+      0.013997
+     ]
+    },
+    {
+     "change": -0.004254,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": 0.0,
+     "composition_ci95": [
+      0.0,
+      0.0
+     ],
+     "from": 2000,
+     "group_column": "agenda_item1",
+     "largest": [
+      {
+       "contribution": -0.004254,
+       "group": "Africa"
+      }
+     ],
+     "rate_from": 0.040678,
+     "rate_to": 0.036424,
+     "to": 2010,
+     "within": -0.004254,
+     "within_ci95": [
+      -0.033584,
+      0.027531
+     ]
+    },
+    {
+     "change": -0.019617,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": 0.0,
+     "composition_ci95": [
+      0.0,
+      0.0
+     ],
+     "from": 2010,
+     "group_column": "agenda_item1",
+     "largest": [
+      {
+       "contribution": -0.019617,
+       "group": "Africa"
+      }
+     ],
+     "rate_from": 0.036424,
+     "rate_to": 0.016807,
+     "to": 2020,
+     "within": -0.019617,
+     "within_ci95": [
+      -0.053157,
+      0.012417
+     ]
+    }
+   ],
+   "agenda_item_manual": [
+    {
+     "change": -0.028586,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": 1.1e-05,
+     "composition_ci95": [
+      -0.002249,
+      0.001779
+     ],
+     "from": 1990,
+     "group_column": "agenda_item_manual",
+     "largest": [
+      {
+       "contribution": -0.017683,
+       "group": "Syria"
+      },
+      {
+       "contribution": -0.010903,
+       "group": "Rwanda"
+      }
+     ],
+     "rate_from": 0.069264,
+     "rate_to": 0.040678,
+     "to": 2000,
+     "within": -0.028597,
+     "within_ci95": [
+      -0.075683,
+      0.013742
+     ]
+    },
+    {
+     "change": -0.004254,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": 0.00068,
+     "composition_ci95": [
+      -0.001156,
+      0.003726
+     ],
+     "from": 2000,
+     "group_column": "agenda_item_manual",
+     "largest": [
+      {
+       "contribution": -0.017106,
+       "group": "Rwanda"
+      },
+      {
+       "contribution": 0.012852,
+       "group": "Syria"
+      }
+     ],
+     "rate_from": 0.040678,
+     "rate_to": 0.036424,
+     "to": 2010,
+     "within": -0.004934,
+     "within_ci95": [
+      -0.03412,
+      0.026539
+     ]
+    },
+    {
+     "change": -0.019617,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": -0.000239,
+     "composition_ci95": [
+      -0.003035,
+      0.002174
+     ],
+     "from": 2010,
+     "group_column": "agenda_item_manual",
+     "largest": [
+      {
+       "contribution": -0.029801,
+       "group": "Syria"
+      },
+      {
+       "contribution": 0.010184,
+       "group": "Rwanda"
+      }
+     ],
+     "rate_from": 0.036424,
+     "rate_to": 0.016807,
+     "to": 2020,
+     "within": -0.019378,
+     "within_ci95": [
+      -0.051688,
+      0.011459
+     ]
+    }
+   ],
+   "speaker_group": [
+    {
+     "change": -0.028586,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": 0.002127,
+     "composition_ci95": [
+      -0.001963,
+      0.007967
+     ],
+     "from": 1990,
+     "group_column": "speaker_group",
+     "largest": [
+      {
+       "contribution": -0.024463,
+       "group": "P5"
+      },
+      {
+       "contribution": -0.007147,
+       "group": "E10"
+      },
+      {
+       "contribution": 0.003023,
+       "group": "Non-member state"
+      }
+     ],
+     "rate_from": 0.069264,
+     "rate_to": 0.040678,
+     "to": 2000,
+     "within": -0.030713,
+     "within_ci95": [
+      -0.081471,
+      0.013706
+     ]
+    },
+    {
+     "change": -0.004254,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": 9e-05,
+     "composition_ci95": [
+      -0.002741,
+      0.00344
+     ],
+     "from": 2000,
+     "group_column": "speaker_group",
+     "largest": [
+      {
+       "contribution": -0.010405,
+       "group": "Non-member state"
+      },
+      {
+       "contribution": 0.009698,
+       "group": "E10"
+      },
+      {
+       "contribution": -0.003547,
+       "group": "P5"
+      }
+     ],
+     "rate_from": 0.040678,
+     "rate_to": 0.036424,
+     "to": 2010,
+     "within": -0.004344,
+     "within_ci95": [
+      -0.035072,
+      0.028213
+     ]
+    },
+    {
+     "change": -0.019617,
+     "common": [
+      1.0,
+      1.0
+     ],
+     "composition": -0.001019,
+     "composition_ci95": [
+      -0.006041,
+      0.004149
+     ],
+     "from": 2010,
+     "group_column": "speaker_group",
+     "largest": [
+      {
+       "contribution": -0.019868,
+       "group": "E10"
+      },
+      {
+       "contribution": 0.006873,
+       "group": "Non-member state"
+      },
+      {
+       "contribution": -0.006623,
+       "group": "P5"
+      }
+     ],
+     "rate_from": 0.036424,
+     "rate_to": 0.016807,
+     "to": 2020,
+     "within": -0.018598,
+     "within_ci95": [
+      -0.054027,
+      0.014329
+     ]
+    }
+   ]
+  }
  },
  "frames": {
   "by_year": {
@@ -3870,13 +4326,13 @@
     "accepted": false,
     "after": 0.03597122302158273,
     "after_ci95": [
-     0.025311275795380957,
-     0.050886265098040985
+     0.024970062742827655,
+     0.05156289186508844
     ],
     "before": 0.09734513274336283,
     "before_ci95": [
-     0.05522848262563243,
-     0.16593837956110763
+     0.04835879681413281,
+     0.18624214714467074
     ],
     "blocks": 192,
     "label": "1996",
@@ -3888,13 +4344,13 @@
     "accepted": false,
     "after": 0.0008992805755395684,
     "after_ci95": [
-     0.0006287641677810859,
-     0.001286182634097465
+     0.0006242805897088298,
+     0.0012954199872207543
     ],
     "before": 0.0024336283185840708,
     "before_ci95": [
-     0.0013477437562956344,
-     0.004394416049303656
+     0.0012141349796213497,
+     0.004877997003975115
     ],
     "blocks": 192,
     "label": "1996",

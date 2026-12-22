@@ -158,7 +158,9 @@ def by_country(
     labels = speeches["country_org"].rename("country_org")
     totals = series.denominators(speeches, labels)
     totals.index.name = "country_org"
-    measured = series.measure(speeches, labels, totals, has_column, count_column)
+    measured = series.measure(
+        speeches, labels, totals, has_column, count_column, clusters=speeches["meeting_symbol"]
+    )
     return totals.rename(columns={"speeches": "held"}).join(measured)
 
 
@@ -751,7 +753,7 @@ def as_rows(frame: pd.DataFrame, period_key: str) -> list[dict[str, object]]:
             "words": _count(row["words"]),
             "speeches": _count(row["speeches"]),
             "speech_rate": _rate(row["speech_rate"], 6),
-            # The Wilson bounds `lib.series.measure` wrote beside the rate, so a
+            # The meeting-clustered bounds `lib.series.measure` wrote beside the rate, so a
             # speaker's 12 of 60 is drawn with the width it has. Null exactly
             # when the rate is: the same withholding rule blanks all three.
             "speech_rate_low": _rate(row.get("speech_rate_low"), 6),

@@ -221,12 +221,76 @@ def wilson_interval(
     return low, high
 
 
+def design_effect(
+    counts: np.ndarray, exposure: np.ndarray, *, family: str = "binomial"
+) -> float:
+    """How many times wider clustering in meetings makes a rate's variance.
+
+    One entry per meeting. Speeches in one debate are not independent draws:
+    the ratio estimator's variance over whole meetings is divided by the
+    variance the same total would have if every speech stood alone. Never below
+    one, so clustering can widen an interval and not narrow it. A share of none
+    or of all has no spread to measure and gives one; a rate resting on a single
+    meeting has no second meeting to compare it with, and counts as one draw.
+    """
+    c = np.asarray(counts, dtype=float)
+    n = np.asarray(exposure, dtype=float)
+    held = n > 0
+    c, n = c[held], n[held]
+    total = float(n.sum())
+    if total <= 0:
+        return 1.0
+    rate = float(c.sum()) / total
+    alone = rate * (1 - rate) / total if family == "binomial" else rate / total
+    if alone <= 0:
+        return 1.0
+    if c.size < 2:
+        return max(1.0, total if family == "binomial" else float(c.sum()))
+    clustered = c.size / (c.size - 1) * float(((c - rate * n) ** 2).sum()) / total**2
+    return max(1.0, clustered / alone)
+
+
+def clustered_wilson(
+    frame: pd.DataFrame,
+    labels: pd.Series,
+    clusters: pd.Series,
+    has_column: str,
+) -> pd.DataFrame:
+    """Wilson bounds per label, with each denominator cut to its effective size.
+
+    The speeches of a label are grouped by meeting, the :func:`design_effect` of
+    that grouping measured, and Wilson applied to the successes and trials
+    divided by it, so a delegation heard in two debates is not given the
+    precision of one heard in forty.
+    """
+    per_meeting = (
+        pd.DataFrame(
+            {
+                "label": labels.to_numpy(),
+                "cluster": clusters.to_numpy(),
+                "has": frame[has_column].astype(bool).to_numpy(),
+            }
+        )
+        .groupby(["label", "cluster"], sort=True, observed=True)["has"]
+        .agg(["sum", "size"])
+    )
+    rows = {}
+    for label, block in per_meeting.groupby(level=0, sort=True):
+        k, n = block["sum"].to_numpy(dtype=float), block["size"].to_numpy(dtype=float)
+        effect = design_effect(k, n)
+        low, high = wilson_interval(k.sum() / effect, n.sum() / effect)
+        rows[label] = (float(low), float(high))
+    return pd.DataFrame.from_dict(rows, orient="index", columns=["low", "high"])
+
+
 def measure(
     frame: pd.DataFrame,
     periods: pd.Series,
     totals: pd.DataFrame,
     has_column: str,
     count_column: str | None,
+    *,
+    clusters: pd.Series | None = None,
 ) -> pd.DataFrame:
     """One term's series: speeches, occurrences, both rates, and the interval.
 
@@ -235,8 +299,10 @@ def measure(
 
     `speech_rate_low` and `speech_rate_high` are the Wilson 95% bounds of the
     speech rate, computed here beside the rate so that every consumer — the
-    annual chart, the monthly grid, a speaker's row — gets the same interval
-    by the same arithmetic rather than its own.
+    annual chart, a speaker's row — gets the same interval by the same
+    arithmetic rather than its own. Given `clusters`, the meeting of each
+    speech, they are :func:`clustered_wilson`'s and allow for speeches sharing
+    a debate.
 
     ``count_column=None`` is for a *corpus predicate* — a named population such
     as R8's genocide-free atrocity speeches, which a speech either belongs to or
@@ -259,6 +325,9 @@ def measure(
     out["speeches"] = grouped["speeches"].astype("int64")
     out["speech_rate"] = out["speeches"] / totals["speeches"]
     low, high = wilson_interval(out["speeches"].to_numpy(), totals["speeches"].to_numpy())
+    if clusters is not None:
+        bounds = clustered_wilson(frame, periods, clusters, has_column).reindex(totals.index)
+        low, high = bounds["low"].to_numpy(), bounds["high"].to_numpy()
     out["speech_rate_low"] = low
     out["speech_rate_high"] = high
     if count_column is None:
@@ -342,11 +411,26 @@ def meeting_bootstrap(
     return out
 
 
+def _kitagawa(
+    n1: np.ndarray, h1: np.ndarray, n2: np.ndarray, h2: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Composition and within, per group, over the last axis; see `rate_decomposition`."""
+    w1 = n1 / n1.sum(axis=-1, keepdims=True)
+    w2 = n2 / n2.sum(axis=-1, keepdims=True)
+    r1 = np.divide(h1, n1, out=np.zeros_like(h1), where=n1 > 0)
+    r2 = np.divide(h2, n2, out=np.zeros_like(h2), where=n2 > 0)
+    r1, r2 = np.where(n1 > 0, r1, r2), np.where(n2 > 0, r2, r1)
+    return (w2 - w1) * (r1 + r2) / 2, (r2 - r1) * (w1 + w2) / 2
+
+
 def rate_decomposition(
     frame: pd.DataFrame,
     periods: pd.Series,
     has_column: str,
     group_column: str,
+    *,
+    resamples: int = CLUSTER_RESAMPLES,
+    seed: int = CLUSTER_SEED,
 ) -> list[dict[str, object]]:
     """How much of each change in a speech rate is composition, and how much use.
 
@@ -363,36 +447,52 @@ def rate_decomposition(
     only has no rate in the other; its rate is carried across, so its whole
     contribution is composition — a new agenda item arriving is a change in
     what the Council talks about, not in how (docs/ROADMAP.md, RV18).
+
+    **That rule decides the answer where groups rarely last.** `common` is the
+    share of each period's speeches in groups both periods hold; under a fine
+    grouping it can be small, and the rest is composition by definition. The
+    95% intervals resample each period's meetings whole.
     """
     keyed = pd.DataFrame(
         {
             "period": periods.to_numpy(),
             "group": frame[group_column].astype("string").fillna("Unknown").to_numpy(),
+            "meeting": frame["meeting_symbol"].to_numpy(),
             "has": frame[has_column].astype(bool).to_numpy(),
         }
     )
-    cells = keyed.groupby(["period", "group"], sort=True)["has"].agg(["size", "sum"])
-    ordered = sorted(keyed["period"].unique())
+    tables = {}
+    for name, block in keyed.groupby("period", sort=True):
+        cells = block.groupby(["meeting", "group"], sort=True)["has"].agg(["size", "sum"])
+        tables[name] = tuple(
+            cells[column].unstack(fill_value=0).astype(float) for column in ("size", "sum")
+        )
+    rng = np.random.default_rng(seed)
     out: list[dict[str, object]] = []
-    for first, second in itertools.pairwise(ordered):
-        a = cells.loc[first]
-        b = cells.loc[second]
-        groups = a.index.union(b.index)
-        n1 = a["size"].reindex(groups, fill_value=0).to_numpy(dtype=float)
-        n2 = b["size"].reindex(groups, fill_value=0).to_numpy(dtype=float)
-        h1 = a["sum"].reindex(groups, fill_value=0).to_numpy(dtype=float)
-        h2 = b["sum"].reindex(groups, fill_value=0).to_numpy(dtype=float)
-        w1, w2 = n1 / n1.sum(), n2 / n2.sum()
-        with np.errstate(divide="ignore", invalid="ignore"):
-            r1 = np.where(n1 > 0, h1 / np.where(n1 > 0, n1, 1), np.nan)
-            r2 = np.where(n2 > 0, h2 / np.where(n2 > 0, n2, 1), np.nan)
-        r1 = np.where(np.isnan(r1), r2, r1)
-        r2 = np.where(np.isnan(r2), r1, r2)
-        composition = float(((w2 - w1) * (r1 + r2) / 2).sum())
-        within = float(((r2 - r1) * (w1 + w2) / 2).sum())
-        before, after = float(h1.sum() / n1.sum()), float(h2.sum() / n2.sum())
-        contributions = (w2 - w1) * (r1 + r2) / 2 + (r2 - r1) * (w1 + w2) / 2
+    for first, second in itertools.pairwise(tables):
+        groups = tables[first][0].columns.union(tables[second][0].columns)
+        size1, sum1, size2, sum2 = (
+            table.reindex(columns=groups, fill_value=0).to_numpy()
+            for table in (*tables[first], *tables[second])
+        )
+        n1, h1, n2, h2 = (table.sum(axis=0) for table in (size1, sum1, size2, sum2))
+        by_group, inside = _kitagawa(n1, h1, n2, h2)
+        contributions = by_group + inside
         top = np.argsort(-np.abs(contributions))[:5]
+        shared = (n1 > 0) & (n2 > 0)
+
+        drawn = []
+        for sizes, sums in ((size1, sum1), (size2, sum2)):
+            meetings = len(sizes)
+            weights = rng.multinomial(meetings, np.full(meetings, 1 / meetings), size=resamples)
+            drawn += [weights @ sizes, weights @ sums]
+        parts = _kitagawa(*drawn)
+        intervals = [
+            [round(float(bound), 6) for bound in np.percentile(part.sum(axis=1), [2.5, 97.5])]
+            for part in parts
+        ]
+
+        before, after = float(h1.sum() / n1.sum()), float(h2.sum() / n2.sum())
         out.append(
             {
                 "from": first.item() if hasattr(first, "item") else first,
@@ -400,8 +500,14 @@ def rate_decomposition(
                 "rate_from": round(before, 6),
                 "rate_to": round(after, 6),
                 "change": round(after - before, 6),
-                "composition": round(composition, 6),
-                "within": round(within, 6),
+                "composition": round(float(by_group.sum()), 6),
+                "within": round(float(inside.sum()), 6),
+                "composition_ci95": intervals[0],
+                "within_ci95": intervals[1],
+                "common": [
+                    round(float(n1[shared].sum() / n1.sum()), 6),
+                    round(float(n2[shared].sum() / n2.sum()), 6),
+                ],
                 "largest": [
                     {"group": str(groups[i]), "contribution": round(float(contributions[i]), 6)}
                     for i in top
@@ -420,6 +526,34 @@ def rate_decomposition(
 # lives here rather than in `lib.actors` — which is where it was first written —
 # because it is a fact about denominators rather than about countries. Both
 # consumers declare their own threshold and derive it from the same function.
+
+
+#: Speeches a month must hold before its rates are published.
+#:
+#: Derived, not declared: at the corpus prevalence of about 2.5%, observing no
+#: term-bearing speech in n tries only puts a 95% ceiling below that prevalence
+#: once n reaches about 119 (:func:`informative_zero_minimum`). Below it, an
+#: empty month means "the Council barely sat" rather than "the Council was
+#: quiet" — and on a heatmap the two are the same white square. `build_monthly`
+#: recomputes the requirement against the corpus it loads and says so if 125
+#: stops meeting it. It is the same number `lib.actors` declares for a
+#: speaker's slice, by the same argument applied to a different denominator,
+#: and not by inheritance.
+MIN_SPEECHES_PER_MONTH = 125
+
+#: The same minimum, for a year, a quarter and a cell of a breakdown.
+#:
+#: Until November 2026 only the monthly grid withheld anything, on the grounds
+#: that "a year and a quarter always hold thousands of speeches". That was true
+#: of the 1992-2023 corpus this step was written for and stopped being true
+#: when the record was extended to 1946: 1959 holds 86 speeches in four
+#: meetings, 39 quarters hold fewer than 125 and three fewer than 30, and a
+#: split by speaker group has cells of one speech. Their rates were published
+#: and drawn like any other — `icj` peaked at 25.7% on 9 of 35 speeches, and
+#: one non-state speech in 1993 set a chart's axis to 100%. One rule now, at
+#: every grain: the counts are always written, and a rate needs the
+#: denominator at which a zero would mean something.
+MIN_SPEECHES_PER_PERIOD = MIN_SPEECHES_PER_MONTH
 
 
 def zero_ceiling(n: int, alpha: float = 0.05) -> float:
@@ -518,9 +652,12 @@ def breakdown(
         .reset_index()
     )
     grouped["speech_rate"] = grouped["speeches"] / grouped["held"]
-    low, high = wilson_interval(grouped["speeches"].to_numpy(), grouped["held"].to_numpy())
-    grouped["speech_rate_low"] = low
-    grouped["speech_rate_high"] = high
+    # One label per (period, category) cell, so a cell's interval allows for its
+    # speeches sharing meetings; `ngroup` numbers them in the order above.
+    cells = frame.groupby([periods.rename("period"), labels.rename(by)], sort=True).ngroup()
+    bounds = clustered_wilson(frame, cells, frame["meeting_symbol"], has_column)
+    grouped["speech_rate_low"] = bounds["low"].reindex(range(len(grouped))).to_numpy()
+    grouped["speech_rate_high"] = bounds["high"].reindex(range(len(grouped))).to_numpy()
     if count_column is None:
         grouped["occurrences"] = pd.NA
         grouped["token_rate"] = pd.NA
@@ -839,8 +976,15 @@ def likelihood_gains(
     )
 
 
-def _rate_interval(count: int, exposure: int, family: str) -> tuple[float, float]:
-    """Approximate 95% interval for one aggregated segment rate."""
+def _rate_interval(
+    count: float, exposure: float, family: str, effect: float = 1.0
+) -> tuple[float, float]:
+    """Approximate 95% interval for one aggregated segment rate.
+
+    `effect` is the segment's :func:`design_effect`: the count and the exposure
+    are divided by it, which leaves the rate alone and widens the interval.
+    """
+    count, exposure = count / effect, exposure / effect
     if exposure <= 0:
         return float("nan"), float("nan")
     if family == "binomial":
@@ -1032,6 +1176,13 @@ def rate_change_point(
     left_count, right_count = int(observed[:split].sum()), int(observed[split:].sum())
     left_exposure, right_exposure = int(held[:split].sum()), int(held[split:].sum())
     before, after = left_count / left_exposure, right_count / right_exposure
+    left_effect = right_effect = 1.0
+    if blocks is not None:
+        left = blocks["period"].to_numpy() < split
+        left_effect, right_effect = (
+            design_effect(part["count"].to_numpy(), part["exposure"].to_numpy(), family=family)
+            for part in (blocks.loc[left], blocks.loc[~left])
+        )
     return {
         "index": split,
         "label": str(labels[split]),
@@ -1044,9 +1195,10 @@ def rate_change_point(
         "alpha": alpha,
         "accepted": p_value <= alpha,
         "before": before,
-        "before_ci95": list(_rate_interval(left_count, left_exposure, family)),
+        "before_ci95": list(_rate_interval(left_count, left_exposure, family, left_effect)),
         "after": after,
-        "after_ci95": list(_rate_interval(right_count, right_exposure, family)),
+        "after_ci95": list(_rate_interval(right_count, right_exposure, family, right_effect)),
+        "design_effect": [round(left_effect, 4), round(right_effect, 4)],
         "ratio": after / before if before else None,
         "counts": [left_count, right_count],
         "exposure": [left_exposure, right_exposure],

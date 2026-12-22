@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 from conftest import make_speeches
-from lib import scopes
+from lib import scopes, series
 
 
 def corpus() -> pd.DataFrame:
@@ -107,12 +107,22 @@ def test_each_cut_carries_the_population_it_came_out_of() -> None:
     years = scopes.by_year(corpus())
 
     assert years == [
-        {"year": 1994, "held": 2, "scopes": {"word": 1, "vocabulary": 2, "debate": 2}},
-        {"year": 1995, "held": 2, "scopes": {"word": 0, "vocabulary": 1, "debate": 0}},
+        {"year": 1994, "held": 2, "sufficient": False,
+         "scopes": {"word": 1, "vocabulary": 2, "debate": 2}},
+        {"year": 1995, "held": 2, "sufficient": False,
+         "scopes": {"word": 0, "vocabulary": 1, "debate": 0}},
     ]
     # The denominator is the corpus, not the reading set: the two years hold
     # every speech in the frame whatever the scope selects out of them.
     assert sum(row["held"] for row in years) == len(corpus())
+
+
+def test_a_year_under_the_minimum_is_marked_as_the_annual_series_marks_it() -> None:
+    """1959 held 86 speeches: withheld in one figure and drawn in the next until December 2026."""
+    enough = series.MIN_SPEECHES_PER_PERIOD
+    frame = pd.concat([corpus()] * enough, ignore_index=True).iloc[: 2 * enough + 1]
+    frame["year"] = [1994] * enough + [1995] * (enough - 1) + [1996] * 2
+    assert [row["sufficient"] for row in scopes.by_year(frame)] == [True, False, False]
 
 
 def test_a_speaker_cut_ranks_only_speakers_a_reading_set_holds() -> None:

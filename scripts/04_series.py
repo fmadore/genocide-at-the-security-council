@@ -55,9 +55,7 @@ from lib.paths import (
 )
 
 # The artefacts' builders live in lib.series_payload; this script reads,
-# writes and narrates. Every name imported with a redundant `as` is a
-# re-export, kept importable from this module for the callers and tests that
-# still reach it here; new code imports it from where it is defined.
+# writes and narrates.
 from lib.series_payload import (
     BREAKDOWNS,
     MIN_SPEECHES_PER_PERIOD,
@@ -67,16 +65,8 @@ from lib.series_payload import (
     build_decomposition,
     build_monthly,
     build_series,
+    build_substantive,
 )
-from lib.series_payload import CALENDAR_AGENDA_COLUMN as CALENDAR_AGENDA_COLUMN
-from lib.series_payload import CALENDAR_AGENDA_ITEMS as CALENDAR_AGENDA_ITEMS
-from lib.series_payload import CALENDAR_CONTROL_YEARS as CALENDAR_CONTROL_YEARS
-from lib.series_payload import DECOMPOSED as DECOMPOSED
-from lib.series_payload import DECOMPOSED_TERM as DECOMPOSED_TERM
-from lib.series_payload import TRACKED as TRACKED
-from lib.series_payload import agenda_behind as agenda_behind
-from lib.series_payload import build_month_of_year as build_month_of_year
-from lib.series_payload import measures as measures
 
 #: The corpus columns this step reads besides the lexicon's own. It counts
 #: speeches and words and never reads what was said, so the speech text — most
@@ -90,6 +80,7 @@ CORPUS_COLUMNS = [
     "iso3",
     "tokens",
     "words",
+    "source_procedural",
     *(column for column, _ in BREAKDOWNS),
 ]
 
@@ -269,6 +260,14 @@ def inference_lines(inference: dict) -> list[str]:
                 f"- `{name}`, {unit}: best partition starts in **{result['label']}** "
                 f"({shown}{ratio}); {calibration}; **{outcome}**."
             )
+    for result in inference.get("sensitivity", {}).values():
+        if result is None:
+            continue
+        lines.append(
+            f"- `genocide`, share of speeches without procedural turns: best partition starts "
+            f"in **{result['label']}** ({result['before']:.2%} → {result['after']:.2%}, "
+            f"x{result['ratio']:.2f}); p = {result['p_value']:.4f}."
+        )
     lines.append("")
     accepted = [
         (name, measure)
@@ -458,6 +457,11 @@ def run(
         f"{len(annual['terms'])} measures"
     )
 
+    console.step("Building the annual shares without procedural turns")
+    substantive = build_substantive(speeches, lex, minimum_period)
+    annual["substantive"] = substantive
+    console.info(f"{sum(substantive['speeches']):,} of {len(speeches):,} turns are substantive")  # type: ignore[arg-type]
+
     console.step("Building quarterly series")
     observed = sorted(series.period(speeches, "quarter").unique())
     quarterly, _ = build_series(
@@ -484,13 +488,14 @@ def run(
 
     console.step("Decomposing the genocide rate, decade to decade")
     decomposition = build_decomposition(speeches)
-    for block in decomposition["splits"].values():  # type: ignore[union-attr]
-        latest = block[-1]
-        console.info(
-            f"{block[0]['group_column']}: {latest['from']}s → {latest['to']}s change "
-            f"{latest['change']:+.4f} = composition {latest['composition']:+.4f} "
-            f"+ within {latest['within']:+.4f}"
-        )
+    for population, splits in decomposition["splits"].items():  # type: ignore[attr-defined]
+        for block in splits.values():
+            latest = block[-1]
+            console.info(
+                f"{population}, {block[0]['group_column']}: {latest['from']}s → {latest['to']}s change "
+                f"{latest['change']:+.4f} = composition {latest['composition']:+.4f} "
+                f"+ within {latest['within']:+.4f}"
+            )
 
     console.step("Detecting change points")
     change = build_change_points(
