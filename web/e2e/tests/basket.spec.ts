@@ -10,6 +10,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { base } from '../../playwright.config';
 
 const concordance = `${base}/concordance/`;
@@ -200,6 +201,59 @@ test(
 		expect(after.items[0].note).toBe('Kept from the first tab.');
 	}
 );
+
+/**
+ * Occurrences are numbered per term, so one number can name two passages. The
+ * reader used to save the term of its Highlight menu, and the basket to refuse
+ * the second passage as a duplicate of the first.
+ */
+test('a passage is kept under its own term, beside one with the same number', async ({ page }) => {
+	const fixture = (path: string) => new URL(`../fixtures/data/${path}`, import.meta.url);
+	const meeting = JSON.parse(
+		gunzipSync(await readFile(fixture('speeches/SC07000-01.json.gz'))).toString()
+	);
+	meeting.speeches[0].hits.atrocities = [[71, 79]];
+	const lines = JSON.parse(await readFile(fixture('kwic/genocide.json'), 'utf8'));
+	await page.route('**/speeches/SC07000-01.json.gz', (route) =>
+		route.fulfill({
+			body: gzipSync(JSON.stringify(meeting)),
+			contentType: 'application/octet-stream'
+		})
+	);
+	await page.route('**/kwic/atrocities.json', (route) =>
+		route.fulfill({ json: { ...lines, term: 'atrocities' } })
+	);
+
+	const passage = (term: string) =>
+		`${base}/reader/SC07000-01?term=${term}&speech=SC07000-01-001&occurrence=SC07000-01-001%231`;
+	const add = page.getByRole('button', { name: 'Add to basket' });
+	await page.goto(passage('genocide'));
+	await expect(add).toBeEnabled();
+	await page.getByRole('combobox', { name: 'Highlight' }).selectOption('atrocities');
+	await add.click();
+	await expect(page.getByRole('button', { name: /^Basket/ })).toContainText('1');
+
+	await page.goto(passage('atrocities'));
+	await expect(add).toBeEnabled();
+	await add.click();
+	await expect(page.getByRole('button', { name: /^Basket/ })).toContainText('2');
+
+	const terms = () =>
+		page.evaluate(() =>
+			JSON.parse(localStorage.getItem('unsc-genocide:basket')!).items.map(
+				(item: { term: string }) => item.term
+			)
+		);
+	expect(await terms()).toEqual(['genocide', 'atrocities']);
+
+	await page.getByRole('button', { name: /^Basket/ }).click();
+	await page
+		.getByRole('dialog')
+		.getByRole('button', { name: /^Remove/ })
+		.first()
+		.click();
+	expect(await terms()).toEqual(['atrocities']);
+});
 
 async function expectNoAxeViolations(page: import('@playwright/test').Page) {
 	const { violations } = await new AxeBuilder({ page }).analyze();

@@ -19,6 +19,7 @@ import {
 	basketCsv,
 	basketFilename,
 	basketJson,
+	basketKey,
 	basketMarkdown,
 	currencyOf,
 	emptyBasket,
@@ -28,7 +29,8 @@ import {
 	removeItem,
 	serializeBasket,
 	setNote,
-	speechItem
+	speechItem,
+	stampsOf
 } from './basket';
 import type { Basket, BasketItem, OccurrenceItem } from './basket';
 import type { KwicLine, Meeting, Speech } from './types';
@@ -152,11 +154,11 @@ describe('changing a basket', () => {
 		const change = addItem(full, item({ id: 'one-too-many' }));
 		expect(change.basket.items).toHaveLength(MAX_ITEMS);
 		expect(change.refused).toContain(String(MAX_ITEMS));
-		expect(holds(change.basket, 'one-too-many')).toBe(false);
+		expect(holds(change.basket, item({ id: 'one-too-many' }))).toBe(false);
 	});
 
 	it('writes a note', () => {
-		const change = setNote(filled(item()), item().id, 'The denial reading.');
+		const change = setNote(filled(item()), item(), 'The denial reading.');
 		expect(change.basket.items[0]!.note).toBe('The denial reading.');
 		expect(change.refused).toBeNull();
 	});
@@ -164,14 +166,85 @@ describe('changing a basket', () => {
 	// Truncation would silently alter what a reader wrote.
 	it('refuses an over-long note rather than cutting it', () => {
 		const long = 'x'.repeat(MAX_NOTE + 1);
-		const change = setNote(filled(item()), item().id, long);
+		const change = setNote(filled(item()), item(), long);
 		expect(change.basket.items[0]!.note).toBe('');
 		expect(change.refused).toContain(String(MAX_NOTE));
 	});
 
-	it('removes by id and leaves the others', () => {
+	it('removes one item and leaves the others', () => {
 		const basket = filled(item({ id: 'a#1' }), item({ id: 'b#1' }));
-		expect(removeItem(basket, 'a#1').basket.items.map((entry) => entry.id)).toEqual(['b#1']);
+		expect(removeItem(basket, item({ id: 'a#1' })).basket.items.map((entry) => entry.id)).toEqual([
+			'b#1'
+		]);
+	});
+});
+
+// Occurrences are numbered per term, so one number names a passage in each term
+// a speech uses: 1,788 speeches use both of these.
+describe('two terms that share an occurrence number', () => {
+	const genocide = item({ term: 'genocide' });
+	const crimes = item({ term: 'war_crimes' });
+
+	it('are two items, not a duplicate', () => {
+		const change = addItem(filled(genocide), crimes);
+		expect(change.refused).toBeNull();
+		expect(change.basket.items).toHaveLength(2);
+		expect(holds(filled(genocide), crimes)).toBe(false);
+	});
+
+	it('are annotated and removed one at a time', () => {
+		const both = filled(genocide, crimes);
+		expect(setNote(both, crimes, 'This one.').basket.items.map((entry) => entry.note)).toEqual([
+			'',
+			'This one.'
+		]);
+		expect(removeItem(both, genocide).basket.items).toEqual([crimes]);
+	});
+
+	it('keep apart a speech and an occurrence with the same number', () => {
+		const speech = speechItem(
+			{ spv: 'S/PV.7000', date: '2014-06-11' } as Meeting,
+			{ id: genocide.id, country: 'Rwanda' } as Speech,
+			EXPORTED,
+			stamps
+		);
+		expect(holds(filled(genocide), speech)).toBe(false);
+		const keys = [genocide, crimes, speech].map(basketKey);
+		expect(new Set(keys).size).toBe(3);
+	});
+});
+
+// The identity is worked out from an item and never stored, so a basket saved
+// before the change is read as it is.
+it('reads a basket saved when a number alone named an item', () => {
+	const stored =
+		'{"version":1,"items":[{"kind":"occurrence","id":"SC00211-01-007#1","term":"genocide",' +
+		'"note":"Kept.","added":"2026-10-01T00:00:00Z","lexiconVersion":8,"analysisHash":"abc",' +
+		'"snapshot":{"spv":"S/PV.211","date":"1947-10-14","country":"Poland","group":"E10",' +
+		'"type":"","agenda":"","keyword":"genocide","sentence":"A sentence."}},' +
+		'{"kind":"speech","id":"SC00211-01-007","note":"","added":"","snapshot":{}}]}';
+	const { basket, unreadable } = readBasket(stored);
+	expect(unreadable).toBeNull();
+	expect(basket.items.map(basketKey)).toEqual([
+		'occurrence:genocide:SC00211-01-007#1',
+		'speech::SC00211-01-007'
+	]);
+	const again = addItem(basket, item({ id: 'SC00211-01-007#1' }));
+	expect(again.refused).toBe('That is already in the basket.');
+});
+
+describe('the version stamps of an artefact', () => {
+	it('are read from its meta block', () => {
+		expect(
+			stampsOf({ script: '', generated: '', lexicon_version: 8, analysis_hash: 'abc' })
+		).toEqual({ lexiconVersion: 8, analysisHash: 'abc' });
+	});
+
+	it('are null where the artefact does not carry them', () => {
+		expect(stampsOf({ script: '', generated: '' })).toEqual({
+			lexiconVersion: null,
+			analysisHash: null
+		});
 	});
 });
 

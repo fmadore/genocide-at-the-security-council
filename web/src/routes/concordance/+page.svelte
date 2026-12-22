@@ -13,7 +13,7 @@
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import X from '@lucide/svelte/icons/x';
 	import { basket } from '#lib/basket.svelte.js';
-	import { occurrenceItem } from '#lib/basket.js';
+	import { occurrenceItem, stampsOf } from '#lib/basket.js';
 	import {
 		CONCORDANCE_DEFAULTS,
 		CORPUS_END_YEAR,
@@ -386,13 +386,8 @@
 	   with the KWIC file's own provenance, so the basket can say later what
 	   version of the word list the occurrence was numbered under. */
 	function keep(line: KwicLine) {
-		const meta = file?.meta ?? data.index.meta;
-		basket.add(
-			occurrenceItem(line, term, new Date().toISOString(), {
-				lexiconVersion: Number.isFinite(meta.lexicon_version) ? Number(meta.lexicon_version) : null,
-				analysisHash: typeof meta.analysis_hash === 'string' ? meta.analysis_hash : null
-			})
-		);
+		const stamps = stampsOf(file?.meta ?? data.index.meta);
+		basket.add(occurrenceItem(line, term, new Date().toISOString(), stamps));
 	}
 
 	function reset() {
@@ -785,6 +780,7 @@
 						</button>
 
 						{#if expanded === line.id}
+							{@const held = basket.has({ kind: 'occurrence', term, id: line.id })}
 							<div class="detail">
 								<!-- Two layers, the same two as the line above: the node carries
 							     the wash, the reader's query carries the rule under the word.
@@ -835,14 +831,9 @@
 									<a class="button" href={readerHref(line)}>
 										Read the whole speech<Icon icon={ArrowRight} />
 									</a>
-									<button
-										type="button"
-										class="ghost"
-										disabled={basket.has(line.id)}
-										onclick={() => keep(line)}
-									>
-										<Icon icon={basket.has(line.id) ? Check : Bookmark} />
-										{basket.has(line.id) ? 'In the basket' : 'Add to basket'}
+									<button type="button" class="ghost" disabled={held} onclick={() => keep(line)}>
+										<Icon icon={held ? Check : Bookmark} />
+										{held ? 'In the basket' : 'Add to basket'}
 									</button>
 									<code class="id">{line.id}</code>
 								</p>
