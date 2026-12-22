@@ -7,6 +7,7 @@ import {
 	languageParams,
 	matrixEdges,
 	matrixTerms,
+	nameSides,
 	readLanguageState,
 	topWords,
 	type LanguageChoices,
@@ -279,5 +280,20 @@ describe('the Concordance query behind a collocate', () => {
 		expect(collocateQuery('genocide', 'crimes', { kind: 'whole', member: 'Rwanda' })).toBe(
 			'term=genocide&q=crimes'
 		);
+	});
+});
+
+describe('the side a name is written on', () => {
+	const at = (word: string, g2: number, log_ratio: number) => ({ word, g2, log_ratio }) as Word;
+	const sides = (...words: Word[]) => [...nameSides(words).values()];
+
+	it('is the left only when a named neighbour is just to the right', () => {
+		expect(sides(at('srebrenica', 2818, 8.4), at('cleansing', 3678, 8.2))).toEqual([
+			'left',
+			'right'
+		]);
+		// Above it, and far to the right of it, are both out of the way.
+		expect(sides(at('punishment', 1896, 6.8), at('tutsi', 2284, 10.7))).toEqual(['right', 'right']);
+		expect(sides(at('denial', 1206, 6.1), at('crimes', 19986, 6.6))).toEqual(['right', 'right']);
 	});
 });

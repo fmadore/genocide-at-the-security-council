@@ -28,6 +28,8 @@
 		languageParams,
 		matrixEdges,
 		matrixTerms,
+		nameSides,
+		NAMED_WORDS,
 		profilePlan,
 		readLanguageState,
 		topWords,
@@ -223,6 +225,7 @@
 	const scatter: EChartsOption = $derived.by(() => {
 		const p = $colours;
 		const words = block.collocates;
+		const named = nameSides(topWords(block, NAMED_WORDS));
 		return {
 			textStyle,
 			// `all`, not the shared `axisLabel`: the y-axis title sits outside its
@@ -232,10 +235,10 @@
 				...tooltip(p),
 				trigger: 'item',
 				formatter: (params) => {
-					const d = params as unknown as { data: [number, number, string, number] };
+					const { value } = params as unknown as { value: [number, number, string, number] };
 					return (
-						`<b>${escapeHtml(d.data[2])}</b><br>${count(d.data[3])} in window` +
-						`<br>G² ${count(Math.round(d.data[0]))}<br>log ratio ${signed(d.data[1])}`
+						`<b>${escapeHtml(value[2])}</b><br>${count(value[3])} in window` +
+						`<br>G² ${count(Math.round(value[0]))}<br>log ratio ${signed(value[1])}`
 					);
 				}
 			},
@@ -256,11 +259,8 @@
 				nameGap: 34,
 				nameTextStyle: { color: p.inkFaint, fontSize: 11 }
 			},
-			// Most collocates crowd into the low-G² corner, where `hideOverlap` drops
-			// the labels of whatever it has to and the words that survive are chosen
-			// by draw order rather than by interest. Zoom is the honest fix: no point
-			// is removed, and a reader who wants the dense corner can go and read it.
-			// `filterMode: 'none'` clips rather than filters, so the other axis keeps
+			// Most collocates crowd into the low-G² corner. Zoom opens it without
+			// removing a point: `filterMode: 'none'` clips rather than filters, so the other axis keeps
 			// its scale and a zoomed view stays comparable to the full one.
 			dataZoom: [
 				{ type: 'inside', xAxisIndex: 0, filterMode: 'none', ...zoomWindow.x },
@@ -273,18 +273,28 @@
 				{
 					type: 'scatter',
 					symbolSize: 7,
-					data: words.map((w) => [Math.max(w.g2, 1), w.log_ratio, w.word, w.target]),
-					itemStyle: { color: p.inkSoft, opacity: 0.55 },
+					// A hundred names crowded each other out, and which survived was an
+					// accident of drawing order. The strongest are named, the ones the
+					// table below opens with; every other word is a point that gives its
+					// name when it is pointed at.
+					data: words.map((w) => ({
+						value: [Math.max(w.g2, 1), w.log_ratio, w.word, w.target],
+						...(named.has(w) && {
+							itemStyle: { opacity: 1 },
+							label: { show: true, position: named.get(w) }
+						})
+					})),
+					itemStyle: { color: p.ink, opacity: 0.4 },
 					label: {
-						show: true,
+						show: false,
 						formatter: (params) =>
-							String((params as unknown as { data: [number, number, string] }).data[2]),
+							String((params as unknown as { value: [number, number, string] }).value[2]),
 						position: 'right',
-						color: p.inkSoft,
+						color: p.ink,
 						fontSize: 11
 					},
 					labelLayout: { hideOverlap: true },
-					emphasis: { itemStyle: { opacity: 1 } }
+					emphasis: { itemStyle: { opacity: 1 }, label: { show: true, opacity: 1 } }
 				}
 			]
 		};

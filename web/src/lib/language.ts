@@ -285,9 +285,33 @@ export function profilePlan(request: ProfileRequest): ProfilePlan {
 /** How many collocates each side of the comparison lists. */
 export const COMPARED_WORDS = 18;
 
+/** How many words the scatter plate names: more than this and the names collide. */
+export const NAMED_WORDS = 25;
+
 /** A side's strongest collocates, in its own order, or none for a missing slice. */
 export function topWords(block: CollocateBlock | undefined, n = COMPARED_WORDS): Word[] {
 	return block?.collocates.slice(0, n) ?? [];
+}
+
+/**
+ * The side of its point each name is written on in the scatter plate.
+ *
+ * On the right, unless another named word sits just to the right at about the
+ * same height: *srebrenica* beside *cleansing* lost its name to it. "Just" is
+ * a G² less than twice as large and a log ratio within 0.8, about the length
+ * and the height of a name on the plate. ECharts still hides a name left
+ * without room.
+ */
+export function nameSides(words: readonly Word[]): Map<Word, 'left' | 'right'> {
+	const crowded = (word: Word) =>
+		words.some(
+			(other) =>
+				other !== word &&
+				other.g2 >= word.g2 &&
+				other.g2 < word.g2 * 2 &&
+				Math.abs(other.log_ratio - word.log_ratio) < 0.8
+		);
+	return new Map(words.map((word) => [word, crowded(word) ? 'left' : 'right']));
 }
 
 /** One word of the aligned comparison, with each side's figures or null where it is absent. */
