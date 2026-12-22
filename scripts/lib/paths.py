@@ -182,8 +182,10 @@ EXPECTED_TOKENS = _expected("GENOCIDE_EXPECTED_TOKENS", 93_468_373)
 # records and speeches, the trimmed colophon and the turn label inside a split
 # speech: 14,479 fewer. 86,798,095 until 2 November 2026, when the corpus moved
 # to Sakamoto-Matsuoka v6.0: corrected OCR, restored meetings and the meetings
-# of January 2025 to June 2026.
-EXPECTED_WORDS = _expected("GENOCIDE_EXPECTED_WORDS", 92_547_139)
+# of January 2025 to June 2026. 92,547,139 until 22 December 2026, when the
+# Turkish capital I stopped being folded into two characters, which had counted
+# "İstanbul" as two words: 48 fewer, in 38 speeches.
+EXPECTED_WORDS = _expected("GENOCIDE_EXPECTED_WORDS", 92_547_091)
 
 
 def ensure_dirs() -> None:

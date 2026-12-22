@@ -8,6 +8,7 @@ the stratum, or reusing one.
 
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 from collections import Counter
@@ -596,6 +597,20 @@ def test_folding_keeps_every_offset():
     assert len(lexical.fold(text)) == len(text)
     assert lexical.words(text)[1] == "istanbul"
     assert lexical.fold(text).index("genocide") == text.index("genocide")
+
+
+def test_a_change_of_tokenizer_comes_with_its_word_count():
+    """Step 02 compares the corpus with `EXPECTED_WORDS`, but only the deploy has
+    the corpus: on 22 December 2026 the rule changed without the number and the
+    deploy was the first to say so. Change these together, from a run of 02."""
+    from lib.paths import EXPECTED_WORDS, ROOT
+
+    rule = hashlib.sha256(lexical.TOKENIZER.encode()).hexdigest()[:12]
+    assert (rule, EXPECTED_WORDS) == ("e3b22b4949d4", 92_547_091)
+    for name in ("README.md", "docs/CORPUS.md", "docs/DATASHEET.md"):
+        assert f"{EXPECTED_WORDS:,}" in (ROOT / name).read_text(encoding="utf-8"), name
+    catalogue = (ROOT / "web/src/lib/catalog.ts").read_text(encoding="utf-8")
+    assert f"analytical_words: {EXPECTED_WORDS}," in catalogue
 
 
 def test_a_target_added_in_one_stratum_leaves_the_other_strata_alone():

@@ -21,7 +21,7 @@ authors.
 | Meetings with speeches | 9,919 |
 | Meeting records | 10,636 |
 | Source-reported words | 93,468,373 |
-| Project analytical words | 92,547,139 |
+| Project analytical words | 92,547,091 |
 
 Step 01 can apply repairs to the source, listed in
 [`config/source_repairs.yml`](../config/source_repairs.yml) and documented in

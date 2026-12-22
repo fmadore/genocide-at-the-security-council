@@ -42,7 +42,7 @@ claims guide before citing a figure.
 | Coverage | 1946-01-17 to 2026-06-23 |
 | Speeches | 182,684 |
 | Meetings with speeches | 9,919 |
-| Analytical words | 92,547,139 |
+| Analytical words | 92,547,091 |
 | `g[eé]nocid*` (lexicon v8) | 4,576 speeches · 8,611 occurrences |
 
 Every term's committed counts are in

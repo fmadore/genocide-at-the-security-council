@@ -43,7 +43,7 @@ lexicon term in a speech.
 |---|---|
 | Speeches | 182,684 |
 | Meetings with speeches | 9,919 |
-| Analytical words | 92,547,139 |
+| Analytical words | 92,547,091 |
 | Lexicon terms counted | 28 (lexicon v8) |
 | Occurrences of `g[eé]nocid*` | 8,611, in 4,576 speeches |
 
