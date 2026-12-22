@@ -21,7 +21,8 @@ Examples:
     python scripts/run_mistral_annotate.py --profile mistral5-flash \\
         --run-id 2026-12-18-mistral5-smoke --limit 3 --smoke
 
-    # Full run through the Batch API (50% off; pass --no-wait and collect with --batch --poll):
+    # Full run through the Batch API (50% off). Repeating it, or adding --poll,
+    # collects a job already submitted; neither submits a second one:
     python scripts/run_mistral_annotate.py --profile mistral5-flash \\
         --run-id 2026-12-18-mistral5-flash --batch
 
@@ -120,6 +121,8 @@ def build_commands(
         annotate_cmd.append("--batch")
     if args.poll is not None:
         annotate_cmd += ["--poll"] if args.poll == "auto" else ["--poll", args.poll]
+    if args.abandon_job is not None:
+        annotate_cmd += ["--abandon-job", args.abandon_job]
     if args.no_wait:
         annotate_cmd.append("--no-wait")
     if args.poll_interval != 15.0:
@@ -161,7 +164,13 @@ def parser() -> argparse.ArgumentParser:
         const="auto",
         default=None,
         metavar="JOB_ID",
-        help="Poll/collect an existing Mistral batch job (default: latest batch_id in manifest)",
+        help="Collect a Mistral batch job, submitting nothing; implies --batch "
+        "(default: every job of this run not collected yet)",
+    )
+    p.add_argument(
+        "--abandon-job",
+        metavar="JOB_ID",
+        help="Give up on a recorded batch job the server has lost, so --batch can submit again",
     )
     p.add_argument(
         "--no-wait",
@@ -186,7 +195,9 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     cli = parser()
     args = cli.parse_args(argv)
-    # Refused here as well as by the client, before anything is launched.
+    # Refused here as well as in step 14, which runs only after a paid probe.
+    if args.no_wait and not args.batch and args.poll is None:
+        cli.error("--no-wait needs --batch or --poll")
     if problem := annotation_transport.hosted_url_problem(args.base_url):
         cli.error(f"--base-url is refused: {problem}")
     settings = resolve_settings(args)
@@ -214,10 +225,11 @@ def main(argv: list[str] | None = None) -> int:
     child_env["MISTRAL_API_KEY"] = api_key
     child_env["PYTHONUNBUFFERED"] = "1"
 
-    steps = [("annotation", annotate_cmd)] if args.poll is not None else [
-        ("reasoning probe", probe_cmd),
-        ("annotation", annotate_cmd),
-    ]
+    # Neither asks a speech anything, so neither needs the probe run again.
+    collecting = args.poll is not None or args.abandon_job is not None
+    steps = [("annotation", annotate_cmd)]
+    if not collecting:
+        steps.insert(0, ("reasoning probe", probe_cmd))
     return annotation_runner.run_steps(steps, child_env)
 
 

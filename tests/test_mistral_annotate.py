@@ -269,6 +269,7 @@ def test_the_key_is_read_from_dotenv_as_a_shell_reads_it(tmp_path, text, key) ->
 @pytest.mark.parametrize(
     "flags,reason",
     [
+        (["--no-wait"], "--no-wait needs --batch or --poll"),
         (["--base-url", "http://api.mistral.ai"], "https"),
     ],
 )
@@ -279,3 +280,17 @@ def test_the_runner_refuses_before_the_paid_probe(monkeypatch, capsys, flags, re
         run_mistral.main(["--run-id", "x", *flags])
     assert reason in capsys.readouterr().err
     assert not launched
+
+
+@pytest.mark.parametrize("flags", [["--poll"], ["--abandon-job", "job-1"]])
+def test_neither_collecting_nor_abandoning_runs_the_probe(monkeypatch, flags) -> None:
+    launched: list[list[str]] = []
+    monkeypatch.setenv("MISTRAL_API_KEY", "test-key")
+    monkeypatch.setattr(run_mistral, "check_corpus", lambda _: None)
+    monkeypatch.setattr(
+        annotation_runner.subprocess, "call", lambda command, **_: launched.append(command) or 0
+    )
+    assert run_mistral.main(["--run-id", "x", *flags]) == 0
+    [command] = launched
+    assert command[1].endswith("14_llm_annotate.py")
+    assert command[-len(flags) :] == flags

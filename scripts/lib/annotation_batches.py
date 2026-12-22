@@ -12,6 +12,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import math
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -247,6 +248,16 @@ def merge(document: dict, speeches, sources: list[Path], output: Path,
         # were paid for by the run they came from, which `carried` names.
         merged["carried"] = carried
         merged["created"] = min(merged["created"], carried["created"])
+    # A hosted batch names its own jobs and the models that answered them.
+    if any(m.get("batch_ids") for m in manifests):
+        merged["batch_ids"] = [i for m in manifests for i in m.get("batch_ids") or []]
+    if any(m.get("batch_jobs") for m in manifests):
+        merged["batch_jobs"] = [job for m in manifests for job in m.get("batch_jobs") or []]
+    names: Counter[str] = Counter()
+    for m in manifests:
+        names.update(m.get("answered_by") or {})
+    if names:
+        merged["answered_by"] = dict(sorted(names.items()))
     for key in ("evidence_invalid", "evidence_relocated", "truncation_count"):
         merged[key] = sum(m[key] for m in manifests)
     # An assembly is a derived immutable run, not a live resumable writer.

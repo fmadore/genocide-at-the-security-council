@@ -1,4 +1,4 @@
-"""Annotate every `genocide` occurrence through a local vLLM server.
+"""Annotate every `genocide` occurrence through a served model.
 
 **This step is never run by CI and never run by the deploy.** It is the only
 thing in the repository that writes model interpretations, and the GitHub Pages
@@ -9,10 +9,15 @@ the human annotations under `annotations/` are read by 03. See
 overwrite corpus text, lexicon counts or human annotations. Nothing here writes
 into `annotations/`, into any parquet, or into any lexicon artefact.
 
-The OpenAI-compatible base URL is read from `VLLM_BASE_URL` in the environment,
-never from an argument. The server normally binds to loopback on the compute
-node, so the annotation job needs no API key and exposes no port. The model id
-is still an explicit argument because it identifies the analytical instrument.
+The base URL is read from the environment, never from an argument: exactly one
+of `VLLM_BASE_URL`, `OLLAMA_BASE_URL` and `MISTRAL_BASE_URL`. The vLLM server
+normally binds to loopback on the compute node, so the annotation job needs no
+API key and exposes no port. The model id is still an explicit argument because
+it identifies the analytical instrument.
+
+This file decides what to ask and in which order. The clients are in
+`lib.annotation_transport`, the run's record in `lib.annotation_runtime`, and
+Mistral's batch jobs, which are paid for on submission, in `lib.annotation_jobs`.
 
 A speech whose response fails validation contributes no rows. It is recorded in
 `failures.jsonl` with the reason and left absent, because the alternative — a
@@ -31,13 +36,13 @@ import argparse
 import json
 import re
 import sys
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib import (
     annotate,
+    annotation_jobs,
     annotation_runtime,
     annotation_transport,
     artifacts,
@@ -89,7 +94,20 @@ def _run(args: argparse.Namespace) -> None:
         console.fail("sampling values are invalid", ["temperature must be >= 0 and top-p in (0, 1]"])
     if args.smoke and args.limit is None:
         console.fail("--smoke requires --limit", ["a smoke run must never cover the full corpus"])
+    poll = getattr(args, "poll", None)
+    abandoned = getattr(args, "abandon_job", None)
+    no_wait = bool(getattr(args, "no_wait", False))
+    # A job exists only in the Batch API, so naming one is asking for it.
+    use_batch = bool(getattr(args, "batch", False)) or poll is not None
+    if no_wait and not use_batch:
+        console.fail("--no-wait needs --batch or --poll", ["without them every speech is asked now, at full price"])
+    if abandoned is not None and use_batch:
+        console.fail("--abandon-job runs alone; submit again once it is recorded")
+    if use_batch and not args.poll_interval > 0:
+        console.fail("--poll-interval must be above 0")
     mode = annotation_transport.backend_name()
+    if use_batch and mode != "mistral":
+        console.fail("--batch and --poll need the Mistral API backend (MISTRAL_BASE_URL)")
 
     directory = (SMOKE_RUNS if args.smoke else RUNS) / args.run_id
     paths = annotation_runtime.run_files(directory)
@@ -228,31 +246,29 @@ def _run(args: argparse.Namespace) -> None:
         limit=args.limit,
     )
 
-    use_batch = bool(getattr(args, "batch", False))
-    if use_batch and mode != "mistral":
-        console.fail("--batch is supported only with the Mistral API backend (MISTRAL_BASE_URL)")
-    if use_batch:
+    if use_batch or abandoned is not None:
         record.mode = "mistral-batch"
+    if abandoned is not None:
+        annotation_jobs.abandon(record, abandoned)
+        return
+    waiting = annotation_jobs.uncollected(record)
+    if waiting and not use_batch:
+        # Asking directly would pay full price for what the job is answering.
+        console.fail(
+            f"Batch job {annotation_jobs.label(waiting[0])} is not collected yet",
+            ["collect it with --batch --poll before asking anything directly"],
+        )
 
-    if not remaining and not getattr(args, "poll", None):
+    if not remaining and poll is None and not waiting:
         console.step("Nothing left to ask")
         record.checkpoint(Outcome())
     elif use_batch:
-        api = annotation_transport.client()
-        assert isinstance(api, annotation_transport.MistralClient)
-        poll_arg = getattr(args, "poll", None)
-        no_wait = bool(getattr(args, "no_wait", False))
-        poll_interval = float(getattr(args, "poll_interval", 15.0))
-        if poll_arg is not None:
-            if poll_arg == "auto":
-                recorded_batches = record.manifest.get("batch_ids") or []
-                if not recorded_batches:
-                    console.fail("No batch_ids in manifest.json to poll; submit a batch first")
-                job_id = str(recorded_batches[-1])
-            else:
-                job_id = str(poll_arg)
-            console.step(f"Polling Mistral batch job {job_id}")
-        else:
+        api = annotation_transport.client().responses
+        metadata = {"run_id": args.run_id, "prompt_sha256": pack.sha256[:12]}
+        jobs = annotation_jobs.targets(api, record, poll, metadata=metadata)
+        if poll is None and jobs:
+            console.warn("a batch job is not collected yet: collecting it, submitting nothing")
+        elif poll is None:
             lines = [
                 {
                     "custom_id": speech.custom_id,
@@ -271,85 +287,21 @@ def _run(args: argparse.Namespace) -> None:
                 for speech in remaining
             ]
             console.step(f"Submitting {len(lines):,} speeches to Mistral Batch API (50% off)")
-            file_id = api.responses.upload_batch_file(annotation_transport.batch_payload(lines))
-            job = api.responses.create_batch_job(
-                file_id,
-                model=args.model,
-                metadata={"run_id": args.run_id, "prompt_sha256": pack.sha256[:12]},
-            )
-            job_id = str(job["id"])
-            console.info(f"batch job {job_id} queued (file {file_id})")
-            record.checkpoint(Outcome(requests=len(lines)), batch_ids=[job_id])
+            jobs = [
+                annotation_jobs.submit(api, record, lines, model=args.model, metadata=metadata)
+            ]
             if no_wait:
-                console.info(f"resume with --batch --poll {job_id}")
+                console.info(f"resume with --batch --poll {jobs[0]['id']}")
                 return
-
-        while True:
-            status_doc = api.responses.get_batch_job(job_id)
-            state = str(status_doc.get("status") or "")
-            done_n = status_doc.get("completed_requests", 0)
-            total_n = status_doc.get("total_requests", len(remaining))
-            console.info(f"batch {job_id}: {state} ({done_n}/{total_n})")
-            if state not in ("QUEUED", "RUNNING", "CANCELLATION_REQUESTED"):
-                break
-            if no_wait:
-                return
-            time.sleep(poll_interval)
-        if state != "SUCCESS":
-            console.fail(f"Mistral batch job {job_id} ended with status {state}")
-
-        raw_file = raw / f"batch-{job_id}.jsonl"
-        out_rows = (
-            api.responses.download_file_jsonl(str(status_doc["output_file"]))
-            if status_doc.get("output_file")
-            else []
+        elif not record.jobs:
+            console.fail("No batch job on record to poll; submit a batch first")
+        elif not jobs:
+            console.info("every batch job on record is already collected")
+        ended = annotation_jobs.follow(
+            api, record, jobs, raw=raw, wait=not no_wait, interval=args.poll_interval
         )
-        err_rows = (
-            api.responses.download_file_jsonl(str(status_doc["error_file"]))
-            if status_doc.get("error_file")
-            else []
-        )
-        for row in out_rows:
-            cid = str(row.get("custom_id") or "")
-            resp = row.get("response") if isinstance(row.get("response"), dict) else {}
-            status_code = int(resp.get("status_code") or 0)
-            body = resp.get("body") if isinstance(resp.get("body"), dict) else {}
-            if status_code == 200 and body:
-                converted = annotation_transport.mistral_to_responses(body)
-                model_runs.append_rows(
-                    raw_file,
-                    [{"custom_id": cid, "response": {"status_code": 200, "body": converted}}],
-                )
-                record.checkpoint(Outcome(responses={cid: converted}), batch_ids=[job_id])
-            else:
-                record.checkpoint(
-                    Outcome(
-                        failures=[
-                            {
-                                "custom_id": cid,
-                                "kind": "transport_refusal",
-                                "reason": f"HTTP {status_code}: {body}"[:300],
-                                "batch": job_id,
-                            }
-                        ]
-                    ),
-                    batch_ids=[job_id],
-                )
-        for row in err_rows:
-            cid = str(row.get("custom_id") or "")
-            record.checkpoint(
-                Outcome(
-                    failures=[
-                        {
-                            "custom_id": cid,
-                            "kind": "transport_refusal",
-                            "reason": str(row.get("error") or row)[:300],
-                            "batch": job_id,
-                        }
-                    ]
-                ),
-                batch_ids=[job_id],
-            )
+        if jobs and not ended:
+            return
     else:
         console.step(f"Asking {len(remaining):,} speeches directly ({args.concurrency} at a time)")
         annotation_transport.live(
@@ -436,7 +388,8 @@ def main() -> None:
     parser.add_argument(
         "--batch",
         action="store_true",
-        help="submit through Mistral's Batch API (50%% off; requires MISTRAL_BASE_URL)",
+        help="submit through Mistral's Batch API (50%% off; requires MISTRAL_BASE_URL); "
+        "with a job still to collect, collect it and submit nothing",
     )
     parser.add_argument(
         "--poll",
@@ -444,7 +397,13 @@ def main() -> None:
         const="auto",
         default=None,
         metavar="JOB_ID",
-        help="poll/collect an existing Mistral batch job (default: latest batch_id in manifest)",
+        help="collect a Mistral batch job, submitting nothing; implies --batch "
+        "(default: every job of this run not collected yet)",
+    )
+    parser.add_argument(
+        "--abandon-job",
+        metavar="JOB_ID",
+        help="give up on a recorded batch job the server has lost, so --batch can submit again",
     )
     parser.add_argument(
         "--no-wait",

@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -47,6 +48,7 @@ def harvest(
     already: frozenset[str] = frozenset(),
     *,
     staged: dict[str, list[dict]] | None = None,
+    batch: str = "",
     constraints: frozenset[str] = frozenset(),
 ) -> dict[str, int]:
     """Validate, locate the evidence, and append. One bad speech loses one speech.
@@ -111,7 +113,12 @@ def harvest(
         rows.extend(annotated)
 
     failure_rows = [
-        {**failure, "run_id": meta.run_id, "recorded_at": meta.annotated_at}
+        {
+            **failure,
+            **({"batch": batch} if batch else {}),
+            "run_id": meta.run_id,
+            "recorded_at": meta.annotated_at,
+        }
         for failure in failures
     ]
     written = len(rows)
@@ -272,6 +279,11 @@ def _ollama_runtime_record(args: argparse.Namespace) -> dict[str, object]:
     }
 
 
+def served_names(result: Outcome) -> Counter[str]:
+    """How many answers came back under each model name the server gave."""
+    return Counter(str(body.get("model") or "unreported") for body in result.responses.values())
+
+
 class RunRecord:
     """What a run has on disk, and the one way a pass adds to it.
 
@@ -326,12 +338,12 @@ class RunRecord:
             str(row.get("custom_id", "")) for row in model_runs.read_rows(self.paths["failures"])
         }
         # Every custom_id this run has already had an answer for: the speeches
-        # whose rows are on disk, and the speeches whose answers were refused. A
-        # --poll re-downloads both, and counting either again is how a manifest
-        # comes to report more answers than it ever sent requests.
-        self.answered = frozenset(
-            {speech.custom_id for speech in speeches if speech.filename in already} | refused
-        )
+        # whose rows are on disk, and the speeches whose answers were refused.
+        # Counting either again is how a manifest comes to report more answers
+        # than it ever sent requests.
+        self.answered = {
+            speech.custom_id for speech in speeches if speech.filename in already
+        } | refused
         per_speech: dict[str, int] = {}
         for row in rows:
             name = str(row.get("filename", ""))
@@ -348,13 +360,33 @@ class RunRecord:
         self.evidence_invalid = sum(1 for row in rows if not row.get("evidence_valid"))
         self.evidence_relocated = sum(1 for row in rows if row.get("evidence_relocated"))
         self.appended = self.failed = 0
+        #: Changed by `lib.annotation_jobs`, and saved by the next checkpoint.
+        self.jobs = annotate.recorded_jobs(previous)
 
-    def checkpoint(self, result: Outcome, *, batch_ids: Sequence[str] = ()) -> None:
-        """Validate what came back, then commit its rows and the manifest as one."""
+    def settled(self, batch: str) -> set[str]:
+        """The custom_ids whose answer in one job has already been dealt with.
+
+        A speech with its rows on disk needs nothing from any job. A refused
+        answer settles only the job it came from: the speech may have been
+        asked again in a later one.
+        """
+        covered = {speech.custom_id for speech in self.speeches if speech.filename in self.covered}
+        return covered | {
+            str(row.get("custom_id", ""))
+            for row in model_runs.read_rows(self.paths["failures"])
+            if row.get("batch") == batch
+        }
+
+    def checkpoint(self, result: Outcome, *, batch: str = "") -> None:
+        """Validate what came back, then commit its rows and the manifest as one.
+
+        `batch` is the hosted job the answers came from, recorded with each one
+        that is refused.
+        """
         staged: dict[str, list[dict]] = {}
         tally = harvest(
             result, self.scope, self.meta, self.referents, self.paths, already=self.already,
-            staged=staged, constraints=self.constraints,
+            staged=staged, constraints=self.constraints, batch=batch,
         )
         self.appended += tally["written"]
         self.failed += tally["failures"]
@@ -384,7 +416,7 @@ class RunRecord:
             referents_sha256=self.referents_sha256,
             mode=self.mode,
             limit=self.limit,
-            batch_ids=batch_ids,
+            batch_ids=[str(job["id"]) for job in self.jobs if job["id"]],
             planned_requests=len(self.speeches),
             planned_occurrences=self.planned_occurrences,
             requests=result.requests,
@@ -400,7 +432,10 @@ class RunRecord:
             pass_id=self.pass_id,
             source_commit=self.source_commit,
             persist=False,
+            batch_jobs=self.jobs,
+            answered_by=served_names(result) if self.mode.startswith("mistral") else None,
         )
+        self.answered.update(result.responses)
         self.manifest["identity_sha256"] = self.identity_sha256
         self.manifest["probe_sha256"] = self.probe_sha256
         run_store.commit(self.directory, staged, self.manifest)

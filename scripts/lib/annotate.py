@@ -25,7 +25,9 @@ was done rather than what was attempted.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -163,17 +165,15 @@ def output_ceiling(speech: Speech, maximum: int) -> int:
     return min(maximum, BASE_OUTPUT_TOKENS + PER_OCCURRENCE_TOKENS * len(speech.occurrences))
 
 
-def fresh_returns(responses: Iterable[str], answered: frozenset[str]) -> int:
+def fresh_returns(responses: Iterable[str], answered: AbstractSet[str]) -> int:
     """How many of this pass's answers are for speeches this run had not answered.
 
     `answered` is every `custom_id` the run has already dealt with: the speeches
     whose rows are on disk, and the speeches recorded in `failures.jsonl`. Both
-    halves are needed, and neither is optional. A `--poll` reads every job the
-    manifest records, not only the ones still outstanding, so a resumed run
-    downloads answers already counted; without the failures a speech that came
-    back unparseable would be counted again on every later pass, which is the
-    smaller half of how the Gemini manifest reached 4,474 returns over 3,273
-    requests.
+    halves are needed, and neither is optional. A speech asked again comes back
+    a second time; without the failures a speech that came back unparseable
+    would be counted again on every later pass, which is the smaller half of how
+    the Gemini manifest reached 4,474 returns over 3,273 requests.
     """
     return sum(1 for identifier in responses if identifier not in answered)
 
@@ -185,6 +185,22 @@ def read_manifest(path: Path) -> dict[str, object]:
     if not path.is_file():
         return {}
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def recorded_jobs(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The hosted batch jobs a manifest records, in the order they were submitted.
+
+    A manifest from before `batch_jobs` names its jobs by id alone, sorted, and
+    does not say which were collected. Each is then taken as not collected:
+    collecting one again changes nothing, and missing one loses paid answers.
+    """
+    jobs = manifest.get("batch_jobs")
+    if isinstance(jobs, list):
+        return [dict(job) for job in jobs]
+    return [
+        {"id": str(identifier), "state": "", "collected": False}
+        for identifier in manifest.get("batch_ids") or []
+    ]
 
 
 def write_manifest(
@@ -211,6 +227,8 @@ def write_manifest(
     pass_id: str = "",
     source_commit: str | None = None,
     persist: bool = True,
+    batch_jobs: Sequence[Mapping[str, Any]] = (),
+    answered_by: Mapping[str, int] | None = None,
 ) -> dict[str, object]:
     """One manifest per run, rewritten atomically after every pass.
 
@@ -230,6 +248,10 @@ def write_manifest(
     how much came back new and how much was a re-download — so the manifest says
     how a run was assembled and not only what it ended at. The Gemini run took
     six passes under a full batch quota, and nothing in its manifest said so.
+
+    `batch_jobs` is every hosted job with its state, and `answered_by` counts
+    this pass's answers by the model name the server returned; both are absent
+    from a run that has none.
 
     The three provenance versions — `prompt_version`, `referents_version` and
     `lexicon_version` — are written here and nowhere else, from the `RunMeta`
@@ -278,7 +300,8 @@ def write_manifest(
         "created": previous.get("created", now),
         "completed": now if done else None,
         "git_commit": source_commit if source_commit is not None else artifacts.git_commit(ROOT),
-        "batch_ids": sorted({*(previous.get("batch_ids") or []), *batch_ids}),
+        # In submission order, which a sort by id would lose.
+        "batch_ids": list(dict.fromkeys([*(previous.get("batch_ids") or []), *batch_ids])),
         "requests": {
             "planned": planned_requests,
             "sent": int(before.get("sent", 0)) + int(requests),
@@ -302,6 +325,13 @@ def write_manifest(
     }
     if runtime is not None:
         manifest["runtime"] = dict(runtime)
+    if batch_jobs:
+        manifest["batch_jobs"] = [dict(job) for job in batch_jobs]
+    # Only a hosted run has this. Its provider pins no revision, so the names
+    # the server put on its answers are the one trace of what gave them.
+    names = Counter(previous.get("answered_by") or {}) + Counter(answered_by or {})
+    if names:
+        manifest["answered_by"] = dict(sorted(names.items()))
     if persist:
         artifacts.atomic_write_json(path, manifest, indent=1)
     return manifest
