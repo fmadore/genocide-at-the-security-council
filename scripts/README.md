@@ -216,13 +216,35 @@ environment and `MISTRAL_API_KEY` (from the environment or the git-ignored `.env
 Mistral 5 accepts `reasoning_effort` in `low`, `high` or `max` (default `max`, matching
 the top level verified by `probe_reasoning.py`), and requires `temperature=1.0`. Pass `--batch` for Mistral's asynchronous Batch API at **50% off list
 prices** (~USD 11 for all 4,576 speeches with `mistral-5-0-flash`; pass `--no-wait` to
-submit and collect later with `--batch --poll`):
+submit and collect later with `--poll`):
 
 ```bash
 python scripts/run_mistral_annotate.py --profile mistral5-flash --run-id <date>-mistral5-smoke --limit 3 --smoke
 python scripts/run_mistral_annotate.py --profile mistral5-flash --run-id <date>-mistral5-flash --batch
-python scripts/run_mistral_annotate.py --profile mistral5-flash --run-id <date>-mistral5-flash --batch --poll
+python scripts/run_mistral_annotate.py --profile mistral5-flash --run-id <date>-mistral5-flash --poll
 ```
+
+A batch job is paid for when it is submitted, so `manifest.json` lists each one under
+`batch_jobs`, in submission order, with its state and whether its answers are collected:
+
+- `--poll` collects every job not collected yet, or the one it names. It implies `--batch`
+  and never submits or asks anything.
+- `--batch` submits a job only when none is left to collect. Otherwise it collects that job
+  and stops, so repeating an interrupted command is safe. Asking directly, without
+  `--batch`, is refused until the job is collected.
+- A job that fails, expires or is cancelled is collected first and reported after, with a
+  non-zero exit. Repeat `--batch` for the speeches it did not reach. Collecting a job twice
+  changes nothing.
+- Busy or broken connections (429, 5xx) are retried for about a minute, or as long as
+  `Retry-After` asks, up to 15 minutes. Creating a job is never retried: if its answer is
+  lost, the next `--batch` or `--poll` looks for the job by its request file.
+- `--abandon-job <id>` gives up on a job the server has lost, or, named by its request
+  file, on one that was never created, so that `--batch` can submit again. Any answers it
+  held are lost.
+
+`answered_by` in the manifest counts the answers by the model name the server returned:
+Mistral pins no revision, so it is the only trace of what answered. The API key is sent
+only over HTTPS, or to this machine.
 
 15 then computes where the two instruments disagree — per-field agreement with PABAK
 beside a withheld kappa, the per-referent cross-instrument F1, Krippendorff's α under MASI
@@ -406,6 +428,10 @@ What follows from that, worth knowing before you start:
 | [`lib/prompts.py`](lib/prompts.py) | The prompt file and its archive of superseded versions: parsing, placeholders, declared constraints, and resolution by digest. |
 | [`lib/evidence.py`](lib/evidence.py) | Evidence-quote location in three passes (exact, whitespace-collapsed, then folded and flagged `evidence_relocated`), and the bounds on a sentence-number answer. |
 | [`lib/annotate.py`](lib/annotate.py) | Step 14's provider-independent population, output ceiling, manifest and refusal rules. No SDK is imported here. |
+| [`lib/annotation_transport.py`](lib/annotation_transport.py) | How step 14 and its probes reach a model: the vLLM, Ollama and Mistral clients, and one way to read their answers. |
+| [`lib/annotation_runtime.py`](lib/annotation_runtime.py) | What a step 14 run records: the instrument that answered, the validated rows, the refusals and the manifest's counters. |
+| [`lib/annotation_jobs.py`](lib/annotation_jobs.py) | Mistral Batch jobs: submitting one, waiting for it, and collecting it once. Not `lib/annotation_batches.py`, which divides a run between Slurm jobs. |
+| [`lib/annotation_runner.py`](lib/annotation_runner.py) | The options and commands shared by `run_mac_annotate.py` and `run_mistral_annotate.py`. |
 | [`lib/probes.py`](lib/probes.py) | What the two pre-run probes decide: whether a reasoning ladder climbs, the sampling settings, the speeches compared and how far two settings agree. No server, no socket. |
 | [`lib/model_runs.py`](lib/model_runs.py) | The model-annotation store's files and pointers, the population check against the committed counts, the read-only validation every run reader shares, and the run file itself: read, appended to, and checked for a resumed run. |
 | [`lib/usage.py`](lib/usage.py) | Aggregation for the usage layer: the model block, eligible/assigned funnel, the actor × referent matrix, withholding, diffusion and exposure. |

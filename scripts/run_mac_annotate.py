@@ -47,7 +47,6 @@ import argparse
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 import time
@@ -63,6 +62,12 @@ SCRIPTS = ROOT / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
+from lib.annotation_runner import (  # noqa: E402
+    add_run_arguments,
+    build_commands,
+    run_steps,
+    show,
+)
 from lib.paths import SPEECHES_NORM  # noqa: E402
 from preflight_annotation import check_corpus  # noqa: E402
 
@@ -302,66 +307,6 @@ def resolve_settings(args: argparse.Namespace) -> dict[str, object]:
     }
 
 
-def build_commands(
-    python_exe: str,
-    args: argparse.Namespace,
-    settings: dict[str, object],
-    digest: str,
-) -> tuple[list[str], list[str]]:
-    """Build the exact probe_reasoning.py and 14_llm_annotate.py subprocess commands."""
-    probe_cmd = [
-        python_exe,
-        str(SCRIPTS / "probe_reasoning.py"),
-        "--run-id",
-        args.run_id,
-        "--model",
-        str(settings["model"]),
-        "--model-revision",
-        digest,
-        "--reasoning-location",
-        str(settings["reasoning_location"]),
-        "--levels",
-        str(settings["reasoning_levels"]),
-        "--speeches",
-        str(args.probe_speeches),
-        "--spares",
-        str(args.probe_spares),
-        "--temperature",
-        str(settings["temperature"]),
-        "--top-p",
-        str(settings["top_p"]),
-    ]
-    annotate_cmd = [
-        python_exe,
-        str(SCRIPTS / "14_llm_annotate.py"),
-        "--run-id",
-        args.run_id,
-        "--model",
-        str(settings["model"]),
-        "--reasoning-effort",
-        str(settings["reasoning_effort"]),
-        "--reasoning-location",
-        str(settings["reasoning_location"]),
-        "--concurrency",
-        str(args.concurrency),
-        "--temperature",
-        str(settings["temperature"]),
-        "--top-p",
-        str(settings["top_p"]),
-    ]
-    if args.limit is not None:
-        annotate_cmd += ["--limit", str(args.limit)]
-    if args.smoke:
-        annotate_cmd.append("--smoke")
-    if args.retry_failures:
-        annotate_cmd.append("--retry-failures")
-    if args.batch_plan is not None:
-        annotate_cmd += ["--batch-plan", str(args.batch_plan)]
-    if args.batch_index is not None:
-        annotate_cmd += ["--batch-index", str(args.batch_index)]
-    return probe_cmd, annotate_cmd
-
-
 def print_installed_models(models: list[dict[str, object]]) -> None:
     if not models:
         print("No models installed on Ollama.")
@@ -401,23 +346,11 @@ def parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--temperature", type=float, help="Override sampling temperature (default: 0.0)")
     p.add_argument("--top-p", type=float, help="Override top-p (default: 1.0)")
-    p.add_argument("--limit", type=int, help="Pilot: the first N genocide-bearing speeches")
-    p.add_argument(
-        "--smoke",
-        action="store_true",
-        help="Write under data/interim/model_annotation_smoke; requires --limit",
+    add_run_arguments(
+        p,
+        concurrency=1,
+        concurrency_help="Requests in flight (default: 1; shared Ollama on the Mac allows up to 2)",
     )
-    p.add_argument("--retry-failures", action="store_true", help="Re-ask only refused speeches")
-    p.add_argument("--batch-plan", type=Path, help="Immutable speech assignment plan")
-    p.add_argument("--batch-index", type=int, help="Zero-based batch index")
-    p.add_argument(
-        "--concurrency",
-        type=int,
-        default=1,
-        help="Requests in flight (default: 1; shared Ollama on the Mac allows up to 2)",
-    )
-    p.add_argument("--probe-speeches", type=int, default=3, help="Speeches for reasoning probe")
-    p.add_argument("--probe-spares", type=int, default=2, help="Spare speeches for reasoning probe")
     p.add_argument(
         "--min-ctx",
         type=int,
@@ -479,10 +412,8 @@ def main(argv: list[str] | None = None) -> int:
 
     settings = resolve_settings(args)
     if args.dry_run and not args.list_models:
-        probe_cmd, annotate_cmd = build_commands(sys.executable, args, settings, "<model-digest>")
-        print(f"# OLLAMA_BASE_URL={base_url_v1(endpoint)}")
-        print(shlex.join(probe_cmd))
-        print(shlex.join(annotate_cmd))
+        commands = build_commands(sys.executable, args, settings, "<model-digest>")
+        show("OLLAMA_BASE_URL", base_url_v1(endpoint), commands)
         return 0
 
     try:
@@ -523,12 +454,9 @@ def main(argv: list[str] | None = None) -> int:
                 probe_cmd, annotate_cmd = build_commands(
                     sys.executable, args, settings, runtime_env["OLLAMA_MODEL_DIGEST"]
                 )
-                for label, cmd in (("reasoning probe", probe_cmd), ("annotation", annotate_cmd)):
-                    print(f"==> running {label}: {shlex.join(cmd)}", flush=True)
-                    rc = subprocess.call(cmd, cwd=ROOT, env=child_env)
-                    if rc != 0:
-                        return rc
-                return 0
+                return run_steps(
+                    (("reasoning probe", probe_cmd), ("annotation", annotate_cmd)), child_env
+                )
             finally:
                 if not args.keep_loaded and unload_model(endpoint, model):
                     print(f"==> unloaded {model} from Mac Ollama", flush=True)

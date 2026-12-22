@@ -264,3 +264,18 @@ def test_a_top_up_refuses_a_run_that_does_not_complete_it(tmp_path, fault):
     with pytest.raises(ValueError):
         batches.merge(document, speeches, paths, tmp_path / "assembled", carry=carry)
     assert not (tmp_path / "assembled").exists()
+
+
+def test_merged_hosted_batches_keep_every_job_and_answering_model(tmp_path):
+    document, speeches, paths = shards(tmp_path)
+    for number, source in enumerate(paths):
+        path = source / "manifest.json"
+        manifest = json.loads(path.read_text())
+        manifest |= {"batch_ids": [f"job-{number}"],
+                     "batch_jobs": [{"id": f"job-{number}", "collected": True}],
+                     "answered_by": {"shared": 1, f"only-{number}": 2}}
+        path.write_text(json.dumps(manifest))
+    merged = batches.merge(document, speeches, paths, tmp_path / "merged")
+    assert merged["batch_ids"] == ["job-0", "job-1", "job-2"]
+    assert [job["id"] for job in merged["batch_jobs"]] == merged["batch_ids"]
+    assert merged["answered_by"] == {"only-0": 2, "only-1": 2, "only-2": 2, "shared": 3}

@@ -10,7 +10,7 @@ import types
 from pathlib import Path
 
 import pytest
-from lib import probes
+from lib import annotation_runner, annotation_runtime, annotation_transport, probes
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,7 +25,6 @@ def _load(name: str, rel_path: str):
     return module
 
 
-step = _load("ollama_annotate_step", "scripts/14_llm_annotate.py")
 run_mac = _load("unsc_run_mac_annotate", "scripts/run_mac_annotate.py")
 
 DIGEST = "a" * 64
@@ -35,17 +34,17 @@ def test_backend_selection_requires_exactly_one_route(monkeypatch: pytest.Monkey
     monkeypatch.delenv("VLLM_BASE_URL", raising=False)
     monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
     with pytest.raises(SystemExit):
-        step.backend_name()
+        annotation_transport.backend_name()
 
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://localhost:11435/v1")
-    assert step.backend_name() == "ollama"
+    assert annotation_transport.backend_name() == "ollama"
 
     monkeypatch.setenv("VLLM_BASE_URL", "http://127.0.0.1:8000/v1")
     with pytest.raises(SystemExit):
-        step.backend_name()
+        annotation_transport.backend_name()
 
     monkeypatch.delenv("OLLAMA_BASE_URL")
-    assert step.backend_name() == "vllm"
+    assert annotation_transport.backend_name() == "vllm"
 
 
 def test_ollama_client_posts_responses_without_openai_sdk(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -58,9 +57,9 @@ def test_ollama_client_posts_responses_without_openai_sdk(monkeypatch: pytest.Mo
 
     monkeypatch.delenv("VLLM_BASE_URL", raising=False)
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://localhost:11435/v1")
-    monkeypatch.setattr(step.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(annotation_transport.urllib.request, "urlopen", fake_urlopen)
 
-    api = step.client(timeout=42)
+    api = annotation_transport.client(timeout=42)
     result = api.responses.create(
         model="qwen4:35b-a3b",
         input=[{"role": "user", "content": "hi"}],
@@ -113,7 +112,7 @@ def test_reasoning_chars_counts_summary_text_and_ladder_uses_it() -> None:
             {"type": "message", "content": [{"type": "output_text", "text": "{}"}]},
         ]
     }
-    assert step.reasoning_chars(body) == len("step one; step two")
+    assert annotation_transport.reasoning_chars(body) == len("step one; step two")
 
     climbing = probes.assess_ladder(
         [
@@ -155,7 +154,7 @@ def test_ollama_runtime_record_requires_full_digest(monkeypatch: pytest.MonkeyPa
         temperature=0.0,
         top_p=1.0,
     )
-    record = step.runtime_record(args)
+    record = annotation_runtime.runtime_record(args)
     assert record["route"] == "ollama-responses"
     assert record["model_digest"] == DIGEST
     assert record["ollama_version"] == "0.40.23"
@@ -166,7 +165,7 @@ def test_ollama_runtime_record_requires_full_digest(monkeypatch: pytest.MonkeyPa
 
     monkeypatch.setenv("OLLAMA_MODEL_DIGEST", "short")
     with pytest.raises(SystemExit):
-        step.runtime_record(args)
+        annotation_runtime.runtime_record(args)
 
 
 def test_run_mac_profiles_dry_run_and_inspect_runtime(
@@ -250,7 +249,7 @@ def test_run_mac_runs_probe_then_annotate_strips_vllm_and_unloads(
         },
     )
     monkeypatch.setattr(
-        run_mac.subprocess,
+        annotation_runner.subprocess,
         "call",
         lambda cmd, cwd=None, env=None: launched.append((cmd, env)) or 0,
     )
@@ -320,7 +319,8 @@ def test_probe_skips_single_speech_validation_error_using_spare(
 
     monkeypatch.setattr(probe_mod, "PROBES", tmp_path / "probes")
     monkeypatch.setattr(probe_mod, "REFERENTS", referents)
-    monkeypatch.setattr(probe_mod, "annotation_step", lambda: fake_step)
+    monkeypatch.setattr(probe_mod, "annotation_transport", fake_step)
+    monkeypatch.setattr(probe_mod, "annotation_runtime", fake_step)
     monkeypatch.setattr(probe_mod.annotate, "gather", lambda limit: (pool, pool[:limit], 8))
     monkeypatch.setattr(probe_mod.audit, "read_referent_list", lambda _: types.SimpleNamespace(current={"general"}))
     monkeypatch.setattr(probe_mod.llm, "read_referent_table", lambda _: [])

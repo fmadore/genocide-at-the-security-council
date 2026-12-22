@@ -10,11 +10,14 @@ refuses a column it does not know, so a rename now fails in one place.
 
 from __future__ import annotations
 
+import socket
 import sys
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 if str(SCRIPTS) not in sys.path:
@@ -196,3 +199,57 @@ def _measures(rows: list[dict[str, object]]) -> list[str]:
             if _is_measure(key):
                 seen.setdefault(key)
     return list(seen)
+
+
+PROXY_VARIABLES = ("http_proxy", "https_proxy", "all_proxy")
+
+#: For the environment of a subprocess, which none of the patches below reach:
+#: every other host is behind a proxy that is not there.
+LOOPBACK_ENVIRONMENT = {
+    **dict.fromkeys(PROXY_VARIABLES, "http://127.0.0.1:9"),
+    **{name.upper(): "http://127.0.0.1:9" for name in PROXY_VARIABLES},
+    "no_proxy": "127.0.0.1,localhost",
+    "NO_PROXY": "127.0.0.1,localhost",
+}
+
+
+@contextmanager
+def only_loopback(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Fail if anything inside reaches for a host other than this one.
+
+    An attempt is refused and also remembered, because step 14 records a failed
+    call and goes on, which would otherwise let a test pass.
+    """
+    outside: list[object] = []
+    connect, resolve = socket.socket.connect, socket.getaddrinfo
+
+    def local(host: object) -> bool:
+        return host in ("localhost", "::1") or str(host).startswith("127.")
+
+    def guarded_connect(self: socket.socket, address: object) -> None:
+        if isinstance(address, tuple) and not local(address[0]):
+            outside.append(address)
+            raise OSError(f"a test tried to connect to {address}")
+        connect(self, address)
+
+    def guarded_resolve(host: object, *args: object, **kwargs: object) -> object:
+        if not local(host):
+            outside.append(host)
+            raise OSError(f"a test tried to resolve {host}")
+        return resolve(host, *args, **kwargs)
+
+    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+    monkeypatch.setattr(socket, "getaddrinfo", guarded_resolve)
+    # A proxy on this machine would carry a request out past both checks.
+    for name in PROXY_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+        monkeypatch.delenv(name.upper(), raising=False)
+    yield
+    assert not outside, f"a test reached outside this machine: {outside}"
+
+
+@pytest.fixture
+def loopback_only(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """For every test of the hosted annotation client, whose real server charges."""
+    with only_loopback(monkeypatch):
+        yield

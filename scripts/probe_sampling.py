@@ -24,7 +24,6 @@ operational evidence: never a model annotation, never input to a figure.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import re
 import statistics
 import sys
@@ -32,24 +31,22 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import annotate, artifacts, audit, console, llm, model_runs, probes, prompts
+from lib import (
+    annotate,
+    annotation_transport,
+    artifacts,
+    audit,
+    console,
+    llm,
+    model_runs,
+    probes,
+    prompts,
+)
+from lib.annotation_transport import MAX_OUTPUT_TOKENS
 from lib.paths import INTERIM, rel
 from lib.text import sentence_spans
 
 OUTPUT = INTERIM / "model_annotation_sampling"
-MAX_OUTPUT_TOKENS = 65_536
-
-
-def annotation_step():
-    """Load step 14's transport without inventing a second one."""
-    path = Path(__file__).resolve().parent / "14_llm_annotate.py"
-    spec = importlib.util.spec_from_file_location("vllm_annotation_sampling_transport", path)
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"cannot load {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
 
 
 def summarise(observations: list[dict[str, object]], name: str) -> dict[str, object]:
@@ -74,7 +71,6 @@ def run(args: argparse.Namespace) -> None:
         settings = probes.parse_settings(args.settings)
     except ValueError as error:
         console.fail(str(error))
-    step = annotation_step()
     pack = prompts.load_prompt(model_runs.PROMPT)
     referents = audit.read_referent_list(model_runs.REFERENTS).current
     table = llm.render_referents(llm.read_referent_table(model_runs.REFERENTS))
@@ -82,7 +78,7 @@ def run(args: argparse.Namespace) -> None:
     speeches = probes.select(everything, args.speeches, args.seed)
     console.info(f"{len(speeches)} speeches, {sum(len(s.occurrences) for s in speeches)} occurrences")
 
-    api = step.client()
+    api = annotation_transport.client()
     observations: list[dict[str, object]] = []
     labels: dict[str, dict[str, dict[int, dict[str, object]]]] = {}
     for setting in settings:
@@ -105,11 +101,11 @@ def run(args: argparse.Namespace) -> None:
                 top_k=setting["top_k"],  # type: ignore[arg-type]
             )
             response = api.responses.create(**llm.sdk_request_kwargs(body)).model_dump(mode="json")
-            usage = step.usage_of(response)
+            usage = annotation_transport.usage_of(response)
             outcome = "answered"
             try:
                 labels[name][speech.custom_id] = llm.validate_response(
-                    step.output_text(response),
+                    annotation_transport.output_text(response),
                     ordinals=[item.ordinal for item in speech.occurrences],
                     referents=referents,
                     sentences=(
@@ -118,7 +114,7 @@ def run(args: argparse.Namespace) -> None:
                         else 0
                     ),
                 )
-            except step.ResponseTruncated:
+            except annotation_transport.ResponseTruncated:
                 outcome = "truncated"
             except (ValueError, KeyError):
                 outcome = "refused"
