@@ -2095,6 +2095,48 @@
 		color: var(--ink-3);
 	}
 
+	/* Four columns left the event about 90px on a phone, and 59 rows ran to
+	   11,000px. Each row stacks instead: its date and kind on one line, then the
+	   event and its source at the full width. The column names go out of sight
+	   and stay for a screen reader. */
+	@media (max-width: 40rem) {
+		.events table,
+		.events tbody {
+			display: block;
+		}
+
+		.events thead {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+
+		.events tbody tr {
+			display: grid;
+			grid-template-columns: 1fr auto;
+			gap: var(--sp-1) var(--sp-3);
+			padding: var(--sp-2) 0;
+			border-bottom: var(--hair) solid var(--rule);
+		}
+
+		.events td {
+			grid-column: 1 / -1;
+			padding: 0;
+			border: 0;
+		}
+
+		.events .date {
+			grid-column: 1;
+			font-weight: 600;
+		}
+
+		.events td:has(.kind) {
+			grid-area: 1 / 2;
+		}
+	}
+
 	/* The kind, keyed by the same square the chips carry, so the rail's filter
 	   and this column read as one legend. */
 	.kind {
