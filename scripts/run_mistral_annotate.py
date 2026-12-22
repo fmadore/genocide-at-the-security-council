@@ -32,8 +32,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import shlex
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,6 +41,7 @@ SCRIPTS = ROOT / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
+from lib import annotation_runner  # noqa: E402
 from lib.paths import SPEECHES_NORM  # noqa: E402
 from preflight_annotation import check_corpus  # noqa: E402
 
@@ -93,6 +92,7 @@ def resolve_settings(args: argparse.Namespace) -> dict[str, object]:
         "model": args.model or profile.model,
         "reasoning_effort": effort,
         "reasoning_levels": levels,
+        "reasoning_location": "request",
         "temperature": profile.temperature,
         "top_p": profile.top_p if args.top_p is None else args.top_p,
     }
@@ -103,56 +103,10 @@ def build_commands(
     args: argparse.Namespace,
     settings: dict[str, object],
 ) -> tuple[list[str], list[str]]:
-    probe_cmd = [
-        python_exe,
-        str(SCRIPTS / "probe_reasoning.py"),
-        "--run-id",
-        args.run_id,
-        "--model",
-        str(settings["model"]),
-        "--model-revision",
-        "mistral-api",
-        "--reasoning-location",
-        "request",
-        "--levels",
-        str(settings["reasoning_levels"]),
-        "--speeches",
-        str(args.probe_speeches),
-        "--spares",
-        str(args.probe_spares),
-        "--temperature",
-        str(settings["temperature"]),
-        "--top-p",
-        str(settings["top_p"]),
-    ]
-    annotate_cmd = [
-        python_exe,
-        str(SCRIPTS / "14_llm_annotate.py"),
-        "--run-id",
-        args.run_id,
-        "--model",
-        str(settings["model"]),
-        "--reasoning-effort",
-        str(settings["reasoning_effort"]),
-        "--reasoning-location",
-        "request",
-        "--concurrency",
-        str(args.concurrency),
-        "--temperature",
-        str(settings["temperature"]),
-        "--top-p",
-        str(settings["top_p"]),
-    ]
-    if args.limit is not None:
-        annotate_cmd += ["--limit", str(args.limit)]
-    if args.smoke:
-        annotate_cmd.append("--smoke")
-    if args.retry_failures:
-        annotate_cmd.append("--retry-failures")
-    if args.batch_plan is not None:
-        annotate_cmd += ["--batch-plan", str(args.batch_plan)]
-    if args.batch_index is not None:
-        annotate_cmd += ["--batch-index", str(args.batch_index)]
+    """The shared commands, plus what the Batch API adds to the annotator's."""
+    probe_cmd, annotate_cmd = annotation_runner.build_commands(
+        python_exe, args, settings, "mistral-api"
+    )
     if args.batch:
         annotate_cmd.append("--batch")
     if args.poll is not None:
@@ -184,18 +138,9 @@ def parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--levels", help="Override the comma-separated probe levels (default: low,high,max)")
     p.add_argument("--top-p", type=float, help="Override top-p (default: 1.0)")
-    p.add_argument("--limit", type=int, help="Pilot: the first N genocide-bearing speeches")
-    p.add_argument(
-        "--smoke",
-        action="store_true",
-        help="Write under data/interim/model_annotation_smoke; requires --limit",
+    annotation_runner.add_run_arguments(
+        p, concurrency=4, concurrency_help="Synchronous requests in flight (default: 4)"
     )
-    p.add_argument("--retry-failures", action="store_true", help="Re-ask only refused speeches")
-    p.add_argument("--batch-plan", type=Path, help="Immutable speech assignment plan")
-    p.add_argument("--batch-index", type=int, help="Zero-based batch index")
-    p.add_argument("--concurrency", type=int, default=4, help="Synchronous requests in flight (default: 4)")
-    p.add_argument("--probe-speeches", type=int, default=3, help="Speeches for reasoning probe")
-    p.add_argument("--probe-spares", type=int, default=2, help="Spare speeches for reasoning probe")
     p.add_argument(
         "--batch",
         action="store_true",
@@ -235,9 +180,7 @@ def main(argv: list[str] | None = None) -> int:
     probe_cmd, annotate_cmd = build_commands(sys.executable, args, settings)
 
     if args.dry_run:
-        print(f"# MISTRAL_BASE_URL={args.base_url}")
-        print(shlex.join(probe_cmd))
-        print(shlex.join(annotate_cmd))
+        annotation_runner.show("MISTRAL_BASE_URL", args.base_url, (probe_cmd, annotate_cmd))
         return 0
 
     api_key = os.environ.get("MISTRAL_API_KEY") or load_dotenv_key(ROOT / ".env", "MISTRAL_API_KEY")
@@ -262,12 +205,7 @@ def main(argv: list[str] | None = None) -> int:
         ("reasoning probe", probe_cmd),
         ("annotation", annotate_cmd),
     ]
-    for label, cmd in steps:
-        print(f"==> running {label}: {shlex.join(cmd)}", flush=True)
-        rc = subprocess.call(cmd, cwd=ROOT, env=child_env)
-        if rc != 0:
-            return rc
-    return 0
+    return annotation_runner.run_steps(steps, child_env)
 
 
 if __name__ == "__main__":

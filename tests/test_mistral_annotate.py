@@ -10,7 +10,7 @@ import types
 from pathlib import Path
 
 import pytest
-from lib import annotation_runtime, annotation_transport, llm
+from lib import annotation_runner, annotation_runtime, annotation_transport, llm
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -212,7 +212,7 @@ def test_run_mistral_dry_run_and_strips_other_backends(
     monkeypatch.setenv("MISTRAL_API_KEY", "test-key")
     monkeypatch.setattr(run_mistral, "check_corpus", lambda _: None)
     monkeypatch.setattr(
-        run_mistral.subprocess,
+        annotation_runner.subprocess,
         "call",
         lambda cmd, cwd=None, env=None: launched.append((cmd, env)) or 0,
     )

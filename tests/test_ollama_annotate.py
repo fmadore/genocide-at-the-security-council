@@ -10,7 +10,7 @@ import types
 from pathlib import Path
 
 import pytest
-from lib import annotation_runtime, annotation_transport, probes
+from lib import annotation_runner, annotation_runtime, annotation_transport, probes
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -249,7 +249,7 @@ def test_run_mac_runs_probe_then_annotate_strips_vllm_and_unloads(
         },
     )
     monkeypatch.setattr(
-        run_mac.subprocess,
+        annotation_runner.subprocess,
         "call",
         lambda cmd, cwd=None, env=None: launched.append((cmd, env)) or 0,
     )
