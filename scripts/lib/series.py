@@ -792,24 +792,22 @@ def change_points(
 # --- Denominator-aware change inference -----------------------------------
 
 
-def _binomial_log_likelihood(successes: np.ndarray, trials: np.ndarray) -> float:
-    total = float(trials.sum())
-    if total <= 0:
-        return 0.0
-    probability = float(successes.sum()) / total
-    probability = min(max(probability, np.finfo(float).eps), 1 - np.finfo(float).eps)
-    return float(
-        (successes * np.log(probability) + (trials - successes) * np.log1p(-probability)).sum()
-    )
+def _binomial_log_likelihood(successes: np.ndarray, trials: np.ndarray) -> np.ndarray:
+    """The fitted log-likelihood of each segment, from its totals alone."""
+    eps = np.finfo(float).eps
+    held = trials > 0
+    rate = np.divide(successes, trials, out=np.full(trials.shape, 0.5), where=held)
+    rate = np.clip(rate, eps, 1 - eps)
+    fitted = successes * np.log(rate) + (trials - successes) * np.log1p(-rate)
+    return np.where(held, fitted, 0.0)
 
 
-def _poisson_log_likelihood(counts: np.ndarray, exposure: np.ndarray) -> float:
-    total = float(exposure.sum())
-    if total <= 0:
-        return 0.0
-    rate = max(float(counts.sum()) / total, np.finfo(float).eps)
+def _poisson_log_likelihood(counts: np.ndarray, exposure: np.ndarray) -> np.ndarray:
+    held = exposure > 0
+    rate = np.divide(counts, exposure, out=np.ones(exposure.shape), where=held)
+    rate = np.maximum(rate, np.finfo(float).eps)
     # Terms independent of the fitted rate cancel in every split comparison.
-    return float((counts * np.log(rate) - rate * exposure).sum())
+    return np.where(held, counts * np.log(rate) - rate * exposure, 0.0)
 
 
 def likelihood_gains(
@@ -818,25 +816,26 @@ def likelihood_gains(
     candidates: np.ndarray,
     family: str,
 ) -> np.ndarray:
-    """Likelihood-ratio gain for each candidate breakpoint."""
+    """Likelihood-ratio gain for each candidate breakpoint.
+
+    Both likelihoods depend on a segment through its two totals, so every
+    split is read off one pair of running sums.
+    """
     likelihood = {
         "binomial": _binomial_log_likelihood,
         "poisson": _poisson_log_likelihood,
     }.get(family)
     if likelihood is None:
         raise ValueError("family must be 'binomial' or 'poisson'")
-    null = likelihood(counts, exposure)
-    return np.asarray(
-        [
-            2
-            * (
-                likelihood(counts[:split], exposure[:split])
-                + likelihood(counts[split:], exposure[split:])
-                - null
-            )
-            for split in candidates
-        ],
-        dtype=float,
+    split = np.asarray(candidates, dtype=int)
+    running_counts = np.concatenate([[0.0], np.cumsum(counts, dtype=float)])
+    running_exposure = np.concatenate([[0.0], np.cumsum(exposure, dtype=float)])
+    before_c, before_n = running_counts[split], running_exposure[split]
+    total_c, total_n = running_counts[-1], running_exposure[-1]
+    return 2 * (
+        likelihood(before_c, before_n)
+        + likelihood(total_c - before_c, total_n - before_n)
+        - likelihood(np.atleast_1d(total_c), np.atleast_1d(total_n))
     )
 
 
@@ -849,7 +848,8 @@ def _rate_interval(count: int, exposure: int, family: str) -> tuple[float, float
         return float(low), float(high)
     rate = count / exposure
     if count == 0:
-        return 0.0, -np.log(0.05) / exposure
+        # The upper end of a two-sided 95% interval, as every other bound here is.
+        return 0.0, -np.log(0.025) / exposure
     factor = np.exp(Z95 / np.sqrt(count))
     return rate / factor, rate * factor
 
