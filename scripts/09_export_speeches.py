@@ -117,18 +117,29 @@ def terms_present(row, lex: lexicon.Lexicon) -> list[lexicon.Term]:
     return [t for t in lex.active if getattr(row, f"{lexicon.HAS}{t.name}")]
 
 
-def build_meeting(meeting, speeches: pd.DataFrame, lex: lexicon.Lexicon) -> dict[str, object]:
-    ordered = speeches.sort_values("speech_number")
-    first = ordered.iloc[0]
-    exported = [build_speech(row, terms_present(row, lex)) for row in ordered.itertuples()]
+def rows_by_meeting(speeches: pd.DataFrame) -> dict[str, list]:
+    """Every speech as a row, grouped by meeting and in speaking order.
+
+    Built in one pass over the corpus: a row type made per meeting is most of
+    what this step used to spend its time on.
+    """
+    out: dict[str, list] = {}
+    for row in speeches.sort_values("speech_number", kind="stable").itertuples():
+        out.setdefault(row.basename, []).append(row)
+    return out
+
+
+def build_meeting(meeting, speeches: list, lex: lexicon.Lexicon) -> dict[str, object]:
+    first = speeches[0]
+    exported = [build_speech(row, terms_present(row, lex)) for row in speeches]
     return {
         "basename": meeting.basename,
-        "spv": first["meeting_symbol"],
+        "spv": first.meeting_symbol,
         "date": f"{meeting.date:%Y-%m-%d}",
         "year": int(meeting.year),
         "topic": clean(meeting.topic),
-        "region": clean(first["agenda_item1"]),
-        "agenda": clean(first["agenda_item_manual"]),
+        "region": clean(first.agenda_item1),
+        "agenda": clean(first.agenda_item_manual),
         "scope_counts": scopes.meeting_scope_counts(exported),
         "delegations": scopes.delegations(exported),
         "speeches": exported,
@@ -258,7 +269,7 @@ def run(scope: str, indent: int | None) -> None:
     shared_scopes = scopes.scope_payload(speeches, meta)
 
     console.step("Writing one file per meeting")
-    grouped = dict(list(speeches.groupby("basename", sort=False)))
+    grouped = rows_by_meeting(speeches)
     rows, total_bytes, written, skipped_empty = [], 0, 0, 0
     with artifacts.atomic_directory(SPEECH_DIR) as staged:
         for meeting in meetings.itertuples():
