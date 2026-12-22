@@ -602,8 +602,8 @@
 			<p>
 				Each point is a nearby word. Higher points have a larger relative frequency (log ratio): +3
 				means eight times the comparison rate. Further right means a larger G² statistic, which
-				tests a difference in frequency. The horizontal axis is logarithmic. Hover for values;
-				select a word to read passages.
+				tests a difference in frequency; its axis is logarithmic. Names mark the strongest words by
+				logDice. Hover for the others; select one to read passages.
 			</p>
 		{/snippet}
 		{#snippet caveat()}
