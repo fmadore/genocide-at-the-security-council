@@ -2,29 +2,15 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import sys
 import types
 from pathlib import Path
 
 import pytest
-from lib import annotate, llm, model_runs, prompts
+from lib import annotate, annotation_runtime, annotation_transport, llm, model_runs, prompts
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def _step():
-    path = ROOT / "scripts" / "14_llm_annotate.py"
-    spec = importlib.util.spec_from_file_location("vllm_annotate_step", path)
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-step = _step()
 
 
 @pytest.mark.parametrize("effort,enabled", [("low", False), ("high", True)])
@@ -69,7 +55,7 @@ def test_client_reads_only_the_environment_route(monkeypatch: pytest.MonkeyPatch
 
     monkeypatch.setitem(sys.modules, "openai", types.SimpleNamespace(OpenAI=OpenAI))
     monkeypatch.setenv("VLLM_BASE_URL", "http://127.0.0.1:8123/v1")
-    step.client(timeout=17)
+    annotation_transport.client(timeout=17)
     assert seen == {
         "base_url": "http://127.0.0.1:8123/v1",
         "api_key": "not-used",
@@ -78,15 +64,15 @@ def test_client_reads_only_the_environment_route(monkeypatch: pytest.MonkeyPatch
 
 
 def test_response_reader_separates_content_reasoning_usage_and_truncation() -> None:
-    assert step.output_text(response('{"occurrences": []}')) == '{"occurrences": []}'
-    assert step.usage_of(response("{}")) == {
+    assert annotation_transport.output_text(response('{"occurrences": []}')) == '{"occurrences": []}'
+    assert annotation_transport.usage_of(response("{}")) == {
         "input_tokens": 8,
         "output_tokens": 13,
         "reasoning_tokens": 5,
         "cached_tokens": 0,
     }
     with pytest.raises(ValueError, match="max_output_tokens"):
-        step.output_text(response("{", status="incomplete", reason="max_output_tokens"))
+        annotation_transport.output_text(response("{", status="incomplete", reason="max_output_tokens"))
 
 
 def test_runtime_record_requires_and_preserves_reproducible_server_facts(
@@ -112,7 +98,7 @@ def test_runtime_record_requires_and_preserves_reproducible_server_facts(
         temperature=0.0,
         top_p=1.0,
     )
-    record = step.runtime_record(args)
+    record = annotation_runtime.runtime_record(args)
     assert record["model_revision"] == "1" * 40
     assert record["vllm_version"] == "0.28.0"
     assert record["reasoning"] == {
@@ -126,7 +112,7 @@ def test_runtime_record_requires_and_preserves_reproducible_server_facts(
 
     monkeypatch.delenv("VLLM_MODEL_REVISION")
     with pytest.raises(SystemExit):
-        step.runtime_record(args)
+        annotation_runtime.runtime_record(args)
 
 
 def test_sdk_extension_reaches_wire_without_changing_recorded_body() -> None:
@@ -184,7 +170,7 @@ def test_both_instruments_use_one_responses_api_code_path(tmp_path: Path) -> Non
             ordinals=(),
         )
 
-    qwen = step.live(
+    qwen = annotation_transport.live(
         api,
         [speech],
         build,
@@ -196,7 +182,7 @@ def test_both_instruments_use_one_responses_api_code_path(tmp_path: Path) -> Non
         workers=1,
         raw=tmp_path / "qwen",
     )
-    deepseek = step.live(
+    deepseek = annotation_transport.live(
         api,
         [speech],
         build,
@@ -253,7 +239,7 @@ def test_live_flushes_each_raw_response_before_its_checkpoint(tmp_path: Path) ->
         raw_file = next(tmp_path.glob("live-*.jsonl"))
         checkpoints.append((result.requests, len(model_runs.read_rows(raw_file))))
 
-    outcome = step.live(
+    outcome = annotation_transport.live(
         api,
         speeches,
         build,
@@ -305,7 +291,7 @@ def test_transport_truncation_and_validation_failures_have_distinct_kinds(tmp_pa
             }
         ],
     )
-    step.harvest(outcome, {"speech": speech}, run_meta, set(), paths)
+    annotation_runtime.harvest(outcome, {"speech": speech}, run_meta, set(), paths)
 
     failures = model_runs.read_rows(paths["failures"])
     assert {row["kind"] for row in failures} == {"transport_refusal", "truncation"}

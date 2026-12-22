@@ -21,7 +21,6 @@ were answered, is what the probe's identity and step 14 bind.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import re
 import sys
@@ -30,7 +29,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib import annotate, artifacts, audit, console, llm, model_runs, probes, prompts, run_store
+from lib import (
+    annotate,
+    annotation_runtime,
+    annotation_transport,
+    artifacts,
+    audit,
+    console,
+    llm,
+    model_runs,
+    probes,
+    prompts,
+    run_store,
+)
+from lib.annotation_transport import MAX_OUTPUT_TOKENS
 from lib.paths import INTERIM, rel
 from lib.text import sentence_spans
 
@@ -38,19 +50,6 @@ STORE = model_runs.STORE
 PROMPT = model_runs.PROMPT
 REFERENTS = model_runs.REFERENTS
 PROBES = INTERIM / "model_annotation_probes"
-MAX_OUTPUT_TOKENS = 65_536
-
-
-def annotation_step():
-    """Load the numeric entry point without inventing a second transport."""
-    path = Path(__file__).resolve().parent / "14_llm_annotate.py"
-    spec = importlib.util.spec_from_file_location("vllm_annotation_probe_transport", path)
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"cannot load {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
 
 
 def run(args: argparse.Namespace) -> None:
@@ -72,7 +71,6 @@ def run(args: argparse.Namespace) -> None:
         "speeches_per_level": args.speeches,
         "candidates": args.speeches + args.spares,
     }
-    step = annotation_step()
     pack = prompts.load_prompt(PROMPT)
     referent_list = audit.read_referent_list(REFERENTS)
     referents = referent_list.current
@@ -83,7 +81,7 @@ def run(args: argparse.Namespace) -> None:
         "prompt_sha256": pack.sha256,
         "referents_sha256": artifacts.sha256(REFERENTS),
         "schema_version": llm.SCHEMA_VERSION,
-        "runtime": step.runtime_record(runtime_args),
+        "runtime": annotation_runtime.runtime_record(runtime_args),
         "population": [item.occurrence_id for speech in speeches for item in speech.occurrences],
         "requests": [
             llm.request_body(
@@ -106,7 +104,7 @@ def run(args: argparse.Namespace) -> None:
         if existing.get("identity_sha256") == identity_sha256 and existing.get("passed"):
             console.info(f"reusing passed reasoning probe {rel(destination)}")
             return
-    api = step.client()
+    api = annotation_transport.client()
     observations: list[dict[str, object]] = []
     used: list[str] = []
     skipped: list[dict[str, object]] = []
@@ -135,9 +133,9 @@ def run(args: argparse.Namespace) -> None:
             started = time.perf_counter()
             response = api.responses.create(**llm.sdk_request_kwargs(body)).model_dump(mode="json")
             elapsed = time.perf_counter() - started
-            usage = step.usage_of(response)
+            usage = annotation_transport.usage_of(response)
             try:
-                text = step.output_text(response)
+                text = annotation_transport.output_text(response)
                 llm.validate_response(
                     text,
                     ordinals=[item.ordinal for item in speech.occurrences],
@@ -148,7 +146,7 @@ def run(args: argparse.Namespace) -> None:
                         else 0
                     ),
                 )
-            except (step.ResponseTruncated, ValueError, KeyError) as error:
+            except (annotation_transport.ResponseTruncated, ValueError, KeyError) as error:
                 console.warn(
                     f"{speech.custom_id} failed at {level} ({error}); the next speech takes its place"
                 )
@@ -168,10 +166,8 @@ def run(args: argparse.Namespace) -> None:
                 "reasoning_tokens": usage["reasoning_tokens"],
                 "output_tokens": usage["output_tokens"],
             }
-            if hasattr(step, "reasoning_chars"):
-                chars = step.reasoning_chars(response)
-                if chars:
-                    obs["reasoning_chars"] = chars
+            if chars := annotation_transport.reasoning_chars(response):
+                obs["reasoning_chars"] = chars
             answered.append(obs)
         else:
             observations.extend(answered)

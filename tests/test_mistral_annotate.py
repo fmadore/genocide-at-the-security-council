@@ -10,7 +10,7 @@ import types
 from pathlib import Path
 
 import pytest
-from lib import llm
+from lib import annotation_runtime, annotation_transport, llm
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,7 +25,6 @@ def _load(name: str, rel_path: str):
     return module
 
 
-step = _load("mistral_annotate_step", "scripts/14_llm_annotate.py")
 run_mistral = _load("unsc_run_mistral_annotate", "scripts/run_mistral_annotate.py")
 
 
@@ -42,7 +41,7 @@ def test_mistral_chat_body_translation_omits_temperature_and_validates_effort() 
         temperature=1.0,
         top_p=1.0,
     )
-    chat = step.mistral_chat_body(resp_body)
+    chat = annotation_transport.mistral_chat_body(resp_body)
     assert chat["model"] == "mistral-5-0-flash"
     assert chat["messages"] == [
         {"role": "system", "content": "sys"},
@@ -56,7 +55,7 @@ def test_mistral_chat_body_translation_omits_temperature_and_validates_effort() 
 
     bad = dict(resp_body, reasoning={"effort": "medium"})
     with pytest.raises(ValueError, match="low, high, max"):
-        step.mistral_chat_body(bad)
+        annotation_transport.mistral_chat_body(bad)
 
 
 def test_mistral_to_responses_maps_thinking_text_usage_and_truncation() -> None:
@@ -82,24 +81,24 @@ def test_mistral_to_responses_maps_thinking_text_usage_and_truncation() -> None:
             "completion_tokens_details": {"reasoning_tokens": 30},
         },
     }
-    converted = step.mistral_to_responses(chat_reply)
-    assert step.output_text(converted) == '{"occurrences": []}'
-    assert step.reasoning_chars(converted) == len("chain")
-    assert step.usage_of(converted) == {
+    converted = annotation_transport.mistral_to_responses(chat_reply)
+    assert annotation_transport.output_text(converted) == '{"occurrences": []}'
+    assert annotation_transport.reasoning_chars(converted) == len("chain")
+    assert annotation_transport.usage_of(converted) == {
         "input_tokens": 120,
         "output_tokens": 55,
         "reasoning_tokens": 30,
         "cached_tokens": 80,
     }
 
-    truncated = step.mistral_to_responses(
+    truncated = annotation_transport.mistral_to_responses(
         {
             **chat_reply,
             "choices": [{"finish_reason": "length", "message": {"role": "assistant", "content": "{"}}],
         }
     )
-    with pytest.raises(step.ResponseTruncated):
-        step.output_text(truncated)
+    with pytest.raises(annotation_transport.ResponseTruncated):
+        annotation_transport.output_text(truncated)
 
 
 def test_mistral_client_sync_and_batch_http_calls(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -140,15 +139,15 @@ def test_mistral_client_sync_and_batch_http_calls(monkeypatch: pytest.MonkeyPatc
     monkeypatch.delenv("OLLAMA_BASE_URL", raising=False)
     monkeypatch.setenv("MISTRAL_BASE_URL", "https://api.mistral.ai")
     monkeypatch.setenv("MISTRAL_API_KEY", "test-key")
-    monkeypatch.setattr(step.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(annotation_transport.urllib.request, "urlopen", fake_urlopen)
 
-    api = step.client(timeout=30)
+    api = annotation_transport.client(timeout=30)
     res = api.responses.create(
         model="mistral-5-0-flash",
         input=[{"role": "user", "content": "hi"}],
         reasoning={"effort": "low"},
     )
-    assert step.output_text(res.model_dump(mode="json")) == "{}"
+    assert annotation_transport.output_text(res.model_dump(mode="json")) == "{}"
 
     fid = api.responses.upload_batch_file([{"custom_id": "s1", "body": {"model": "mistral-5-0-flash"}}])
     assert fid == "file_abc"
@@ -176,14 +175,14 @@ def test_mistral_runtime_record_requires_temperature_one(monkeypatch: pytest.Mon
         temperature=1.0,
         top_p=1.0,
     )
-    rec = step.runtime_record(args)
+    rec = annotation_runtime.runtime_record(args)
     assert rec["route"] == "mistral-chat-completions"
     assert rec["served_model"] == "mistral-5-0-flash"
     assert rec["environments"] == {"annotator": "locked", "server": "mistral-api"}
 
     bad_temp = types.SimpleNamespace(**{**vars(args), "temperature": 0.0})
     with pytest.raises(SystemExit):
-        step.runtime_record(bad_temp)
+        annotation_runtime.runtime_record(bad_temp)
 
 
 def test_run_mistral_dry_run_and_strips_other_backends(
