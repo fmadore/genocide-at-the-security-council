@@ -11,6 +11,7 @@
 	import PageMeta from '#lib/PageMeta.svelte';
 	import { PAGE_METADATA } from '#lib/seo.js';
 	import { dataUrl, unreachable } from '#lib/data.js';
+	import { shortCountry } from '#lib/format.js';
 	import { Resource } from '#lib/resource.svelte.js';
 	import {
 		validateMap,
@@ -110,7 +111,7 @@
 			? String(Math.floor(p[3] / 10) * 10) + 's'
 			: colour === 'agenda'
 				? map!.agendas[p[5]]!
-				: map!.countries[p[4]]!;
+				: shortCountry(map!.countries[p[4]]!);
 	}
 	const categories = $derived.by(() => {
 		const counts = new SvelteMap<string, number>();
@@ -312,7 +313,7 @@
 				</label>
 				<SearchSelect
 					label="Affiliation"
-					options={map.countries.map((s) => ({ value: s, label: s }))}
+					options={map.countries.map((s) => ({ value: s, label: shortCountry(s) }))}
 					value={country}
 					onchange={(v) => update('country', v)}
 				/>
@@ -340,7 +341,7 @@
 					{#if selectedPoint}
 						<aside aria-label="Selected speech">
 							<h3 bind:this={heading} tabindex="-1">
-								{map.countries[selectedPoint[4]]} · {selectedPoint[3]}
+								{shortCountry(map.countries[selectedPoint[4]]!)} · {selectedPoint[3]}
 							</h3>
 							{#if !selectionVisible}<p>This selection is outside the current filters.</p>{/if}
 							<p>
@@ -351,9 +352,8 @@
 							<ol aria-label="Related speeches in the full corpus">
 								{#each related as [id, score] (id)}{@const p = map.points[positions.get(id)!]!}
 									<li>
-										<a href={href(id)}>{map.countries[p[4]]} · {p[3]} · {id}</a> · similarity {score.toFixed(
-											3
-										)}
+										<a href={href(id)}>{shortCountry(map.countries[p[4]]!)} · {p[3]} · {id}</a> ·
+										similarity {score.toFixed(3)}
 									</li>{/each}
 							</ol>
 						</aside>
@@ -383,7 +383,9 @@
 											<button onclick={() => void choose(p[0])} aria-pressed={selected === p[0]}>
 												{p[0]}
 											</button>
-										</td><td>{map.countries[p[4]]}</td><td>{p[3]}</td><td>{map.agendas[p[5]]}</td>
+										</td><td>{shortCountry(map.countries[p[4]]!)}</td><td>{p[3]}</td><td>
+											{map.agendas[p[5]]}
+										</td>
 									</tr>{/each}
 							</tbody>
 						</table>
