@@ -589,6 +589,15 @@ def test_every_counting_path_reads_both_apostrophes_as_one():
     assert lexical.tokenise(texts[0]).words == lexical.words(texts[0])
 
 
+def test_folding_keeps_every_offset():
+    """`str.lower` makes two characters of the Turkish capital, which cut
+    "\u0130stanbul" in two and moved every later offset by one."""
+    text = "In \u0130stanbul they said genocide"
+    assert len(lexical.fold(text)) == len(text)
+    assert lexical.words(text)[1] == "istanbul"
+    assert lexical.fold(text).index("genocide") == text.index("genocide")
+
+
 def test_a_target_added_in_one_stratum_leaves_the_other_strata_alone():
     """Controls are drawn per stratum, so widening the target set in one debate
     cannot redraw the controls of every debate after it (ROADMAP RV32)."""
