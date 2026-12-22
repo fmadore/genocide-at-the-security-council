@@ -70,7 +70,16 @@
 	 * have taken away from them.
 	 */
 	function follow() {
-		if (!strip || !current) return;
+		if (!strip) return;
+		const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+			? 'auto'
+			: 'smooth';
+		if (!current) {
+			// Above the first figure nothing is marked. The strip goes back to its
+			// start, or a reader returning to the top finds it on the last entries.
+			strip.scrollTo({ left: 0, behavior });
+			return;
+		}
 		const link = strip.querySelector<HTMLElement>(`[data-figure="${CSS.escape(current)}"]`);
 		if (!link) return;
 		// Measured against the strip's own box rather than through `offsetLeft`,
@@ -90,7 +99,7 @@
 			// for a position past the end settles short of it, which leaves the
 			// last entry — the one a reader is most often jumping to — half drawn.
 			left: Math.max(0, Math.min(wanted, strip.scrollWidth - strip.clientWidth)),
-			behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+			behavior
 		});
 	}
 
