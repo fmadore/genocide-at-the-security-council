@@ -722,13 +722,14 @@
 				Each row is a phrase pattern, such as <em>acts of genocide</em>, ranked by its share of all {count(
 					data.frames.occurrences
 				)} matches. The open dot shows the whole corpus; the filled dot shows your selected group or period.
-				Whiskers show 95% intervals. A blue mark flags intervals that exclude the whole-corpus share.
+				Whiskers show 95% intervals. A tall line through the open dot marks an interval that excludes
+				the whole-corpus share.
 			</p>
 		{/snippet}
 		{#snippet caveat()}
 			<p>
 				The denominator is occurrences of the word. Patterns follow written rules and can miss
-				context. Blue marks are exploratory: intervals are not adjusted for comparing many rows or
+				context. These lines are exploratory: intervals are not adjusted for comparing many rows or
 				for repeated mentions within meetings. They do not establish differences in political
 				positions.
 			</p>
