@@ -198,3 +198,21 @@ test('the masthead keeps to one line on a phone, its sections behind a button', 
 	await expect(page).toHaveURL(/\/actors\/?$/);
 	await expect(sections).toBeHidden();
 });
+
+test('every filter closes a widened list again, the pattern switch included', async ({ page }) => {
+	const fixture = JSON.parse(
+		await readFile(new URL('../fixtures/data/kwic/genocide.json', import.meta.url), 'utf8')
+	);
+	fixture.lines = Array.from({ length: 200 }, (_, index) => ({
+		...fixture.lines[0],
+		id: `sample-${index}`
+	}));
+	fixture.count = fixture.lines.length;
+	await page.route('**/data/kwic/genocide.json', (route) => route.fulfill({ json: fixture }));
+	await page.goto(`${base}/concordance/?q=genocide`);
+	const more = page.getByRole('button', { name: 'Show 140 more' });
+	await more.click();
+	await expect(more).toHaveCount(0);
+	await page.getByRole('checkbox', { name: /Pattern search/ }).check();
+	await expect(more).toBeVisible();
+});

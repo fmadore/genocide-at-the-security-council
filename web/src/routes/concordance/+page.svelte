@@ -154,9 +154,11 @@
 	let sort = $state<ConcordanceSort>('date');
 	let regex = $state(false);
 	/* How many lines are on screen. Any change to the filter resets the
-	   window; "Show more" widens it until the next one. */
+	   window; "Show more" widens it until the next one. It depends on the whole
+	   state rather than on a list of it, which had left out the referent and
+	   the regular-expression switch. */
 	let shown = $derived.by(() => {
-		void [term, searched, group, country, participantType, agenda, spv, from, to, month, sort];
+		void currentState();
 		return PAGE;
 	});
 	let expanded = $state<string | null>(null);
