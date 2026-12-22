@@ -36,8 +36,14 @@
 		type ProfileFacet,
 		type SliceKind
 	} from '#lib/language.js';
-	import { provenanceOf } from '#lib/export.js';
-	import type { ExportRequest } from '#lib/export.js';
+	import {
+		collocateExport,
+		frameExport,
+		keynessExport,
+		networkExport,
+		profileExport,
+		slicedExport
+	} from '#lib/language-exports.js';
 	import { conservative, keywordEffect } from '#lib/keyness.js';
 	import {
 		count,
@@ -65,296 +71,6 @@
 	let dotFigure = $state<DotPlot | null>(null);
 	let matrixFigure = $state<TermMatrix | null>(null);
 	let frameFigure = $state<FrameProfile | null>(null);
-
-	/** Every node at every window, not the one pair on screen. */
-	function collocateTable(): ExportRequest {
-		const rows: (string | number | boolean | null)[][] = [];
-		for (const [name, node] of Object.entries(data.collocates.nodes)) {
-			for (const [span, block] of Object.entries(node.widths)) {
-				for (const word of block.collocates) {
-					rows.push([
-						name,
-						span,
-						word.word,
-						word.target,
-						word.reference,
-						word.g2,
-						word.log_ratio,
-						word.log_dice ?? null,
-						word.documents,
-						word.meetings,
-						word.dp,
-						block.occurrences,
-						block.window_tokens
-					]);
-				}
-			}
-		}
-		return {
-			title: 'The words that sit near a term',
-			columns: [
-				'node',
-				'window',
-				'word',
-				'target',
-				'reference',
-				'g2',
-				'log_ratio',
-				'log_dice',
-				'documents',
-				'meetings',
-				'dp',
-				'node_occurrences',
-				'window_tokens'
-			],
-			rows,
-			provenance: provenanceOf(data.collocates.meta, 'lexical/collocates.json'),
-			filters: [`node: ${termLabel(node)}`, `window: ±${width}`],
-			scope: 'every node term at every window width the artefact holds'
-		};
-	}
-
-	/**
-	 * The profile plate's own population: every collocate the artefact holds for
-	 * the slice on screen, with `drawn` marking the rows the cloud shows. It reads
-	 * from whichever artefact the plate draws from, so the file, its title and its
-	 * filters match the figure rather than the plate above it.
-	 */
-	function profileTable(): ExportRequest {
-		const drawn = new Set(profileSelection.rows.map((word) => word.word));
-		const rows: (string | number | boolean | null)[][] = (profileBlock?.collocates ?? []).map(
-			(word) => [
-				word.word,
-				word.target,
-				word.reference,
-				word.g2,
-				word.log_ratio,
-				word.log_dice ?? null,
-				word.documents,
-				word.meetings,
-				word.dp,
-				drawn.has(word.word)
-			]
-		);
-		const whole = profileFacet === 'whole';
-		return {
-			title: 'The profile of a term',
-			columns: [
-				'word',
-				'target',
-				'reference',
-				'g2',
-				'log_ratio',
-				'log_dice',
-				'documents',
-				'meetings',
-				'dp',
-				'drawn'
-			],
-			rows,
-			provenance: whole
-				? provenanceOf(data.collocates.meta, 'lexical/collocates.json')
-				: provenanceOf(data.sliced.meta, 'lexical/collocates_sliced.json'),
-			filters: [
-				`drawn from: ${profileScope}`,
-				`node: ${termLabel(profileTerm)}`,
-				`window: ±${whole ? profileWidth : data.sliced.width}`,
-				`limit: ${profileLimit}`,
-				`floor: ${profileFloor}`
-			],
-			scope: `every collocate the artefact holds for ${profileScope}; drawn marks the rows the figure shows`
-		};
-	}
-
-	/** Every slice of every facet, with the speeches behind each so the minimum is checkable. */
-	function slicedTable(): ExportRequest {
-		const rows: (string | number | boolean | null)[][] = [];
-		const facets = ['by_period', 'by_speaker_group', 'by_country'] as const;
-		for (const facet of facets) {
-			for (const [member, block] of Object.entries(data.sliced[facet])) {
-				for (const word of block.collocates) {
-					rows.push([
-						facet,
-						member,
-						block.speeches ?? null,
-						word.word,
-						word.target,
-						word.reference,
-						word.g2,
-						word.log_ratio,
-						word.log_dice ?? null,
-						word.documents,
-						word.meetings,
-						word.dp,
-						block.occurrences,
-						block.window_tokens,
-						(block.speeches ?? 0) >= data.sliced.minimum_speeches
-					]);
-				}
-			}
-		}
-		return {
-			title: 'The same word in two mouths',
-			columns: [
-				'facet',
-				'member',
-				'speeches',
-				'word',
-				'target',
-				'reference',
-				'g2',
-				'log_ratio',
-				'log_dice',
-				'documents',
-				'meetings',
-				'dp',
-				'occurrences',
-				'window_tokens',
-				'meets_minimum'
-			],
-			rows,
-			provenance: provenanceOf(data.sliced.meta, 'lexical/collocates_sliced.json'),
-			filters: [`facet: ${sliceKind}`, `compared: ${sliceA} against ${sliceB}`],
-			scope:
-				`every member of every facet, including those under the ` +
-				`${data.sliced.minimum_speeches}-speech minimum that the figure refuses to draw`
-		};
-	}
-
-	/** Both readings — matched and unmatched — so the comparison survives the download. */
-	function keynessTable(): ExportRequest {
-		const rows: (string | number | boolean | null)[][] = [];
-		const readings: [string, typeof data.keyness.keywords][] = [
-			['matched', data.keyness.keywords],
-			['unmatched', data.keyness.keywords_unmatched]
-		];
-		for (const [reading, words] of readings) {
-			for (const word of words ?? []) {
-				rows.push([
-					reading,
-					word.word,
-					word.target,
-					word.reference,
-					word.g2,
-					word.lrc ?? null,
-					word.log_ratio,
-					word.node ?? null,
-					word.documents,
-					word.meetings,
-					word.dp
-				]);
-			}
-		}
-		return {
-			title: 'Compared with a like-for-like speech',
-			columns: [
-				'reading',
-				'word',
-				'target',
-				'reference',
-				'g2',
-				'lrc',
-				'log_ratio',
-				'node',
-				'documents',
-				'meetings',
-				'dp'
-			],
-			rows,
-			provenance: provenanceOf(data.keyness.meta, 'lexical/keyness.json'),
-			filters: [
-				`comparison: ${keynessView}`,
-				`matched on: ${data.keyness.matched_on}`,
-				`seed: ${data.keyness.seed}`,
-				`coverage: ${percent(data.keyness.coverage)}`
-			],
-			scope: 'both comparisons: like-for-like and whole corpus'
-		};
-	}
-
-	/** Whole-corpus and per-period edges, plus the edges the lexicon nests. */
-	function networkTable(): ExportRequest {
-		const rows: (string | number | boolean | null)[][] = [];
-		for (const edge of data.network.edges) {
-			rows.push(['all', edge.source, edge.target, edge.speeches, edge.pmi, edge.npmi, false]);
-		}
-		for (const [key, block] of Object.entries(data.network.by_period)) {
-			for (const edge of block.edges) {
-				rows.push([key, edge.source, edge.target, edge.speeches, edge.pmi, edge.npmi, false]);
-			}
-		}
-		// A suppressed edge is published as endpoints only — the artefact drops its
-		// statistics rather than shipping a number nothing may draw. Blank, not zero.
-		for (const edge of data.network.suppressed_nested_edges ?? []) {
-			rows.push(['all', edge.source, edge.target, null, null, null, true]);
-		}
-		return {
-			title: 'Which terms travel together',
-			columns: ['period', 'source', 'target', 'speeches', 'pmi', 'npmi', 'suppressed_as_nested'],
-			rows,
-			provenance: provenanceOf(data.network.meta, 'lexical/network.json'),
-			filters: [`minimum: ${data.network.min_speeches} speeches`],
-			scope:
-				'whole-corpus and per-period edges, plus the nested edges the figure suppresses, ' +
-				'flagged rather than omitted'
-		};
-	}
-
-	/** Every frame in every slice of every facet, with the counts behind each. */
-	function frameTable(): ExportRequest {
-		const rows: (string | number | boolean | null)[][] = [];
-		for (const row of data.frames.totals.frames) {
-			rows.push([
-				'whole corpus',
-				'',
-				data.frames.occurrences,
-				row.frame,
-				row.occurrences,
-				row.share,
-				row.share_low,
-				row.share_high,
-				row.matched ?? null,
-				true
-			]);
-		}
-		for (const [facet, slices] of Object.entries(data.frames.slices)) {
-			for (const slice of slices) {
-				for (const row of slice.frames) {
-					rows.push([
-						facet,
-						slice.member,
-						slice.occurrences,
-						row.frame,
-						row.occurrences,
-						row.share,
-						row.share_low,
-						row.share_high,
-						null,
-						slice.sufficient
-					]);
-				}
-			}
-		}
-		return {
-			title: 'What the word is doing',
-			columns: [
-				'facet',
-				'member',
-				'member_occurrences',
-				'frame',
-				'occurrences',
-				'share',
-				'share_low',
-				'share_high',
-				'matched_before_precedence',
-				'sufficient'
-			],
-			rows,
-			provenance: provenanceOf(data.frames.meta, 'frames/frames.json'),
-			filters: [`facet: ${facetLabel(frameFacet)}`, `member: ${frameMember}`],
-			scope: 'every frame in every slice of every facet, the withheld ones included'
-		};
-	}
 
 	let node = $state('genocide');
 	let width = $state('5');
@@ -463,6 +179,18 @@
 	const profileScope = $derived(
 		profileFacet === 'whole' ? 'the whole corpus' : memberLabel(profileFacet, profileMember)
 	);
+
+	const profileTable = () =>
+		profileExport(data.collocates, data.sliced, {
+			facet: profileFacet,
+			scope: profileScope,
+			node: profileTerm,
+			width: profileWidth,
+			limit: profileLimit,
+			floor: profileFloor,
+			block: profileBlock,
+			drawn: profileSelection.rows
+		});
 
 	const keywords = $derived(
 		keynessView === 'matched' ? data.keyness.keywords : data.keyness.keywords_unmatched
@@ -690,7 +418,7 @@
 		source="17_frames.py → frames/frames.json"
 		download={{
 			name: ['unsc', 'frames', frameFacet, frameMember],
-			table: frameTable,
+			table: () => frameExport(data.frames, { facet: frameFacet, member: frameMember }),
 			chart: () => frameFigure?.svg() ?? null
 		}}
 	>
@@ -821,7 +549,7 @@
 		source="05_lexical.py → lexical/collocates.json"
 		download={{
 			name: ['unsc', 'collocates', node, `w${width}`],
-			table: collocateTable,
+			table: () => collocateExport(data.collocates, { node, width }),
 			chart: () => scatterFigure?.svg() ?? null
 		}}
 	>
@@ -1089,7 +817,10 @@
 		title="The same word in two mouths"
 		question="Do different speakers, groups or decades use it to do different work?"
 		source="05_lexical.py → lexical/collocates_sliced.json"
-		download={{ name: ['unsc', 'collocates-sliced', sliceKind], table: slicedTable }}
+		download={{
+			name: ['unsc', 'collocates-sliced', sliceKind],
+			table: () => slicedExport(data.sliced, { kind: sliceKind, a: sliceA, b: sliceB })
+		}}
 	>
 		{#snippet controls()}
 			<label>
@@ -1301,7 +1032,10 @@
 		title="Compared with a like-for-like speech"
 		question="Which words are more frequent in speeches mentioning genocide than in the selected comparison set?"
 		source="05_lexical.py → lexical/keyness.json"
-		download={{ name: ['unsc', 'keyness', keynessView], table: keynessTable }}
+		download={{
+			name: ['unsc', 'keyness', keynessView],
+			table: () => keynessExport(data.keyness, { comparison: keynessView })
+		}}
 	>
 		{#snippet controls()}
 			<label>
@@ -1423,7 +1157,7 @@
 		source="05_lexical.py → lexical/network.json"
 		download={{
 			name: ['unsc', 'network'],
-			table: networkTable,
+			table: () => networkExport(data.network),
 			chart: () => matrixFigure?.svg() ?? null
 		}}
 	>
