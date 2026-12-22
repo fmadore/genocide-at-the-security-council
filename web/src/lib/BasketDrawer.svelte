@@ -24,6 +24,7 @@
 		basketCsv,
 		basketFilename,
 		basketJson,
+		basketKey,
 		basketMarkdown,
 		currencyOf,
 		MAX_NOTE
@@ -33,7 +34,7 @@
 	import { resolve } from '$app/paths';
 	import { kwicIndex, meetingOf, speechOf } from './data';
 	import { save, saveCsv } from './export';
-	import { count, shortCountry } from './format';
+	import { count, shortCountry, termLabel } from './format';
 	import Icon from './Icon.svelte';
 
 	interface Props {
@@ -167,7 +168,7 @@
 		</p>
 	{:else}
 		<ul>
-			{#each items as item (item.id)}
+			{#each items as item (basketKey(item))}
 				{@const currency = currencyOf(item, lexicon)}
 				<li>
 					<div class="meta">
@@ -176,6 +177,12 @@
 						<span>{who(item)}</span>
 						<span class="dot">·</span>
 						<span>{item.snapshot.date}</span>
+						{#if item.kind === 'occurrence' && item.term}
+							<!-- One sentence can be held under two terms, and only this tells
+							     the two entries apart. -->
+							<span class="dot">·</span>
+							<span>{termLabel(item.term)}</span>
+						{/if}
 						{#if currency !== 'current'}
 							<span
 								class="badge"
@@ -203,7 +210,7 @@
 							maxlength={MAX_NOTE}
 							placeholder="A note for yourself…"
 							value={item.note}
-							onchange={(event) => basket.note(item.id, event.currentTarget.value)}></textarea>
+							onchange={(event) => basket.note(item, event.currentTarget.value)}></textarea>
 					</label>
 
 					<div class="actions">
@@ -215,7 +222,7 @@
 						<button
 							type="button"
 							class="ghost"
-							onclick={() => basket.remove(item.id)}
+							onclick={() => basket.remove(item)}
 							aria-label="Remove {who(item)}, {item.snapshot.spv} from the basket"
 						>
 							<Icon icon={Trash} />Remove

@@ -9,7 +9,9 @@ import {
 	type RegisterMark
 } from './theme';
 
-export type ChronologyUnit = 'speech_rate' | 'token_rate' | 'occurrences' | 'speeches';
+/** `substantive_rate` is the share of speeches with the procedural turns left out of both counts. */
+export type ChronologyUnit =
+	'speech_rate' | 'substantive_rate' | 'token_rate' | 'occurrences' | 'speeches';
 export type ChronologyGrain = 'year' | 'quarter';
 export type CalendarUnit = 'speech_rate' | 'token_rate';
 
@@ -53,7 +55,13 @@ export function splitEvidenceQuery(
 	return { query: params.toString(), scope: `${category} in ${year}` };
 }
 
-const UNITS: readonly ChronologyUnit[] = ['speech_rate', 'token_rate', 'occurrences', 'speeches'];
+const UNITS: readonly ChronologyUnit[] = [
+	'speech_rate',
+	'substantive_rate',
+	'token_rate',
+	'occurrences',
+	'speeches'
+];
 
 export const ATROCITY_COMPARISON = [
 	'genocide',
@@ -89,6 +97,10 @@ export function chronologyDefaults(choices: ChronologyChoices): ChronologyState 
 	};
 }
 
+/** Procedural turns are counted by year alone, so a quarter has no share without them. */
+export const carriesUnit = (unit: ChronologyUnit, grain: ChronologyGrain) =>
+	unit !== 'substantive_rate' || grain === 'year';
+
 /** Parse a copied chronology URL, dropping unknown values and restoring documented defaults. */
 export function readChronologyState(
 	params: ReadonlyURLSearchParams,
@@ -97,7 +109,10 @@ export function readChronologyState(
 	const defaults = chronologyDefaults(choices);
 	const grain = params.get('grain') === 'quarter' ? 'quarter' : defaults.grain;
 	const askedUnit = params.get('unit') as ChronologyUnit | null;
-	const unit = askedUnit && UNITS.includes(askedUnit) ? askedUnit : defaults.unit;
+	const unit =
+		askedUnit && UNITS.includes(askedUnit) && carriesUnit(askedUnit, grain)
+			? askedUnit
+			: defaults.unit;
 
 	let series = defaultSeries(choices, grain);
 	if (params.has('series')) {

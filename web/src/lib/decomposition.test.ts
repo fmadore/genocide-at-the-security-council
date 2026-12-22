@@ -24,11 +24,13 @@ import {
 	plan,
 	pp,
 	readPartsSplit,
+	readTurns,
 	residual,
 	sharedDomain,
 	tickText,
 	ticks,
-	writePartsSplit
+	writePartsSplit,
+	writeTurns
 } from './decomposition';
 import type { AnnualBase } from './decomposition';
 import type { Decomposition, DecompositionRow } from './types';
@@ -48,21 +50,30 @@ function row(
 		rate_to: 0.01 + composition + within,
 		change: Number((composition + within).toFixed(6)),
 		composition,
+		composition_ci95: [composition, composition],
 		within,
+		within_ci95: [within, within],
+		common: [1, 1],
 		largest: [{ group: 'A', contribution: composition + within }],
 		group_column: 'agenda_item_manual',
 		...extra
 	};
 }
 
-function payload(splits: Record<string, DecompositionRow[]>): Decomposition {
+/** One set of speeches, unless a second is given. */
+function payload(
+	splits: Record<string, DecompositionRow[]>,
+	substantive?: Record<string, DecompositionRow[]>
+): Decomposition {
+	const population = (id: string) => ({ id, label: id, definition: `${id} turns`, speeches: 1 });
 	return {
 		meta,
 		term: 'genocide',
 		unit: 'speech_rate',
 		periods: 'decade',
 		method: 'Kitagawa',
-		splits
+		populations: [...(substantive ? [population('substantive')] : []), population('all')],
+		splits: { ...(substantive ? { substantive } : {}), all: splits }
 	};
 }
 
@@ -131,6 +142,62 @@ describe('signs and the sum', () => {
 		expect(tickText(0)).toBe('0');
 		expect(tickText(-0.01)).toBe('−1');
 		expect(tickText(0.005)).toBe('+0.5');
+	});
+});
+
+describe('the set of speeches the split is over', () => {
+	const data = payload(
+		{ agenda_item1: [row(1980, 0.004, 0.011)] },
+		{ agenda_item1: [row(1980, 0.01, 0.017, { common: [0.47, 0.13] })] }
+	);
+
+	it('opens on the first the payload lists, and falls back to it', () => {
+		expect(plan({ data, split: 'agenda_item1', annual: null }).population?.id).toBe('substantive');
+		expect(plan({ data, split: 'agenda_item1', turns: 'nope', annual: null }).population?.id).toBe(
+			'substantive'
+		);
+		const all = plan({ data, split: 'agenda_item1', turns: 'all', annual: null });
+		expect(all.pairs[0]!.within).toBe(0.011);
+	});
+
+	it('keeps the choice in the address, and writes nothing for the default', () => {
+		expect(readTurns(new URLSearchParams('turns=all'), data)).toBe('all');
+		expect(readTurns(new URLSearchParams('turns=x'), data)).toBe('substantive');
+		expect(writeTurns(new URLSearchParams(), 'all', data).toString()).toBe('turns=all');
+		expect(writeTurns(new URLSearchParams('turns=all'), 'substantive', data).toString()).toBe('');
+	});
+
+	it('marks a pair whose decades have few groups in common', () => {
+		// 47% of one decade's speeches and 13% of the other's: a change of agenda
+		// here is mostly a change of labels.
+		expect(plan({ data, split: 'agenda_item1', annual: null }).pairs[0]!.mismatched).toBe(true);
+		expect(
+			plan({ data, split: 'agenda_item1', turns: 'all', annual: null }).pairs[0]!.mismatched
+		).toBe(false);
+	});
+
+	it('reads the decade’s speeches from the same set', () => {
+		const base = annual({ 1980: 200 });
+		base.substantive = {
+			speeches: base.periods.map(() => 400),
+			terms: { genocide: { ...base.terms.genocide!, speeches: base.periods.map(() => 9) } }
+		};
+		expect(decadeBases(base, 'genocide', 'substantive').get(1980)).toMatchObject({
+			speeches: 4000,
+			using: 90
+		});
+		expect(decadeBases(base, 'genocide').get(1980)).toMatchObject({ speeches: 10_000, using: 200 });
+		// A set the annual series does not hold has no base, never the wrong one.
+		expect(decadeBases(base, 'genocide', 'other').size).toBe(0);
+	});
+
+	it('exports both sets, each row saying which it is', () => {
+		const rows = exportRows(data, null);
+		expect(rows.map((r) => r[EXPORT_COLUMNS.indexOf('population')])).toEqual([
+			'substantive',
+			'all'
+		]);
+		expect(rows[0]![EXPORT_COLUMNS.indexOf('common_to')]).toBe(0.13);
 	});
 });
 

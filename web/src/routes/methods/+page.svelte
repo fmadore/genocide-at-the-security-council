@@ -2,6 +2,7 @@
 	import ScrollRegion from '#lib/ScrollRegion.svelte';
 	import { resolve } from '$app/paths';
 	import { count, matchedOn, percent } from '#lib/format.js';
+	import { decadeShare } from '#lib/overview.js';
 	import PageMeta from '#lib/PageMeta.svelte';
 	import { PAGE_METADATA, PUBLIC_ORIGIN } from '#lib/seo.js';
 	import type { PageData } from './$types';
@@ -11,6 +12,8 @@
 	const REPO = 'https://github.com/fmadore/genocide-at-the-security-council';
 
 	const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+	const procedural = (decade: number) =>
+		decadeShare(data.series, 'genocide', decade)?.procedural ?? 0;
 	const totals = $derived({
 		speeches: sum(data.series.corpus.speeches),
 		words: sum(data.series.corpus.words),
@@ -284,6 +287,20 @@
 		charts and concordance results use their own filters.
 	</p>
 
+	<h3 id="procedural-turns">Procedural turns</h3>
+	<p>
+		Much of the record is the presidency running the meeting: giving the floor, thanking a speaker,
+		calling a vote. These turns almost never use the word, and their part of the record has changed: {percent(
+			procedural(1980)
+		)} of speeches in the 1980s, {percent(procedural(2020))} in the 2020s. A share over all speeches therefore
+		rises when procedure shrinks, even if nobody uses the word more.
+	</p>
+	<p>
+		The site gives the share both ways. Yearly figures count all speeches unless they say otherwise.
+		Comparisons between decades leave out the turns the source marks as procedural, and let you
+		count them again.
+	</p>
+
 	<h3 id="word-list">Search terms and word families</h3>
 	<p>
 		The search list is defined in <code>config/lexicon.yml</code>. Its patterns include spelling
@@ -453,10 +470,16 @@
 		of a passage; they do not establish whether an event was genocide.
 	</p>
 	<p>
+		Several models read the same mentions with the same instructions, and the page shows one at a
+		time. The one it opens on is a default, not a reference: no model's labels have been checked
+		against human coding yet. A switch changes the model for every figure and download, and the
+		address records which one was shown.
+	</p>
+	<p>
 		A valid model response must use the permitted categories and quote text found in the speech.
 		Those checks cannot show that the interpretation is correct. The human reference sample is coded
 		independently by two readers; unresolved disagreements and later adjudications are kept
-		explicit. The Usage page reports coverage and review progress for the published run.
+		explicit. The Usage page reports coverage and review progress for every model.
 	</p>
 	<p>
 		<strong>Observed agreement</strong> is the proportion of identical labels.

@@ -15,27 +15,18 @@
 #   make payload-code  the Python files `make payload` runs (the deploy's cache key)
 #
 # 14 is never a target: it reserves a cluster GPU and writes a reviewed run.
-# 15 aggregates the run named in model_annotations/genocide/current_run.txt.
+# 15 aggregates the runs named in model_annotations/genocide/published_runs.txt,
+# the first of them the one the site opens on.
 
-# `&:` grouped targets need GNU make 4.3 and `$(file <)` needs 4.2. An older
-# make (macOS still ships 3.81) reads `&:` as an ordinary rule with an extra
-# target named `&`, and `$(file <)` as an empty variable, and carries on without
-# an error: grouped steps can run once per output, and 15 loses its
-# --allow-partial flag. 4.3 is the release that announces `grouped-target`.
+# `&:` grouped targets need GNU make 4.3. An older make (macOS still ships 3.81)
+# reads `&:` as an ordinary rule with an extra target named `&` and carries on
+# without an error: grouped steps can run once per output. 4.3 is the release
+# that announces `grouped-target`.
 ifeq ($(filter grouped-target,$(.FEATURES)),)
 $(error GNU make 4.3 or later is required, and this is $(MAKE_VERSION). On macOS, install GNU make with Homebrew and run gmake)
 endif
 
 PY ?= python
-# Only the explicitly selected preview may bypass the coverage gate.
-SELECTED_RUN := $(strip $(file <model_annotations/genocide/current_run.txt))
-PARTIAL_RUN := $(strip $(file <model_annotations/genocide/allow_partial_run.txt))
-USAGE_FLAGS :=
-ifneq ($(SELECTED_RUN),)
-ifeq ($(SELECTED_RUN),$(PARTIAL_RUN))
-USAGE_FLAGS := --allow-partial
-endif
-endif
 # Each step's `lib` prerequisites, generated from its imports by
 # tools/lib_deps.py and held to them by tests/test_build_graph.py. A step used
 # to depend on every module, so an edit to the usage aggregation rebuilt the
@@ -119,7 +110,7 @@ $(GOLD) &: $(NORM) scripts/13_gold_sample.py $(LIB_13_GOLD_SAMPLE) config/lexico
 	$(PY) scripts/13_gold_sample.py
 
 $(USAGE) &: $(NORM) $(GOLD) scripts/15_usage.py $(LIB_15_USAGE) config/lexicon.yml config/lexicon.counts.json $(MODEL_INPUTS) $(wildcard annotations/genocide/*) $(REFERENTS) annotations/lexicon/victim_groups.csv
-	$(PY) scripts/15_usage.py $(USAGE_FLAGS)
+	$(PY) scripts/15_usage.py
 
 # 17 classifies the same occurrences 08 writes lines for, from the same corpus,
 # and crosses them with whichever runs the two pointer files name — so the
@@ -144,7 +135,7 @@ payload: $(PAYLOAD)
 # call and every `lib` module those import, plus the semantic restore the
 # deploy runs just before it. The deploy keys its payload cache on this list
 # rather than on all of scripts/, so an edit to a cluster script or to step 14
-# no longer throws away a 25-minute build. It is read off the graph above, not
+# no longer throws away a whole build. It is read off the graph above, not
 # kept beside it: make prints every payload recipe without running it (-nB),
 # with $(PY) standing for that rule's prerequisites ($^). That works because
 # every payload recipe starts with $(PY); a recipe that did not would still

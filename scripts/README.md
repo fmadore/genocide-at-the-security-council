@@ -121,8 +121,9 @@ and its key as two files so that the file a human opens does not contain the ans
 **13, 14 and 15 are the model-assisted usage layer** (section 5 in
 [`../docs/PLAN.md`](../docs/PLAN.md)). 13 draws the human
 gold sample and is deterministic. **14 is never run by CI or the deploy**: it reads a local
-OpenAI-compatible vLLM endpoint on a cluster compute node and needs no key. A full run sends
-every `genocide` occurrence to the pinned open-weights model. Its output is committed
+OpenAI-compatible vLLM endpoint on a cluster compute node and needs no key. A full run sends every
+`genocide` occurrence to one model. The Mistral runner below is the exception: it calls a
+hosted service with a key. Its output is committed
 under `model_annotations/`, which is why the deploy can rebuild the payload without a GPU.
 15 is deterministic again: it joins the committed run, the human gold rows and the
 corpus into `derived/usage/`, refusing a run whose term pattern, occurrence identities or
@@ -147,7 +148,7 @@ UNSC_ANNOTATION_MODEL=qwen UNSC_RUN_ID=<date>-qwen-smoke \
 UNSC_ANNOTATION_MODEL=qwen UNSC_RUN_ID=<date>-qwen-v3 \
   sbatch scripts/cluster/submit_annotate.sh
 # Resume with the identical command after walltime; completed speeches are skipped.
-# Commit the finished run, then name it in current_run.txt as a reviewed diff.
+# Commit the finished run, then add it to published_runs.txt as a reviewed diff.
 python scripts/15_usage.py
 python scripts/export_web.py
 ```
@@ -158,7 +159,7 @@ labelled synthetic run under `data/interim/synthetic_run/`;
 `python scripts/15_usage.py --run-dir data/interim/synthetic_run` aggregates it. Synthetic
 runs are never committed under `model_annotations/`.
 
-The comparison run (Phase L8) is the same procedure through the same transport. Only the
+A run of another model (Phase L8) is the same procedure through the same transport. Only the
 model profile changes, so the enumeration, prompt, validator and row shape cannot drift:
 
 ```bash
@@ -166,7 +167,7 @@ UNSC_ANNOTATION_MODEL=gemma bash scripts/cluster/download_annotation_model.sh
 UNSC_ANNOTATION_MODEL=gemma VLLM_TENSOR_PARALLEL_SIZE=2 UNSC_RUN_ID=<date>-gemma-smoke \
   UNSC_LIMIT=12 UNSC_SMOKE=1 sbatch --gres=gpu:h100:2 scripts/cluster/submit_annotate.sh
 # After smoke validation, use the fixed batch plan and array in docs/CLUSTER.md.
-# Commit the run, then name it in comparison_run.txt as a reviewed diff.
+# Commit the run, then add it to published_runs.txt as a reviewed diff.
 python scripts/15_usage.py && python scripts/export_web.py
 ```
 
@@ -215,29 +216,56 @@ Step 14 also runs against Mistral's API (`mistral-5-0-flash` or `mistral-5-0-nan
 environment and `MISTRAL_API_KEY` (from the environment or the git-ignored `.env`).
 Mistral 5 accepts `reasoning_effort` in `low`, `high` or `max` (default `max`, matching
 the top level verified by `probe_reasoning.py`), and requires `temperature=1.0`. Pass `--batch` for Mistral's asynchronous Batch API at **50% off list
-prices** (~USD 11 for all 4,576 speeches with `mistral-5-0-flash`; pass `--no-wait` to
-submit and collect later with `--batch --poll`):
+prices** (the run of December 2026 over all 4,576 speeches with `mistral-5-0-flash` came to
+about USD 7, computed from its tokens rather than read off a bill; pass `--no-wait` to
+submit and collect later with `--poll`):
 
 ```bash
 python scripts/run_mistral_annotate.py --profile mistral5-flash --run-id <date>-mistral5-smoke --limit 3 --smoke
 python scripts/run_mistral_annotate.py --profile mistral5-flash --run-id <date>-mistral5-flash --batch
-python scripts/run_mistral_annotate.py --profile mistral5-flash --run-id <date>-mistral5-flash --batch --poll
+python scripts/run_mistral_annotate.py --profile mistral5-flash --run-id <date>-mistral5-flash --poll
 ```
 
-15 then computes where the two instruments disagree — per-field agreement with PABAK
+A batch job is paid for when it is submitted, so `manifest.json` lists each one under
+`batch_jobs`, in submission order, with its state and whether its answers are collected:
+
+- `--poll` collects every job not collected yet, or the one it names. It implies `--batch`
+  and never submits or asks anything.
+- `--batch` submits a job only when none is left to collect. Otherwise it collects that job
+  and stops, so repeating an interrupted command is safe. Asking directly, without
+  `--batch`, is refused until the job is collected.
+- A job that fails, expires or is cancelled is collected first and reported after, with a
+  non-zero exit. Repeat `--batch` for the speeches it did not reach. Collecting a job twice
+  changes nothing.
+- Busy or broken connections (429, 5xx) are retried for about a minute, or as long as
+  `Retry-After` asks, up to 15 minutes. Creating a job is never retried: if its answer is
+  lost, the next `--batch` or `--poll` looks for the job by its request file.
+- `--abandon-job <id>` gives up on a job the server has lost, or, named by its request
+  file, on one that was never created, so that `--batch` can submit again. Any answers it
+  held are lost.
+
+`answered_by` in the manifest counts the answers by the model name the server returned:
+Mistral pins no revision, so it is the only trace of what answered. The API key is sent
+only over HTTPS, or to this machine.
+
+15 then computes where every pair of published models disagrees — per-field agreement with PABAK
 beside a withheld kappa, the per-referent cross-instrument F1, Krippendorff's α under MASI
 for `function`, per-occurrence `contested` flags — and refuses a comparison made against a
 different prompt hash. It also computes the **retest**: each model against another
-committed run of itself with the byte-identical prompt, discovered rather than named, which
-is the noise floor the cross-model figures have to be read against. The comparison is
-computed, never merged: `current_run.txt` still names the only run the matrix, position and
-diffusion figures are drawn from, and agreement between two models is stability across
-instruments, never accuracy.
+committed run of itself with the byte-identical prompt, leaving out rows carried over from
+it, and published only from 200 passages really asked twice. Nothing is merged: every
+matrix, position and diffusion figure is drawn from one run, and agreement between models
+is stability across instruments, never accuracy.
+
+**Choosing the model the site opens on.**
+[`published_runs.txt`](../model_annotations/genocide/published_runs.txt) lists the
+published runs, one id a line, the default first. Move a line to change the default; add
+or remove one to publish or withdraw a model. 15 writes the default's files to
+`derived/usage/` and each other run's to `derived/usage/runs/<run_id>/`.
 
 **The gold sample has its own pointer.** 13's third sampling frame is cut from the pair
-named in `current_run.txt` and `gold_comparison_run.txt`; with the second empty, it is cut
-from the published run alone. Publishing a comparison in `comparison_run.txt` does not touch
-the sample. The
+named in `gold_run.txt` and `gold_comparison_run.txt`; with the second empty, it is cut
+from the first alone. Changing `published_runs.txt` does not touch the sample. The
 frames are written to one file each under `data/interim/`, and nothing under `annotations/`
 is touched by any of it.
 
@@ -406,6 +434,10 @@ What follows from that, worth knowing before you start:
 | [`lib/prompts.py`](lib/prompts.py) | The prompt file and its archive of superseded versions: parsing, placeholders, declared constraints, and resolution by digest. |
 | [`lib/evidence.py`](lib/evidence.py) | Evidence-quote location in three passes (exact, whitespace-collapsed, then folded and flagged `evidence_relocated`), and the bounds on a sentence-number answer. |
 | [`lib/annotate.py`](lib/annotate.py) | Step 14's provider-independent population, output ceiling, manifest and refusal rules. No SDK is imported here. |
+| [`lib/annotation_transport.py`](lib/annotation_transport.py) | How step 14 and its probes reach a model: the vLLM, Ollama and Mistral clients, and one way to read their answers. |
+| [`lib/annotation_runtime.py`](lib/annotation_runtime.py) | What a step 14 run records: the instrument that answered, the validated rows, the refusals and the manifest's counters. |
+| [`lib/annotation_jobs.py`](lib/annotation_jobs.py) | Mistral Batch jobs: submitting one, waiting for it, and collecting it once. Not `lib/annotation_batches.py`, which divides a run between Slurm jobs. |
+| [`lib/annotation_runner.py`](lib/annotation_runner.py) | The options and commands shared by `run_mac_annotate.py` and `run_mistral_annotate.py`. |
 | [`lib/probes.py`](lib/probes.py) | What the two pre-run probes decide: whether a reasoning ladder climbs, the sampling settings, the speeches compared and how far two settings agree. No server, no socket. |
 | [`lib/model_runs.py`](lib/model_runs.py) | The model-annotation store's files and pointers, the population check against the committed counts, the read-only validation every run reader shares, and the run file itself: read, appended to, and checked for a resumed run. |
 | [`lib/usage.py`](lib/usage.py) | Aggregation for the usage layer: the model block, eligible/assigned funnel, the actor × referent matrix, withholding, diffusion and exposure. |

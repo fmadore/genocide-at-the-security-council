@@ -71,6 +71,8 @@
 	 * 1,400px column of months, and that is a scroll, not a wall.
 	 */
 	const HEADER = 18;
+	/** The month initials again, under the last year: 80 rows below the first. */
+	const FOOT = 18;
 	const CELL_H = 16;
 	const GAP = 2;
 	/** The size the drawing is built at before anything has been measured. */
@@ -113,7 +115,8 @@
 	   from the gutter). */
 	const beyondRow = $derived(plan.beyond > 0 && width < GUTTER + 480);
 	const LEGEND = $derived((stacked ? 92 : 80) + (beyondRow ? 20 : 0));
-	const height = $derived(HEADER + rows * (CELL_H + GAP) + LEGEND);
+	const foot = $derived(HEADER + rows * (CELL_H + GAP));
+	const height = $derived(foot + FOOT + LEGEND);
 
 	const x = $derived((month: number) => GUTTER + (month - 1) * (CELL_W + GAP));
 	const y = $derived((year: number) => HEADER + plan.years.indexOf(year) * (CELL_H + GAP));
@@ -169,17 +172,19 @@
 			</pattern>
 		</defs>
 
-		{#each plan.months as month (month)}
-			<text
-				x={x(month) + CELL_W / 2}
-				y={HEADER - 6}
-				text-anchor="middle"
-				font-family={FONT}
-				font-size="12"
-				fill={$colours.inkFaint}
-			>
-				{initial(month)}
-			</text>
+		{#each [HEADER - 6, foot + FOOT - 6] as base (base)}
+			{#each plan.months as month (month)}
+				<text
+					x={x(month) + CELL_W / 2}
+					y={base}
+					text-anchor="middle"
+					font-family={FONT}
+					font-size="12"
+					fill={$colours.inkFaint}
+				>
+					{initial(month)}
+				</text>
+			{/each}
 		{/each}
 
 		{#each plan.years as year (year)}
@@ -358,7 +363,7 @@
 			{/if}
 		{/snippet}
 
-		{@render key(GUTTER, HEADER + rows * (CELL_H + GAP) + 12)}
+		{@render key(GUTTER, foot + FOOT + 12)}
 	</svg>
 </div>
 

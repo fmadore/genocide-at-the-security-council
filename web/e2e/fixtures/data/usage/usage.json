@@ -6,7 +6,7 @@
 		"lexicon_version": 2,
 		"inputs": [
 			{
-				"path": "model_annotations/luna-v1.csv",
+				"path": "model_annotations/alder-v1.csv",
 				"sha256": "fixture-input"
 			}
 		],
@@ -18,8 +18,8 @@
 		]
 	},
 	"model": {
-		"id": "chatgpt-5.6-luna-2026-08-01",
-		"run_id": "2026-09-01-luna-v1",
+		"id": "alder-1-2026-08-01",
+		"run_id": "2026-09-01-alder-v1",
 		"run_date": "2026-09-01",
 		"prompt_version": "1",
 		"referents_version": "1",
@@ -43,7 +43,7 @@
 		},
 		"runtime": {
 			"route": "openai-compatible-responses",
-			"served_model": "chatgpt-5.6-luna-2026-08-01",
+			"served_model": "alder-1-2026-08-01",
 			"model_revision": "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
 			"quantization": "none",
 			"vllm_version": "0.28.0",
@@ -74,7 +74,9 @@
 				"top_p": 1.0
 			},
 			"max_output_tokens": 65536
-		}
+		},
+		"label": "Alder 1",
+		"hosted": true
 	},
 	"prompt": "You are given one occurrence of the word genocide in a UN Security Council speech.\nSay which genocide it refers to, using an identifier from the controlled list, and what the speaker is doing with the word.\nQuote the shortest span of the speech that supports both answers, verbatim.\nAnswer unclear rather than guessing.",
 	"referents": [
@@ -274,7 +276,9 @@
 			"base_rejects": 0.1,
 			"p_value": 0.42,
 			"q_value": 0.42,
-			"separated": false
+			"separated": false,
+			"speeches": 5,
+			"rejecting_speeches": 1
 		},
 		{
 			"actor": "France",
@@ -295,7 +299,9 @@
 			"base_rejects": 0.1,
 			"p_value": 0.42,
 			"q_value": 0.42,
-			"separated": false
+			"separated": false,
+			"speeches": 3,
+			"rejecting_speeches": 0
 		},
 		{
 			"actor": "European Union",
@@ -316,7 +322,9 @@
 			"base_rejects": null,
 			"p_value": null,
 			"q_value": null,
-			"separated": false
+			"separated": false,
+			"speeches": 2,
+			"rejecting_speeches": 0
 		}
 	],
 	"diffusion": {
@@ -324,7 +332,7 @@
 		"referents": [
 			{
 				"id": "rwanda_1994",
-				"exposed": [],
+				"exposed": 0,
 				"events": [
 					{
 						"date": "2014-06-11",
@@ -358,7 +366,7 @@
 			},
 			{
 				"id": "bosnia_srebrenica",
-				"exposed": [],
+				"exposed": 0,
 				"events": [
 					{
 						"date": "2015-07-08",
@@ -378,148 +386,6 @@
 			}
 		]
 	},
-	"comparison": {
-		"state": "computed",
-		"run_id": "2026-09-06-gemini-v1",
-		"model": "gemini-3-pro-2026-07-15",
-		"run_date": "2026-09-06",
-		"reasoning_effort": "medium",
-		"prompt_sha256": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
-		"occurrences_annotated": 4,
-		"overlap": 4,
-		"evidence_invalid": 0,
-		"abstention": {
-			"verdict_uncertain": 0,
-			"referent_unclear": 1,
-			"position_unclear": 0
-		},
-		"fields": [
-			{
-				"field": "verdict",
-				"n": 4,
-				"observed": 1.0,
-				"kappa": null,
-				"kappa_withheld": true,
-				"minority_share": 0.0,
-				"pabak": 1.0,
-				"contested": 0
-			},
-			{
-				"field": "quotation",
-				"n": 4,
-				"observed": 1.0,
-				"kappa": 1.0,
-				"kappa_withheld": false,
-				"minority_share": 0.5,
-				"pabak": 1.0,
-				"contested": 0
-			},
-			{
-				"field": "speaker_position",
-				"n": 4,
-				"observed": 0.5,
-				"kappa": 0.2,
-				"kappa_withheld": false,
-				"minority_share": 0.25,
-				"pabak": 0.0,
-				"contested": 2
-			},
-			{
-				"field": "referent",
-				"n": 4,
-				"observed": 0.75,
-				"kappa": 0.6,
-				"kappa_withheld": false,
-				"minority_share": 0.25,
-				"pabak": 0.5,
-				"contested": 1
-			}
-		],
-		"referents": [],
-		"function_jaccard": 0.875,
-		"function_alpha_masi": 0.81,
-		"function_labels": [],
-		"function_contested": 1,
-		"contested_any": 2
-	},
-	"comparisons": [
-		{
-			"state": "computed",
-			"run_id": "2026-09-06-gemini-v1",
-			"model": "gemini-3-pro-2026-07-15",
-			"run_date": "2026-09-06",
-			"reasoning_effort": "medium",
-			"prompt_sha256": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
-			"occurrences_annotated": 4,
-			"overlap": 4,
-			"evidence_invalid": 0,
-			"abstention": {
-				"verdict_uncertain": 0,
-				"referent_unclear": 1,
-				"position_unclear": 0
-			},
-			"fields": [
-				{
-					"field": "verdict",
-					"n": 4,
-					"observed": 1.0,
-					"kappa": null,
-					"kappa_withheld": true,
-					"minority_share": 0.0,
-					"pabak": 1.0,
-					"contested": 0
-				},
-				{
-					"field": "quotation",
-					"n": 4,
-					"observed": 1.0,
-					"kappa": 1.0,
-					"kappa_withheld": false,
-					"minority_share": 0.5,
-					"pabak": 1.0,
-					"contested": 0
-				},
-				{
-					"field": "speaker_position",
-					"n": 4,
-					"observed": 0.5,
-					"kappa": 0.2,
-					"kappa_withheld": false,
-					"minority_share": 0.25,
-					"pabak": 0.0,
-					"contested": 2
-				},
-				{
-					"field": "referent",
-					"n": 4,
-					"observed": 0.75,
-					"kappa": 0.6,
-					"kappa_withheld": false,
-					"minority_share": 0.25,
-					"pabak": 0.5,
-					"contested": 1
-				}
-			],
-			"referents": [],
-			"function_jaccard": 0.875,
-			"function_alpha_masi": 0.81,
-			"function_labels": [],
-			"function_contested": 1,
-			"contested_any": 2
-		}
-	],
-	"pairwise_comparisons": [],
-	"consensus": {
-		"state": "none",
-		"models": [],
-		"overlap": 0,
-		"unanimous_all": 0,
-		"contested_any": 0,
-		"fields": [],
-		"function_unanimous": 0,
-		"function_unanimous_share": 0.0
-	},
-	"retest": [],
 	"gold": {
 		"sample_size": 200,
 		"unique_occurrences": 197,
@@ -550,11 +416,28 @@
 			"alpha_masi": null,
 			"labels": []
 		},
-		"model_vs_human": [],
-		"model_vs_human_comparison": [],
-		"weighted_accuracy": [],
 		"corrected_shares": [],
-		"state": "not_started"
+		"state": "not_started",
+		"model_scores": [
+			{
+				"run_id": "2026-09-01-alder-v1",
+				"fields": [],
+				"function_jaccard": null,
+				"weighted_accuracy": []
+			},
+			{
+				"run_id": "2026-09-06-birch-v1",
+				"fields": [],
+				"function_jaccard": null,
+				"weighted_accuracy": []
+			},
+			{
+				"run_id": "2026-09-08-cedar-v1",
+				"fields": [],
+				"function_jaccard": null,
+				"weighted_accuracy": []
+			}
+		]
 	},
 	"timeline": {
 		"answers": ["yes", "no", "unclear"],
@@ -601,7 +484,7 @@
 	},
 	"victims": {
 		"table": {
-			"rows": 650,
+			"rows": 1328,
 			"checked": 0
 		},
 		"groups": [
@@ -668,5 +551,445 @@
 				"count": 1
 			}
 		]
+	},
+	"runs": [
+		{
+			"run_id": "2026-09-01-alder-v1",
+			"model": "alder-1-2026-08-01",
+			"label": "Alder 1",
+			"default": true,
+			"path": "",
+			"hosted": true,
+			"run_date": "2026-09-01",
+			"reasoning_effort": "high",
+			"occurrences_annotated": 12,
+			"evidence_invalid": 1,
+			"abstention": {
+				"verdict_uncertain": 1,
+				"referent_unclear": 2,
+				"position_unclear": 1
+			},
+			"eligible": 10
+		},
+		{
+			"run_id": "2026-09-06-birch-v1",
+			"model": "birch-2-2026-07-15",
+			"label": "Birch 2",
+			"default": false,
+			"path": "runs/2026-09-06-birch-v1/",
+			"hosted": false,
+			"run_date": "2026-09-06",
+			"reasoning_effort": "medium",
+			"occurrences_annotated": 4,
+			"evidence_invalid": 0,
+			"abstention": {
+				"verdict_uncertain": 0,
+				"referent_unclear": 0,
+				"position_unclear": 0
+			},
+			"eligible": 4
+		},
+		{
+			"run_id": "2026-09-08-cedar-v1",
+			"model": "cedar-3-2026-08-20",
+			"label": "Cedar 3",
+			"default": false,
+			"path": "runs/2026-09-08-cedar-v1/",
+			"hosted": false,
+			"run_date": "2026-09-08",
+			"reasoning_effort": "high",
+			"occurrences_annotated": 4,
+			"evidence_invalid": 0,
+			"abstention": {
+				"verdict_uncertain": 0,
+				"referent_unclear": 0,
+				"position_unclear": 0
+			},
+			"eligible": 4
+		}
+	],
+	"agreement": {
+		"state": "computed",
+		"pairs": [
+			{
+				"left_run_id": "2026-09-01-alder-v1",
+				"right_run_id": "2026-09-06-birch-v1",
+				"overlap": 4,
+				"contested_any": 2,
+				"fields": [
+					{
+						"field": "verdict",
+						"n": 4,
+						"observed": 1.0,
+						"kappa": null,
+						"kappa_withheld": true,
+						"minority_share": 0.0,
+						"pabak": 1.0,
+						"contested": 0
+					},
+					{
+						"field": "quotation",
+						"n": 4,
+						"observed": 1.0,
+						"kappa": 1.0,
+						"kappa_withheld": false,
+						"minority_share": 0.5,
+						"pabak": 1.0,
+						"contested": 0
+					},
+					{
+						"field": "concrete_case",
+						"n": 4,
+						"observed": 1.0,
+						"kappa": 1.0,
+						"kappa_withheld": false,
+						"minority_share": 0.25,
+						"pabak": 1.0,
+						"contested": 0
+					},
+					{
+						"field": "speaker_position",
+						"n": 4,
+						"observed": 0.5,
+						"kappa": 0.2,
+						"kappa_withheld": false,
+						"minority_share": 0.25,
+						"pabak": 0.0,
+						"contested": 2
+					},
+					{
+						"field": "referent",
+						"n": 4,
+						"observed": 0.75,
+						"kappa": 0.6,
+						"kappa_withheld": false,
+						"minority_share": 0.25,
+						"pabak": 0.5,
+						"contested": 1
+					}
+				],
+				"function_jaccard": 0.875,
+				"function_alpha_masi": 0.81,
+				"function_contested": 1,
+				"function_labels": [
+					{
+						"label": "accusation_or_qualification",
+						"left": 2,
+						"right": 2,
+						"observed": 1.0,
+						"kappa": 1.0
+					},
+					{
+						"label": "accountability",
+						"left": 1,
+						"right": 0,
+						"observed": 0.75,
+						"kappa": 0.0
+					}
+				],
+				"referents": [
+					{
+						"referent": "rwanda_1994",
+						"left": 2,
+						"right": 2,
+						"both": 2,
+						"f1": 1.0
+					},
+					{
+						"referent": "bosnia_srebrenica",
+						"left": 2,
+						"right": 1,
+						"both": 1,
+						"f1": 0.6666666666666666
+					},
+					{
+						"referent": "genocide_convention_law",
+						"left": 0,
+						"right": 1,
+						"both": 0,
+						"f1": 0.0
+					}
+				]
+			},
+			{
+				"left_run_id": "2026-09-01-alder-v1",
+				"right_run_id": "2026-09-08-cedar-v1",
+				"overlap": 4,
+				"contested_any": 1,
+				"fields": [
+					{
+						"field": "verdict",
+						"n": 4,
+						"observed": 1.0,
+						"kappa": null,
+						"kappa_withheld": true,
+						"minority_share": 0.0,
+						"pabak": 1.0,
+						"contested": 0
+					},
+					{
+						"field": "quotation",
+						"n": 4,
+						"observed": 1.0,
+						"kappa": 1.0,
+						"kappa_withheld": false,
+						"minority_share": 0.5,
+						"pabak": 1.0,
+						"contested": 0
+					},
+					{
+						"field": "concrete_case",
+						"n": 4,
+						"observed": 1.0,
+						"kappa": 1.0,
+						"kappa_withheld": false,
+						"minority_share": 0.25,
+						"pabak": 1.0,
+						"contested": 0
+					},
+					{
+						"field": "speaker_position",
+						"n": 4,
+						"observed": 0.75,
+						"kappa": 0.6,
+						"kappa_withheld": false,
+						"minority_share": 0.25,
+						"pabak": 0.5,
+						"contested": 1
+					},
+					{
+						"field": "referent",
+						"n": 4,
+						"observed": 1.0,
+						"kappa": 1.0,
+						"kappa_withheld": false,
+						"minority_share": 0.25,
+						"pabak": 1.0,
+						"contested": 0
+					}
+				],
+				"function_jaccard": 1.0,
+				"function_alpha_masi": 1.0,
+				"function_contested": 0,
+				"function_labels": [
+					{
+						"label": "accusation_or_qualification",
+						"left": 2,
+						"right": 2,
+						"observed": 1.0,
+						"kappa": 1.0
+					},
+					{
+						"label": "accountability",
+						"left": 1,
+						"right": 1,
+						"observed": 1.0,
+						"kappa": 1.0
+					}
+				],
+				"referents": [
+					{
+						"referent": "rwanda_1994",
+						"left": 2,
+						"right": 2,
+						"both": 2,
+						"f1": 1.0
+					},
+					{
+						"referent": "bosnia_srebrenica",
+						"left": 2,
+						"right": 2,
+						"both": 2,
+						"f1": 1.0
+					}
+				]
+			},
+			{
+				"left_run_id": "2026-09-06-birch-v1",
+				"right_run_id": "2026-09-08-cedar-v1",
+				"overlap": 4,
+				"contested_any": 2,
+				"fields": [
+					{
+						"field": "verdict",
+						"n": 4,
+						"observed": 1.0,
+						"kappa": null,
+						"kappa_withheld": true,
+						"minority_share": 0.0,
+						"pabak": 1.0,
+						"contested": 0
+					},
+					{
+						"field": "quotation",
+						"n": 4,
+						"observed": 1.0,
+						"kappa": 1.0,
+						"kappa_withheld": false,
+						"minority_share": 0.5,
+						"pabak": 1.0,
+						"contested": 0
+					},
+					{
+						"field": "concrete_case",
+						"n": 4,
+						"observed": 1.0,
+						"kappa": 1.0,
+						"kappa_withheld": false,
+						"minority_share": 0.25,
+						"pabak": 1.0,
+						"contested": 0
+					},
+					{
+						"field": "speaker_position",
+						"n": 4,
+						"observed": 0.75,
+						"kappa": 0.6,
+						"kappa_withheld": false,
+						"minority_share": 0.25,
+						"pabak": 0.5,
+						"contested": 1
+					},
+					{
+						"field": "referent",
+						"n": 4,
+						"observed": 0.75,
+						"kappa": 0.6,
+						"kappa_withheld": false,
+						"minority_share": 0.25,
+						"pabak": 0.5,
+						"contested": 1
+					}
+				],
+				"function_jaccard": 0.875,
+				"function_alpha_masi": 0.81,
+				"function_contested": 1,
+				"function_labels": [
+					{
+						"label": "accusation_or_qualification",
+						"left": 2,
+						"right": 2,
+						"observed": 1.0,
+						"kappa": 1.0
+					},
+					{
+						"label": "accountability",
+						"left": 0,
+						"right": 1,
+						"observed": 0.75,
+						"kappa": 0.0
+					}
+				],
+				"referents": [
+					{
+						"referent": "rwanda_1994",
+						"left": 2,
+						"right": 2,
+						"both": 2,
+						"f1": 1.0
+					},
+					{
+						"referent": "bosnia_srebrenica",
+						"left": 1,
+						"right": 2,
+						"both": 1,
+						"f1": 0.6666666666666666
+					},
+					{
+						"referent": "genocide_convention_law",
+						"left": 1,
+						"right": 0,
+						"both": 0,
+						"f1": 0.0
+					}
+				]
+			}
+		],
+		"consensus": {
+			"state": "computed",
+			"run_ids": ["2026-09-01-alder-v1", "2026-09-06-birch-v1", "2026-09-08-cedar-v1"],
+			"overlap": 4,
+			"unanimous_all": 2,
+			"contested_any": 2,
+			"fields": [
+				{
+					"field": "verdict",
+					"n": 4,
+					"unanimous": 4,
+					"unanimous_share": 1.0,
+					"majority": 0,
+					"majority_share": 0.0,
+					"no_majority": 0,
+					"no_majority_share": 0.0
+				},
+				{
+					"field": "quotation",
+					"n": 4,
+					"unanimous": 4,
+					"unanimous_share": 1.0,
+					"majority": 0,
+					"majority_share": 0.0,
+					"no_majority": 0,
+					"no_majority_share": 0.0
+				},
+				{
+					"field": "concrete_case",
+					"n": 4,
+					"unanimous": 4,
+					"unanimous_share": 1.0,
+					"majority": 0,
+					"majority_share": 0.0,
+					"no_majority": 0,
+					"no_majority_share": 0.0
+				},
+				{
+					"field": "speaker_position",
+					"n": 4,
+					"unanimous": 2,
+					"unanimous_share": 0.5,
+					"majority": 2,
+					"majority_share": 0.5,
+					"no_majority": 0,
+					"no_majority_share": 0.0
+				},
+				{
+					"field": "referent",
+					"n": 4,
+					"unanimous": 3,
+					"unanimous_share": 0.75,
+					"majority": 1,
+					"majority_share": 0.25,
+					"no_majority": 0,
+					"no_majority_share": 0.0
+				}
+			],
+			"function_unanimous": 3,
+			"function_unanimous_share": 0.75
+		},
+		"retest": [
+			{
+				"run_id": "2026-09-06-birch-v1",
+				"retest_run_id": "2026-09-05-birch-pilot",
+				"asked_again": 3,
+				"carried": 9,
+				"identical": 2,
+				"minimum": 200,
+				"sufficient": false,
+				"fields": [],
+				"function_jaccard": null
+			}
+		]
+	},
+	"contested": {
+		"compared": 4,
+		"any": 2,
+		"fields": {
+			"verdict": 0,
+			"quotation": 0,
+			"concrete_case": 0,
+			"speaker_position": 2,
+			"function": 1,
+			"referent": 1
+		}
 	}
 }

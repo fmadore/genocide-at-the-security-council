@@ -20,7 +20,7 @@
 	import { provenanceOf } from '#lib/export.js';
 	import type { ExportRequest } from '#lib/export.js';
 	import { count, points } from '#lib/format.js';
-	import { colours, FONT } from '#lib/theme.js';
+	import { colours, FONT, neutral } from '#lib/theme.js';
 	import {
 		EXPORT_COLUMNS,
 		THIN_USING,
@@ -44,11 +44,17 @@
 	let {
 		data,
 		annual,
-		split = $bindable()
-	}: { data: Decomposition; annual: AnnualSeries | null; split: PartsSplit } = $props();
+		split = $bindable(),
+		turns = $bindable()
+	}: {
+		data: Decomposition;
+		annual: AnnualSeries | null;
+		split: PartsSplit;
+		turns: string;
+	} = $props();
 
-	const result = $derived(plan({ data, split, annual }));
-	const bases = $derived(decadeBases(annual, data.term));
+	const result = $derived(plan({ data, split, turns, annual }));
+	const bases = $derived(decadeBases(annual, data.term, result.population?.id));
 	const end = $derived(incompleteEnd(annual, bases));
 	const endText = $derived(end ? (end.lastDate ?? String(end.lastYear)) : null);
 	const thinPairs = $derived(result.pairs.filter((pair) => pair.thin).length);
@@ -79,10 +85,16 @@
 	const plotRight = $derived(wide ? W - RIGHT : W - 1);
 	const x = (value: number) => plotLeft + ((value - lo) / (hi - lo || 1)) * (plotRight - plotLeft);
 
+	const common = (pair: PartsPair) =>
+		`${Math.round(pair.common[0] * 100)}% and ${Math.round(pair.common[1] * 100)}%`;
+
+	const bounds = ([low, high]: [number, number]) => `${pp(low)} to ${pp(high)}`;
+
 	function note(pair: PartsPair): string | null {
 		const parts: string[] = [];
 		if (pair.thin && pair.baseFrom && pair.baseTo)
 			parts.push(`thin: ${count(pair.baseFrom.using)} → ${count(pair.baseTo.using)} use the word`);
+		if (pair.mismatched) parts.push(`shared groups: ${common(pair)}`);
 		if (end && pair.to === end.decade) parts.push(`${end.decade}s to ${endText}`);
 		if (!pair.adds) parts.push(`parts miss the change by ${points(pair.residual)}`);
 		return parts.length ? parts.join(' · ') : null;
@@ -125,10 +137,11 @@
 		`${decadeLabel(pair.from, pair.baseFrom)} → ${decadeLabel(pair.to, pair.baseTo)}`;
 
 	function describe(pair: PartsPair): string {
+		const said = note(pair);
 		return (
 			`${names(pair)}: share ${shareText(pair.rateFrom)} to ${shareText(pair.rateTo)}, ` +
 			`change ${points(pair.change)}, composition ${points(pair.composition)}, ` +
-			`within ${points(pair.within)}${pair.thin ? ', thin decade' : ''}`
+			`within ${points(pair.within)}${said ? `, ${said}` : ''}`
 		);
 	}
 
@@ -161,7 +174,8 @@
 				`term: ${data.term}`,
 				`unit: ${data.unit} (rates and parts as proportions)`,
 				`periods: ${data.periods}`,
-				`showing: ${splitLabel(result.split).toLowerCase()}`,
+				`showing: ${splitLabel(result.split).toLowerCase()}, ${result.population?.label ?? ''}`,
+				...data.populations.map((entry) => `population ${entry.id}: ${entry.definition}`),
 				`thin: either decade under ${THIN_USING} speeches using the word (speeches from series/annual.json)`
 			],
 			scope:
@@ -200,9 +214,9 @@
 	title="Agenda or usage?"
 	question="Did the word's share of speeches change because the Council's agenda changed, or because speakers used it more?"
 	source="04_series.py → series/decomposition.json"
-	note="Percentage points of the share of speeches using the word. Both groupings share one axis."
+	note="Percentage points of the share of speeches using the word. Every grouping shares one axis; thin lines are 95% intervals."
 	download={{
-		name: ['unsc', 'agenda-or-usage', result.split],
+		name: ['unsc', 'agenda-or-usage', result.split, result.population?.id ?? ''],
 		table,
 		chart: () => svgElement
 	}}
@@ -219,6 +233,19 @@
 				</button>
 			{/each}
 		</div>
+		{#if data.populations.length > 1}
+			<div class="segmented" role="group" aria-label="Speeches counted">
+				{#each data.populations as option (option.id)}
+					<button
+						type="button"
+						aria-pressed={result.population?.id === option.id}
+						onclick={() => (turns = option.id)}
+					>
+						{option.label}
+					</button>
+				{/each}
+			</div>
+		{/if}
 	{/snippet}
 
 	{#snippet reading()}
@@ -231,14 +258,14 @@
 	{/snippet}
 	{#snippet caveat()}
 		<p>
-			The split depends on the grouping: agenda items are the corpus's hand-coded categories, and
-			another grouping divides the same change differently. A group in one decade only counts
-			entirely as composition. Muted rows rest on fewer than {THIN_USING} speeches using the word in a
-			decade{#if end}; the record runs to {endText}{/if}.
+			The answer changes with the grouping. A group that only one decade has counts entirely as
+			composition, so detailed agenda items make the agenda look more important than broad areas do.
+			Muted rows rest on fewer than {THIN_USING} speeches using the word.
 		</p>
 	{/snippet}
 	{#snippet more()}
 		<p>{data.method}</p>
+		{#if result.population}<p>{result.population.label}: {result.population.definition}</p>{/if}
 		<p>
 			The decade's speeches come from the annual series, whose decade shares agree with these. The
 			1940s hold only 1946 to 1949{#if end}, and the {end.decade}s only to {endText}{/if}, so the
@@ -392,6 +419,16 @@
 									stroke-width="1.5"
 								/>
 							{/if}
+							{#each [{ range: pair.compositionBounds, y: row.bars + BAR / 2, over: neutral(p) }, { range: pair.withinBounds, y: row.bars + BAR + GAP + BAR / 2, over: p.ink }] as whisker (whisker.y)}
+								<line
+									x1={x(whisker.range[0])}
+									x2={x(whisker.range[1])}
+									y1={whisker.y}
+									y2={whisker.y}
+									stroke={whisker.over}
+									stroke-width="1"
+								/>
+							{/each}
 							<line
 								x1={tickX}
 								x2={tickX}
@@ -472,9 +509,10 @@
 				<p>
 					The share of speeches using the word went from {shareText(current.rateFrom)} to {shareText(
 						current.rateTo
-					)}, {points(current.change)}: {points(current.composition)} from composition and {points(
-						current.within
-					)} within.
+					)}, {points(current.change)}: {points(current.composition)} from composition (95% interval {bounds(
+						current.compositionBounds
+					)}) and {points(current.within)} within ({bounds(current.withinBounds)}). The two decades
+					share groups holding {common(current)} of their speeches.
 					{#if current.baseFrom && current.baseTo}
 						{count(current.baseFrom.using)} of {count(current.baseFrom.speeches)} speeches used it in
 						the first decade, {count(current.baseTo.using)} of {count(current.baseTo.speeches)} in the
@@ -516,6 +554,7 @@
 						<th scope="col" class="num">Change</th>
 						<th scope="col" class="num">Composition</th>
 						<th scope="col" class="num">Within</th>
+						<th scope="col" class="num">In shared groups</th>
 						<th scope="col">Largest contribution</th>
 					</tr>
 				</thead>
@@ -535,8 +574,11 @@
 									: '—'}
 							</td>
 							<td class="num">{points(pair.change)}</td>
-							<td class="num">{points(pair.composition)}</td>
-							<td class="num">{points(pair.within)}</td>
+							<td class="num">
+								{points(pair.composition)} ({bounds(pair.compositionBounds)})
+							</td>
+							<td class="num">{points(pair.within)} ({bounds(pair.withinBounds)})</td>
+							<td class="num">{common(pair)}</td>
 							<td>
 								{pair.largest[0]
 									? `${pair.largest[0].group} (${points(pair.largest[0].contribution)})`

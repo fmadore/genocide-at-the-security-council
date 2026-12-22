@@ -56,8 +56,8 @@ The committed count of every term is in
   annual, quarterly and monthly series, the concordance, collocations and
   keyness, grammatical frames, actor tables.
 - A **model-derived** layer: labels a language model assigned to each occurrence
-  of *genocide* (verdict, position, referent and so on). The published run
-  covers every occurrence but is unvalidated (see [model_annotations/README.md](../model_annotations/README.md)).
+  of *genocide* (verdict, position, referent and so on). Three models'
+  runs are published side by side, none of them validated or a reference (see [model_annotations/README.md](../model_annotations/README.md)).
 - An **experimental** semantic map built from text embeddings.
 
 **What is missing.**
@@ -67,9 +67,9 @@ The committed count of every term is in
 - The language actually spoken: the text is the English record, and for speakers
   of other languages it is a UN translation.
 - Words damaged by scanning, which are not counted: every count is a minimum.
-- Seven of the 4,576 speeches carrying `g[eé]nocid*` have no labels from the
-  comparison model run, documented in [VALIDATION.md](VALIDATION.md) §7. The
-  published run labels all of them.
+- Seven of the 4,576 speeches carrying `g[eé]nocid*` have no labels in
+  the Gemma run, documented in [VALIDATION.md](VALIDATION.md) §7. The Mistral and
+  Qwen runs label all of them.
 
 The full list of limitations is in [CORPUS.md](CORPUS.md#limitations-that-must-remain-visible).
 
@@ -108,9 +108,11 @@ The numbered steps in [`scripts/`](../scripts/README.md) run in the order the
 4. **Build the tables** (steps 04, 05, 08, 09, 11, 12, 17, 20): series,
    collocations and keyness, the concordance, the meeting reader files, actor
    tables, grammatical frames and annual actor tables.
-5. **Model labels** (steps 14 and 15): a pinned open-weights model labels each
-   occurrence on university hardware (step 14, never run by the public build);
-   step 15 joins a committed run to the corpus and aggregates it.
+5. **Model labels** (steps 14 and 15): a language model labels each occurrence (step 14,
+   never run by the public build). Gemma and Qwen ran as pinned open weights on
+   university hardware; Mistral 5 Flash, the default, ran through its maker's
+   service, which pins no revision. Step 15 joins each committed run to the corpus
+   and aggregates it on its own.
 6. **Export** (`export_web.py`): assembles and validates the files the website
    reads.
 
@@ -137,8 +139,7 @@ no model output overwrites a count or a human annotation.
   the view of a government, a leader or a person. The source's state label does
   not identify any of these.
 - Treating a model label as a finding. Until the gold sample is coded, no model
-  label is validated, and agreement between two models measures stability, not
-  accuracy.
+  label is validated, and agreement between models measures stability, not accuracy.
 - Ranking delegations by the language of speakers who used other languages,
   without allowing for translation.
 - Inferring intent, legal responsibility or whether events constituted genocide.
@@ -218,8 +219,8 @@ and `meta`.
 
 ### 9.2 Model labels per occurrence: `usage/occurrences.json`
 
-One row per occurrence of *genocide* that the published run labelled. Written by
-step 15. **Model-derived and unvalidated.** The label vocabularies are defined in
+One row per occurrence of *genocide* that the default model labelled; every other
+published model has the same file under `usage/runs/<run_id>/`. Written by step 15. **Model-derived and unvalidated.** The label vocabularies are defined in
 [the codebook](../annotations/lexicon/CODEBOOK.md); `not_applicable` marks a field
 that does not apply, as for a false positive.
 
@@ -242,8 +243,8 @@ that does not apply, as for a false positive.
 | `evidence_quote` | The passage the model quoted in support. |
 | `evidence_valid` | Whether that quote was found in the speech. Rows with `false` are left out of every discourse figure. |
 | `rationale` | The model's one-sentence reason. |
-| `contested` | Fields a comparison run labelled differently; empty when there is no comparison run. |
-| `alt` | The comparison run's labels where it differed; otherwise null. |
+| `contested` | Fields at least one other published model labelled differently. |
+| `alts` | The labels of each model that differed, by run id; absent where none did. |
 
 The `meta` block names the run, model, prompt version and file, schema and
 referent versions, and states whether the run is partial (`allow_partial`) and how

@@ -25,10 +25,9 @@
 	 * because they are controls too — a row heading selects a delegation on its
 	 * own, a column heading a referent on its own.
 	 *
-	 * **The fill is capped well short of the token.** Shading runs to 32% of the
-	 * amber, the ceiling `Standing.svelte` uses, because the number sits on top of
-	 * it and has to stay readable against the fill in both themes. The colour is a
-	 * second cue here, not the only one — which is what lets it be quiet.
+	 * **The fill is ink, capped at 42%.** A magnitude is paper to ink on this
+	 * site, never a register's hue. The number sits on the fill in full ink, and
+	 * 42% is as dark as that can go and keep 4.5:1 in both themes.
 	 */
 	import { tone } from './theme';
 	import { NAVIGATION_KEYS, stepFocus } from './usage';
@@ -89,7 +88,7 @@
 	/* Which of the cell's two figures is on screen. The plan settled the unit;
 	   this only reads it, so the key and the cells cannot show different ones. */
 	const value = (cell: MatrixCell) => (plan.unit === 'share' ? (cell.share ?? 0) : cell.count);
-	const fill = (weight: number) => `${(weight * 32).toFixed(1)}%`;
+	const fill = (weight: number) => `${(weight * 42).toFixed(1)}%`;
 
 	/* Ten stops of the same ramp the cells use, as the key. Small, and inside the
 	   figure rather than beside it. Swatches at even steps of the *value*, so the
@@ -184,7 +183,7 @@
 								tabindex={isAt(r, c) ? 0 : -1}
 								aria-pressed={cell.selected}
 								class:selected={cell.selected}
-								title={label(cell, row.actor, plan.columns[c]!.referent)}
+								title={cell.count ? label(cell, row.actor, plan.columns[c]!.referent) : undefined}
 								aria-label={label(cell, row.actor, plan.columns[c]!.referent)}
 								onclick={() => pick(r, c, cell.actor, cell.referent)}
 							>
@@ -237,7 +236,7 @@
 	}
 
 	.ramp i {
-		background: color-mix(in oklab, var(--reg-accountability) var(--fill), transparent);
+		background: color-mix(in oklab, var(--ink) var(--fill), var(--paper));
 	}
 
 	.zero,
@@ -273,6 +272,11 @@
 		width: auto;
 		font-family: var(--sans);
 		font-size: var(--step--2);
+	}
+
+	/* No stripe: the site's zebra row would add its own grey under the shading. */
+	tbody tr:nth-child(even) {
+		background: none;
 	}
 
 	th,
@@ -403,10 +407,8 @@
 		cursor: pointer;
 	}
 
-	/* Amber, the ramp `theme.ts` builds for every magnitude on this site, capped
-	   at the tint the numbers stay readable on in both themes. */
 	.cell[data-state='drawn'] {
-		background: color-mix(in oklab, var(--reg-accountability) var(--fill), transparent);
+		background: color-mix(in oklab, var(--ink) var(--fill), var(--paper));
 	}
 
 	.cell[data-state='withheld-share'] {

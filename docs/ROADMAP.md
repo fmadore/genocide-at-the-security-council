@@ -20,6 +20,8 @@ code is done (RV65–RV75), and what is left of it waits on a person (items 15
 to 18) or on the cluster (item 8). The audit of 19 November 2026 was not
 committed as a file; what it found and nothing above already tracks is items
 19 to 72, each re-checked in the code unless it says "the audit measured".
+The review of 21 December 2026 is [REVIEW_2026-12-21.md](REVIEW_2026-12-21.md);
+its code is done (RV87–RV98) and what is left of it is items 73 to 76.
 
 ## Open
 
@@ -37,8 +39,9 @@ committed as a file; what it found and nothing above already tracks is items
    evaluation plan ([EVALUATION_PLAN.md](EVALUATION_PLAN.md) §12: statistics,
    thresholds, the rule for a failing figure, adjudication), before item 1
    starts (RV35).
-3. **Verify the first events**: `data/interim/genocide_first_events.csv`, 1,884
-   rows (RV20; VALIDATION, "Open human checks" 6a).
+3. **Verify the first events**: `data/interim/genocide_first_events.csv`, now
+   5,790 rows over the three published models (RV20; VALIDATION, "Open human
+   checks" 6a). Start with the rows all three share.
 4. **Read the drafted site wording before it goes live.** FM approved drafting
    new wording on 9 October 2026; it was written the same day, one commit per
    change with the new text quoted in the message (`git log --grep "^Wording:"`):
@@ -95,13 +98,9 @@ staying open when focus left it. Still open:
     the map's new question, the prompt shown before a speech is chosen, and
     the map's screen-reader description, which now points to the table above
     it.
-12. **Usage page.** The second-opinion statistics sit inside the marking block,
-    ahead of every plate (the comments there predate Gemma's publication); the
-    Contents list omits "The contested passages", so the last plate prints as
-    Plate 5 against four entries; the matrix shades by a register hue and the
-    asserts curve is drawn in one, against DESIGN.md's paper-to-ink rule; four
-    of five plates export CSV only; a matrix click lists results off-screen
-    without saying so.
+12. **Usage page, what is left.** The statistics now follow the figures, every
+    plate is in the Contents and the shading runs from paper to ink (RV89).
+    Most plates still export CSV only.
 13. **Semantic map.** The selected speech carries no meeting symbol, speaker or
     date and cannot go to the basket; Back does not undo a filter (`replaceState`);
     decades are coloured as categories; `map.json` is 1.9 MB gzipped for a
@@ -124,9 +123,10 @@ Each is argued in [REVIEW_2026-11-09.md](REVIEW_2026-11-09.md), section B.
     seed 23, the third frame's own, so `union_inclusion` overstates `pi_union`
     for the 269 model-stratified units. Nothing is coded yet: give the fill its
     own seed and redraw, which changes which 43 passages it holds.
-17. **The unit of the `rejects` test** (B3). `usage.position_rows` treats each
-    occurrence as a trial; 235 occurrences sit in 154 speeches. Before the
-    markers return (RV36), make the speech the unit or resample speeches.
+17. **The unit of the `rejects` test** (B3). The figure now ranks and shows
+    speeches (RV92). `usage.position_rows` still computes its `p_value`, which
+    no page shows, over occurrences: make the speech the unit before the
+    markers return (RV36).
 18. **Wording to approve** (B4). Every fix that changed a sentence, and both new
     Chronology figures, carry text without a `Wording:` commit; the review
     lists the places.
@@ -171,7 +171,9 @@ below. What items 12, 13, 14 and 17 already hold is not repeated.
     (`france's`); bursts of a few meetings and OCR noise (`wlilch`, `cted`) reach
     the top of some rankings, which a ranking by dispersion over meetings
     (Egbert and Biber) would expose.
-26. **Frames: explicit negation counts as assertion.** In `lib/node_frames.py`,
+26. **Frames: explicit negation counts as assertion.** Low priority: at most 14
+    of the 396 passages in the two frames follow a negation, and some of those
+    are not denials ("no doubt that genocide…"). In `lib/node_frames.py`,
     `qualification` accepts `not\s+` (*this is not genocide*) and `occurrence`
     accepts `no\s+` (*there was no genocide*). Take them out and add a
     `negation` frame ahead of both.
@@ -191,10 +193,8 @@ below. What items 12, 13, 14 and 17 already hold is not repeated.
     v6.0, 2024 (1,096 occurrences) and 2014 (659) are larger, the audit
     measured. Derive the years from the data:
     `lib/series_payload.py::CALENDAR_CONTROL_YEARS`.
-31. **The rate split's intervals.** `before_ci95` and `after_ci95`, drawn by
-    `RateSplit.svelte`, treat speeches as independent while the test resamples
-    meetings; a zero Poisson count takes `-log(0.05)/exposure`, a one-sided
-    bound, where two-sided 95% wants `-log(0.025)` (`lib/series.py:852`).
+31. **Done (RV93).** The rate split's intervals allow for meetings, and the zero
+    bound is two-sided.
 32. **`share_rejects` divides by occurrences that cannot reject.**
     `usage.position_rows` keeps `no_position` rows (`concrete_case == "no"`) in
     the denominator. Filter to concrete cases, with item 17.
@@ -238,8 +238,7 @@ below. What items 12, 13, 14 and 17 already hold is not repeated.
     leave its 720-unit `viewBox`; `RateSplit.svelte` has no label collision
     handling and no `<title>` on its points; the Chronology legend hides the
     dashed lines, and a series turned off leaves its band.
-44. **The Concordance's "show more" window** ignores the referent and regex
-    filters when it resets (`concordance/+page.svelte:159`).
+44. **Done.** Every filter resets the Concordance's "show more" window.
 45. **Text that no longer matches its figure.** Language's "A blue mark flags"
     over a `FrameProfile` drawn in ink; `VictimFigures.svelte`'s "the figure
     beside this one" for one below; the Reader's register key without
@@ -327,10 +326,8 @@ below. What items 12, 13, 14 and 17 already hold is not repeated.
 64. **More than one change point.** With one break over 81 years, `speech_rate`
     splits at 1978 and `token_rate` at 1992; a penalised multiple-break
     segmentation calibrated on meeting blocks would read the regimes better.
-65. **The decomposition and new agendas.** Setting `r1 = r2` for an item present
-    in one decade gives every new conflict, and every renamed item, wholly to
-    composition (`lib/series.py:389`). Show both agenda codings, the share off
-    common support, and meeting-block intervals.
+65. **Done (RV91).** Both agenda codings, the share on common support and
+    meeting-block intervals.
 66. **The retention floor in meetings.** The 125-speech rule assumes independent
     speeches and serves terms a hundred times rarer than `genocide`; add a
     minimum number of meetings.
@@ -347,12 +344,25 @@ below. What items 12, 13, 14 and 17 already hold is not repeated.
     the period's name in evidence rows and the crosswalk in exports.
 70. **The meeting unit.** Numbered meetings with several records (9,919 records,
     9,467 numbers): test scope, exposure and clustering by meeting number too.
-71. **Procedural turns in the denominator.** Prevalence is 2.505% over all turns
-    and 4.061% without the source's procedural ones: publish both where the
-    choice matters.
+71. **Done (RV90).** Shares are published with and without procedural turns.
 72. **New figures from what is built**: concentration by meeting, atrocity
     vocabulary without `genocide` (`genocide_free_atrocity` in `lib/scopes.py`),
     and Qwen–Gemma agreement case by case once gold labels exist.
+
+### From the review of 21 December 2026
+
+73. **Are hosted models an accepted path?** (Waits on FM.) Mistral 5 Flash is the
+    default by decision of 22 December 2026, but it is hosted, sampled at
+    temperature 1.0, with no pinned revision. PLAN's research contract still
+    prefers pinned open weights and records this run as a departure.
+74. **A proper retest.** No published model was asked twice about more than 63
+    passages. About 200 drawn at random and sent again would give each model's
+    noise floor, which matters most for Mistral.
+75. **The 1,328 victim-group rows** need a person, first the 678 added on
+    22 December for Mistral's and Gemma's spellings (VALIDATION, 6b).
+76. **Wording to read.** The new sentences on the Usage page, the two shares on
+    the Overview, "Procedural turns" on Methods and the Agenda or usage? notes
+    were written without approval; `git log --grep "^Wording:"` lists the rest.
 
 ### Considered in the review of 8 October and not done
 
@@ -486,3 +496,18 @@ Maintainability:
 - **RV84** `DENSE_MEETINGS` kept as drawn (decided by FM on 19 November 2026): it is the `dense_meeting` coverage stratum, so changing it would redraw the 469-row sample, and on v6.0 the seven still hold 661 of 8,611 occurrences (7.7%) with five of them the five densest; S/PV.9540 (77) and S/PV.9651 (58) now outrank S/PV.3453 and S/PV.9069 (55 each), and no meeting before 1992 is among the twelve densest. The comment says so and no longer cites the missing `CORPUS.md` §8.6. `lib/gold_sample.py`. (Branch `gold-prep`.)
 - **RV85** Payload: `/usage` fetches `usage/occurrences.json` and `kwic/genocide.json` (15 MB) when a reader opens a cell or comes within a screen of the contested passages, not on open; `/actors` fetches `speaker_keyness.json` (2.3 MB) after the page is drawn, out of its HTML (4.57 to 2.15 MB); the Semantic map no longer copies 182,684 ids into a Set on every click or re-sorts the years on every render. `web/src/lib/reached.ts` (shared with the Actors map), `web/src/routes/usage`, `web/src/routes/actors`, `web/src/routes/semantic`, `web/e2e/tests/usage.spec.ts`.
 - **RV86** Build, CI and release: `config/council_membership.csv` declared on steps 02, 11 and 12 (`Makefile`); `tools/carry_over_runs.py --write` rebuilds only the runs the committed table carries, not the v6.0 runs; `export_web.py` stages the meeting files by hard link, falling back to a copy (`link_or_copy`); `word-budget.mjs` finds figures with `svelte/compiler`, which counted six questions it had read as empty (all within budget), and `figure-provenance.mjs` walks nested routes and resolves any `source={name}`; actions pinned by commit with their release in a comment, Chromium cached by Playwright version; mypy over `scripts/lib`, `export_web.py` and `tools/`; `.claude/worktrees/` and `/dist/` ignored; `CITATION.cff` says the Gemma run is published, with `tests/test_citation.py`; `RELEASING.md` brought up to RV48 and to the new tools; `export_web.py --release` stamps the footer's release; `tools/package_release.py` writes the archives, `SHA256SUMS.txt` and the cited `analysis_hash` values.
+
+### Review of 21 December 2026
+
+- **RV87** One model at a time and none the reference: `model_annotations/genocide/published_runs.txt` lists the published runs, the default first (Mistral 5 Flash, decided by FM on 22 December 2026); each has its own full payload under `usage/runs/<run_id>/`, and readers switch on the Usage page, in the Concordance and in the Reader, with the choice in the address. The gold sample keeps its own pointer, `gold_run.txt`, and did not move. `scripts/15_usage.py`, `web/src/lib/usage/ModelSwitch.svelte`. (A6, D2)
+- **RV88** Agreement is symmetric: every pair, all models together, and each model with itself without carried rows, withheld below 200 passages; the contested passages and their download carry every model's reading under its name. `lib/usage_comparison.py`, `web/src/lib/usage/contested.ts`. (A1, A3)
+- **RV89** The Usage page is a page, thirteen components and as many modules, with three runs in its fixtures; figures come first and a cell opens exactly the mentions it counts. `web/src/lib/usage/`. (C2, C4, C5, C6, D1, D3, D4; items 12 and 45 in part)
+- **RV90** The share of speeches with and without the source's procedural turns, on the Overview, in the Chronology's units, and in the change test; the two move in opposite directions after the 1990s. `lib/series_payload.py`, `web/src/lib/overview.ts::decadeShare`. (B1; item 71)
+- **RV91** *Agenda or usage?* by seven agenda areas, by detailed item and by speaker group, over either population, with the share of speeches in groups both decades hold. `web/src/lib/Decomposition.svelte`. (B2; item 65)
+- **RV92** "Who rejects the word" ranks delegations by speeches, with occurrences beside them; every published model is scored against the human sample. (B3, B5)
+- **RV93** Delegation, speaker-group and rate-split intervals allow for speeches sharing a meeting: `lib/series.py::clustered_wilson`; the zero bound is two-sided; 1959 is withheld in both Chronology figures. (B6, B7; item 31)
+- **RV94** Reference dates drawn under their own years and stacked on a phone; one colour per speaker group on every plate; "stronger" for "darker"; the contents bar returns to its start; the collocate cloud names its strongest points. Its points cannot take the keyboard, a limit of ECharts: the table below gives the links. (A2, C1, C3, C5, C7, C8, C9)
+- **RV95** The basket keeps a passage under its own term; the spaces Svelte trims are back; a clean tree is no longer called modified. (A4, A5, A7)
+- **RV96** Mistral Batch jobs are recorded before anything else, collected once and never paid for twice, and the model name returned is counted; step 14 is split into transport, runtime record and jobs, tested against a fake server. `lib/annotation_jobs.py`, `lib/annotation_transport.py`, `lib/annotation_runtime.py`. (D7, D8)
+- **RV97** Every fixture is loaded through the accessor a page uses, which caught a monthly validator asking for a column no longer written; the download builders are in tested modules; the MCP starter names its model. `web/src/lib/data.test.ts`. (D5, D6, D9)
+- **RV98** Speed: vectorised change-point likelihood, speech rows built once, contested passages looked up once; the monthly file drops two unread columns. `occurrence_id` stays whole in `usage/occurrences.json`: it is the key that joins the file to the coded sample. The Turkish `İ` no longer shifts offsets in 38 speeches: `lib/lexical.py::fold`. (E)

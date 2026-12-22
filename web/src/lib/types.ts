@@ -109,7 +109,8 @@ export interface SeriesRecord {
 	last_period?: string;
 }
 
-export interface AnnualSeries {
+/** One share per period, for the year and the quarter alike. */
+export interface PeriodSeries {
 	meta: LexiconMeta;
 	freq: 'year' | 'quarter';
 	/**
@@ -133,6 +134,35 @@ export interface AnnualSeries {
 	terms: Record<string, Measure>;
 }
 
+export interface AnnualSeries extends PeriodSeries {
+	/**
+	 * The same shares over the substantive turns alone: the presidency's
+	 * announcements, thanks and calls to vote are left out of both halves of the
+	 * division. How many of those a year holds changed far more than the word's
+	 * use did, so decades are compared on this population.
+	 */
+	substantive: SubstantiveSeries;
+}
+
+export interface SubstantiveSeries {
+	id: 'substantive';
+	label: string;
+	definition: string;
+	/** Per period: the substantive turns held, and whether they clear the minimum. */
+	speeches: number[];
+	sufficient: boolean[];
+	terms: Record<string, SubstantiveMeasure>;
+}
+
+export interface SubstantiveMeasure {
+	speeches: number[];
+	speech_rate: (number | null)[];
+	speech_rate_low: (number | null)[];
+	speech_rate_high: (number | null)[];
+	speech_rate_cluster_low?: (number | null)[];
+	speech_rate_cluster_high?: (number | null)[];
+}
+
 /**
  * A measure at month resolution, where a rate can be withheld.
  *
@@ -146,9 +176,6 @@ export interface MonthlyMeasure {
 	speeches: number[];
 	/** Null wherever `MonthlySeries.sufficient` is false. Never `NaN`. */
 	speech_rate: (number | null)[];
-	/** Null exactly where `speech_rate` is: one withholding rule blanks all three. */
-	speech_rate_low: (number | null)[];
-	speech_rate_high: (number | null)[];
 	occurrences?: number[];
 	token_rate?: (number | null)[];
 	tier?: string;
@@ -315,6 +342,8 @@ export interface RateBreak {
 	accepted: boolean;
 	before: number;
 	before_ci95: [number, number];
+	/** How much a meeting's speeches repeat one another, before and after. */
+	design_effect: [number, number];
 	after: number;
 	after_ci95: [number, number];
 	ratio: number | null;
@@ -337,6 +366,8 @@ export interface ChangePoints {
 		trials: number;
 		caveat: string;
 		series: Record<string, Record<string, RateBreak | null>>;
+		/** The speech-rate test again over the substantive turns alone, for `genocide`. */
+		sensitivity: { substantive: RateBreak | null };
 	};
 }
 
@@ -632,6 +663,8 @@ export interface ScopeCut {
 
 export interface ScopeYear extends ScopeCut {
 	year: number;
+	/** Whether `held` reaches `ScopeIndex.minimum_speeches`, so a rate may be drawn. */
+	sufficient: boolean;
 }
 
 export interface ScopeDelegation extends ScopeCut {
@@ -639,6 +672,8 @@ export interface ScopeDelegation extends ScopeCut {
 }
 
 export interface ScopeIndex extends Pick<MeetingIndex, 'meta' | 'corpus' | 'scopes'> {
+	/** The fewest speeches a year must hold before a share of them is drawn. */
+	minimum_speeches: number;
 	years: ScopeYear[];
 	delegations: ScopeDelegation[];
 }
@@ -1115,10 +1150,51 @@ export type Position =
 /** Every speaker_position, always. An absent key and a measured zero cannot be confused. */
 export type PositionCounts = Record<Position, number>;
 
+/** Occurrences a model declined to place, by the field it declined on. */
+export interface UsageAbstention {
+	verdict_uncertain: number;
+	referent_unclear: number;
+	position_unclear: number;
+}
+
+/**
+ * One published run, as every file of the layer lists them all.
+ *
+ * `model_annotations/genocide/published_runs.txt` names the runs, and the
+ * first is the default: the one a page opens on. No run is the reference the
+ * others are read against, so nothing here says which one is right.
+ */
+export interface UsageRun {
+	run_id: string;
+	/** The exact model identifier. */
+	model: string;
+	/** What the interface calls the model, e.g. "Mistral 5 Flash". */
+	label: string;
+	default: boolean;
+	/** Where this run's three files are, under `usage/`, with its last slash; empty for the default. */
+	path: string;
+	/**
+	 * Whether the model was asked through its maker's service.
+	 *
+	 * A hosted model can change behind its name, so a hosted run can be read
+	 * but not repeated exactly; a self-hosted one pins the weights it used.
+	 */
+	hosted: boolean;
+	run_date: string;
+	reasoning_effort: string;
+	occurrences_annotated: number;
+	evidence_invalid: number;
+	abstention: UsageAbstention;
+	eligible: number;
+}
+
 /** What produced the labels, in enough detail to run it again or to reject it. */
 export interface UsageModel {
 	/** The exact API model identifier. Shown in mono, never paraphrased. */
 	id: string;
+	/** What the interface calls it in a sentence. */
+	label: string;
+	hosted: boolean;
 	run_id: string;
 	run_date: string;
 	prompt_version: string;
@@ -1127,35 +1203,30 @@ export interface UsageModel {
 	/** 64 hex characters over the prompt text below. A changed prompt is a new run. */
 	prompt_sha256: string;
 	reasoning_effort: string;
-	/**
-	 * Requests actually sent, over every pass of the run.
-	 *
-	 * Not requests intended: the counter that produced the first Gemini
-	 * manifest added the size of each pass's intention, whether or not the batch
-	 * quota let it create a single job, and reported 7,966 over a corpus of
-	 * 3,273. `requests_recounted` is true where the since-retired `tools/recount_run.py` had
-	 * re-derived the figure from the run's own raw receipts, and false where the
-	 * manifest predates that and the number is the old one.
-	 */
+	/** Requests actually sent, over every pass of the run. */
 	requests: number;
+	/** False where the manifest predates the recount and the number is the old one. */
 	requests_recounted: boolean;
 	occurrences_total: number;
 	occurrences_annotated: number;
 	parse_failures: number;
 	evidence_invalid: number;
-	/** Occurrences the model declined to place, by the field it declined on. */
-	abstention: { verdict_uncertain: number; referent_unclear: number; position_unclear: number };
+	abstention: UsageAbstention;
 	tokens: { input: number; output: number };
-	/** Present only for self-hosted runs; historical hosted manifests stay untouched. */
+	/**
+	 * How the model was served. The weights revision, the server and the GPU are
+	 * there for a self-hosted run alone; a hosted one names its service instead.
+	 */
 	runtime?: {
 		route: string;
 		served_model: string;
-		model_revision: string;
-		quantization: string;
-		vllm_version: string;
+		api_base?: string;
+		model_revision?: string;
+		quantization?: string;
+		vllm_version?: string;
 		environments: { annotator: string; server: string };
-		hardware: { gpu_model: string; gpu_count: number };
-		serving: {
+		hardware?: { gpu_model: string; gpu_count: number };
+		serving?: {
 			max_model_len: number;
 			reasoning_parser: string;
 			tensor_parallel_size: number;
@@ -1163,7 +1234,7 @@ export interface UsageModel {
 			speculative_decoding: unknown;
 			moe_backend: string | null;
 		};
-		reasoning: { parameter: string; value: string; location: string };
+		reasoning: { parameter: string; value: string | boolean; location: string };
 		sampling: { temperature: number; top_p: number };
 		max_output_tokens: number;
 	};
@@ -1233,11 +1304,9 @@ export interface UsageMatrixCell {
 	referent: string;
 	count: number;
 	/**
-	 * How many of this cell's occurrences a second instrument read differently.
-	 *
-	 * Zero where no comparison run was made, which is not agreement: the
-	 * `comparison` block's own `state` is what tells those two apart, and every
-	 * surface that draws this number has to read that first.
+	 * How many of this cell's occurrences any other model read differently, on
+	 * any compared field. Zero where one model was published, which is not
+	 * agreement: `agreement.state` tells those two apart.
 	 */
 	contested: number;
 	/** The same occurrences divided by speaker_position. Sums to `count`. */
@@ -1250,6 +1319,9 @@ export interface UsagePositionRow {
 	eligible: number;
 	sufficient: boolean;
 	positions: PositionCounts;
+	/** Speeches holding those eligible occurrences, and those with one that rejects. */
+	speeches: number;
+	rejecting_speeches: number;
 	/** Null — never absent — wherever `sufficient` is false. */
 	share_rejects: number | null;
 	/** The 95% Wilson bounds on that share. Null together with it. */
@@ -1309,11 +1381,10 @@ export interface UsageDiffusionReferent {
 	/** Sorted by date, then identifier, then milestone rank. */
 	events: UsageDiffusionEvent[];
 	/**
-	 * The risk set: each affiliation that spoke in a meeting where any assigned
-	 * occurrence named this referent, with the date of the first such meeting.
-	 * Absent from payloads built before 24 September 2026.
+	 * The size of the risk set: affiliations that spoke in a meeting where any
+	 * assigned occurrence named this referent.
 	 */
-	exposed?: { actor: string; date: string }[];
+	exposed: number;
 }
 
 /**
@@ -1345,7 +1416,7 @@ export interface UsageTimelineCell {
 	year: number;
 	referent: string;
 	count: number;
-	/** How many of `count` the comparison run labelled differently; 0 without one. */
+	/** How many of `count` any other model labelled differently; 0 with one model. */
 	contested: number;
 }
 
@@ -1456,95 +1527,96 @@ export interface UsageLabelAgreement {
 }
 
 /**
- * One model asked the same question twice: the noise floor of a single instrument.
+ * One model asked the same question twice.
  *
- * Two models disagreeing on a fifth of the speaker_position labels means nothing until a
- * reader knows how far one model disagrees with itself. `retest_run_id` names
- * another committed run of the same model with the byte-identical prompt, and
- * every statistic is the one the cross-model table carries, computed by the
- * same code, so the two can be laid over each other.
+ * A later run can carry rows over from an earlier one instead of asking again,
+ * and a row compared with its own copy agrees with itself. Only `asked_again`
+ * counts passages the model really answered twice; below `minimum` of them no
+ * rate is published and `fields` is empty.
  */
 export interface UsageRetest {
-	/** `published` or `comparison`: which of the two runs this is the floor for. */
-	which: string;
-	model: string;
 	run_id: string;
 	retest_run_id: string;
-	overlap: number;
+	asked_again: number;
+	/** Rows copied from the earlier run, which measure nothing. */
+	carried: number;
+	/** Passages asked twice and labelled identically on every compared field. */
+	identical: number;
+	minimum: number;
+	sufficient: boolean;
 	fields: UsageComparisonField[];
 	function_jaccard: number | null;
-	/** Occurrences the two calls labelled identically on all five fields. */
-	identical: number;
+}
+
+/** How far two models place the same occurrences on one referent. Symmetric. */
+export interface UsageReferentAgreement {
+	referent: string;
+	left: number;
+	right: number;
+	both: number;
+	/** Null where either model placed the referent too rarely for a rate. */
+	f1: number | null;
 }
 
 /**
- * A second model's answers to the same questionnaire — or the empty block that
- * says none was bought.
+ * Two published models over the occurrences both labelled.
  *
- * The keys are the same in both states: under `none` the strings are empty, the
- * counts are zero and `fields` is an empty array, the idiom `UsageGold` uses to
- * leave its own tables empty until they can be computed. Nothing downstream has
- * to special-case an absence that is the ordinary case.
- *
- * **What agreement here is.** Two models agreeing measures the stability of a
- * label across instruments and never its accuracy: both can be wrong about a
- * passage in the same way, and neither has been checked against anything. The
- * human gold sample is the only calibration in this artefact, and every surface
- * that prints one of these numbers has to say so.
- *
- * The counts describing the *run* — `occurrences_annotated`, `abstention`,
- * `evidence_invalid` — are over all of its rows. The ones describing the
- * *comparison* are over `overlap` alone, because a run that annotated half the
- * corpus and agreed on all of it is not the finding a run that annotated all of
- * it and agreed on half is.
+ * Neither side is the reference: exchanging left and right changes no figure.
+ * Agreement measures how stable a label is across models and never whether it
+ * is right, since both can misread a passage in the same way.
  */
-export interface UsageComparison {
-	state: 'computed' | 'none';
-	run_id: string;
-	/** The comparison model's own API identifier. Empty under `none`. */
-	model: string;
-	run_date: string;
-	reasoning_effort: string;
-	/**
-	 * The prompt the comparison was made with.
-	 *
-	 * Equal to the published run's, byte for byte: a second opinion made from
-	 * different instructions is an answer to a different question, and 15 refuses
-	 * to publish one. Carried anyway so the page can state it rather than assume it.
-	 */
-	prompt_sha256: string;
-	occurrences_annotated: number;
-	/** Occurrences carrying a label from both runs. Every statistic below is over these. */
+export interface UsagePair {
+	left_run_id: string;
+	right_run_id: string;
 	overlap: number;
-	evidence_invalid: number;
-	abstention: { verdict_uncertain: number; referent_unclear: number; position_unclear: number };
-	/** The four single-label fields. Empty where the two runs overlap nowhere. */
-	fields: UsageComparisonField[];
-	/**
-	 * Per referent, how far the two instruments place the same occurrences there.
-	 *
-	 * A cross-instrument F1 and never an accuracy: it says how reliably a
-	 * referent survives being read by a second model. The diffusion figure
-	 * withholds a curve below 0.8 on this number, because a chronology of a
-	 * referent the two instruments agree on three times in five is a chronology
-	 * of one model's habits.
-	 */
-	referents: UsageClassRow[];
-	/** `function` is multi-label and carries no kappa; this is its mean set overlap. */
-	function_jaccard: number | null;
-	/**
-	 * Krippendorff's alpha under the MASI distance, over the same field.
-	 *
-	 * What the mean overlap cannot say: eight labels of which two are
-	 * near-universal give a comfortable overlap between readings that are barely
-	 * distinguishing anything, and alpha corrects for exactly that.
-	 */
-	function_alpha_masi: number | null;
-	/** Which label the disagreement is in, which is what a prompt is revised against. */
-	function_labels: UsageLabelAgreement[];
-	function_contested: number;
-	/** Compared occurrences the two runs differ on in at least one of the five fields. */
+	/** Occurrences the two differ on in at least one compared field. */
 	contested_any: number;
+	fields: UsageComparisonField[];
+	/** `function` is multi-label: its mean set overlap, and that corrected for chance. */
+	function_jaccard: number | null;
+	function_alpha_masi: number | null;
+	function_contested: number;
+	function_labels: UsageLabelAgreement[];
+	referents: UsageReferentAgreement[];
+}
+
+export interface UsageConsensusField {
+	field: string;
+	n: number;
+	unanimous: number;
+	unanimous_share: number;
+	majority: number;
+	majority_share: number;
+	no_majority: number;
+	no_majority_share: number;
+}
+
+/** Every published model at once, over the occurrences all of them labelled. */
+export interface UsageConsensus {
+	state: 'computed' | 'none';
+	run_ids: string[];
+	overlap: number;
+	unanimous_all: number;
+	contested_any: number;
+	fields: UsageConsensusField[];
+	function_unanimous: number;
+	function_unanimous_share: number | null;
+}
+
+/** The published models against each other. The same block in every run's file. */
+export interface UsageModelAgreement {
+	state: 'computed' | 'none';
+	pairs: UsagePair[];
+	consensus: UsageConsensus;
+	retest: UsageRetest[];
+}
+
+/** This run's occurrences that any other published model read differently. */
+export interface UsageContested {
+	/** Occurrences this run and at least one other both labelled. */
+	compared: number;
+	any: number;
+	fields: Record<string, number>;
 }
 
 /** Agreement between two coders on one field, or null while it cannot be computed. */
@@ -1626,61 +1698,16 @@ export interface UsageGold {
 	frames: UsageGoldFrame[];
 	human_agreement: UsageAgreement[];
 	human_function: UsageFunctionAgreement;
-	model_vs_human: UsageModelScore[];
-	/**
-	 * The comparison run against the same human labels, scored the same way.
-	 *
-	 * Beside `model_vs_human` rather than instead of it: the published run is the
-	 * one every count on the page is made of, and the second opinion is scored
-	 * here only so that the two can be read against the same reference. Empty
-	 * until there is both a coded sample and a comparison run.
-	 */
-	model_vs_human_comparison: UsageModelScore[];
+	/** Every published run against the same human labels, in published order. */
+	model_scores: { run_id: string; fields: UsageModelScore[]; function_jaccard: number | null }[];
 	state: 'not_started' | 'in_progress' | 'complete';
-}
-
-export interface UsagePairwiseComparison {
-	left_run_id: string;
-	left_model: string;
-	right_run_id: string;
-	right_model: string;
-	overlap: number;
-	fields: UsageComparisonField[];
-	referents: UsageClassRow[];
-	function_alpha_masi: number | null;
-	function_jaccard: number | null;
-	function_contested: number;
-	contested_any: number;
-}
-
-export interface UsageConsensusField {
-	field: string;
-	n: number;
-	unanimous: number;
-	majority: number;
-	no_majority: number;
-	unanimous_share: number;
-}
-
-export interface UsageConsensusModel {
-	role: string;
-	run_id: string;
-	model: string;
-}
-
-export interface UsageConsensus {
-	state: 'computed' | 'none';
-	models: UsageConsensusModel[];
-	overlap: number;
-	unanimous_all: number;
-	contested_any: number;
-	fields: UsageConsensusField[];
-	function_unanimous: number;
-	function_unanimous_share: number | null;
 }
 
 export interface Usage {
 	meta: BaseMeta;
+	/** Every published run, the default first. The same list in every run's file. */
+	runs: UsageRun[];
+	/** The run this file aggregates. */
 	model: UsageModel;
 	/** The prompt the run was made with, verbatim. Published, not summarised. */
 	prompt: string;
@@ -1695,31 +1722,21 @@ export interface Usage {
 	diffusion: UsageDiffusion;
 	timeline: UsageTimeline;
 	victims: UsageVictims;
-	/** A second model over the same occurrences, or the block that says none was run. */
-	comparison: UsageComparison;
-	/** All comparison instruments run against the published run, in pointer order. */
-	comparisons?: UsageComparison[];
-	/** Pairwise cross-instrument agreement between comparison runs. */
-	pairwise_comparisons?: UsagePairwiseComparison[];
-	/** Multi-instrument consensus across the published run and all comparison runs. */
-	consensus?: UsageConsensus;
-	/** Each model against another run of itself. Empty where no sibling run exists. */
-	retest: UsageRetest[];
+	contested: UsageContested;
+	agreement: UsageModelAgreement;
 	gold: UsageGold;
 }
 
 /**
- * The comparison run's own compared labels for one occurrence.
+ * Another model's compared labels for one occurrence.
  *
  * Carried in full rather than only for the fields that differ, so that a reader
- * told an occurrence is contested can see the other reading whole without
- * loading a second run. `function` is pipe-joined without spaces, as the
- * published field is.
+ * can see the other reading whole. `function` is pipe-joined without spaces.
  */
 export interface UsageAlternative {
 	verdict: string;
 	quotation: string;
-	concrete_case?: string;
+	concrete_case: string;
 	speaker_position: string;
 	function: string;
 	referent: string;
@@ -1775,20 +1792,10 @@ export interface UsageOccurrence {
 	evidence_quote: string;
 	/** False when that span could not be found in the speech it names. */
 	evidence_valid: boolean;
-	/**
-	 * The fields a second opinion read differently: a subset of `verdict`,
-	 * `quotation`, `speaker_position`, `function` and `referent`, in that order.
-	 *
-	 * Empty in three different situations — no comparison run, a comparison run
-	 * that never reached this occurrence, and one that reached it and agreed —
-	 * because the state of a whole run does not belong in 6,092 rows. The
-	 * `comparison` block's `state` and `overlap` are what tell those apart.
-	 */
+	/** The compared fields any other model read differently, in `COMPARED_FIELDS` order. */
 	contested: string[];
-	/** The first differing comparison reading, non-null exactly where `contested` is not empty. */
-	alt: UsageAlternative | null;
-	/** Per-comparison-run readings keyed by `run_id`, for every comparison run that differed. */
-	alts?: Record<string, UsageAlternative>;
+	/** The models that differed, by run id. Empty exactly where `contested` is. */
+	alts: Record<string, UsageAlternative>;
 }
 
 export interface UsageOccurrences {
@@ -1800,6 +1807,8 @@ export interface UsageOccurrences {
 
 export interface UsageReferents {
 	meta: BaseMeta;
+	/** Every published run, so a referent filter can offer them without `usage.json`. */
+	runs: UsageRun[];
 	/**
 	 * Line id → referent id, for every occurrence the run placed on a referent.
 	 * An unplaced occurrence is absent, so a referent filter never keeps it.
@@ -1817,8 +1826,12 @@ export interface DecompositionRow {
 	change: number;
 	/** The part of `change` from the groups' shares of speeches moving. */
 	composition: number;
+	composition_ci95: [number, number];
 	/** The part from the rate moving inside the same groups. */
 	within: number;
+	within_ci95: [number, number];
+	/** The share of each decade's speeches in groups that both decades have. */
+	common: [number, number];
 	largest: { group: string; contribution: number }[];
 	group_column: string;
 }
@@ -1829,5 +1842,8 @@ export interface Decomposition {
 	unit: string;
 	periods: string;
 	method: string;
-	splits: Record<string, DecompositionRow[]>;
+	/** The two sets of speeches the split is computed over, the preferred one first. */
+	populations: { id: string; label: string; definition: string; speeches: number }[];
+	/** Population id, then grouping column, then one row per pair of decades. */
+	splits: Record<string, Record<string, DecompositionRow[]>>;
 }

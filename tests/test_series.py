@@ -518,7 +518,10 @@ class TestWilsonInterval:
         periods = series.period(corpus, "year")
         frame = series.breakdown(corpus, periods, "speaker_group", "has_genocide", "n_genocide")
         p5 = frame[frame["speaker_group"] == "P5"].iloc[0]
-        low, high = series.wilson_interval(p5["speeches"], p5["held"])
+        held = corpus[(corpus["speaker_group"] == "P5") & (periods == p5["period"])]
+        meetings = held.groupby("meeting_symbol")["has_genocide"].agg(["sum", "size"])
+        effect = series.design_effect(meetings["sum"], meetings["size"])
+        low, high = series.wilson_interval(p5["speeches"] / effect, p5["held"] / effect)
         assert p5["speech_rate_low"] == pytest.approx(float(low))
         assert p5["speech_rate_high"] == pytest.approx(float(high))
 
@@ -781,6 +784,51 @@ def _decomposition_corpus(cells: dict[int, dict[str, tuple[int, int]]]) -> pd.Da
     return make_speeches(rows)
 
 
+class TestDesignEffect:
+    def test_independent_speeches_cost_nothing(self):
+        """One speech a meeting is the binomial case, up to m/(m-1)."""
+        assert series.design_effect([1, 0, 0, 1], [1, 1, 1, 1]) == pytest.approx(4 / 3)
+
+    def test_a_word_used_by_whole_debates_counts_as_debates(self):
+        """Ten speeches a meeting, all or none using the word: ten times the variance."""
+        counts, held = [10, 0] * 20, [10] * 40
+        assert series.design_effect(counts, held) == pytest.approx(10 * 40 / 39)
+
+    def test_clustering_never_narrows_an_interval(self):
+        """Meetings more alike than chance would make them still give one."""
+        assert series.design_effect([1, 1, 1, 1], [2, 2, 2, 2]) == 1.0
+
+    def test_one_meeting_is_one_draw(self):
+        assert series.design_effect([3], [12]) == 12.0
+
+    def test_none_and_all_have_no_spread_to_measure(self):
+        assert series.design_effect([0, 0], [5, 9]) == 1.0
+        assert series.design_effect([5, 9], [5, 9]) == 1.0
+
+    def test_the_rate_split_carries_it(self):
+        """The same split with and without meetings: the rate stays, the interval widens."""
+        years, blocks = list(range(1990, 2002)), []
+        for at in range(12):
+            for meeting in range(6):
+                blocks.append(
+                    {"period": at, "count": 20 if at >= 6 and meeting < 2 else 0, "exposure": 20}
+                )
+        frame = pd.DataFrame(blocks)
+        totals = frame.groupby("period").sum()
+        alone, clustered = (
+            series.rate_change_point(
+                totals["count"], totals["exposure"], years,
+                family="binomial", trials=20, blocks=given,
+            )
+            for given in (None, frame)
+        )
+        assert alone["after"] == clustered["after"]
+        assert alone["design_effect"] == [1.0, 1.0]
+        assert clustered["design_effect"][1] > 15
+        assert clustered["after_ci95"][0] < alone["after_ci95"][0]
+        assert clustered["after_ci95"][1] > alone["after_ci95"][1]
+
+
 class TestRateDecomposition:
     #: Every share and rate below is a binary fraction, so the arithmetic, and
     #: the six-decimal rounding the payload applies, are exact and the expected
@@ -814,6 +862,13 @@ class TestRateDecomposition:
         -.46875; within (-.25)(1.25)/2 = -.15625; together -.625.
         """
         first, second = self.decompose()
+        for row in (first, second):
+            # One meeting a year here, so a resample is the year itself.
+            assert row.pop("composition_ci95") == [row["composition"]] * 2
+            assert row.pop("within_ci95") == [row["within"]] * 2
+        # C is half of 2001 and in no other year; B is there with it.
+        assert first.pop("common") == [1.0, 0.5]
+        assert second.pop("common") == [0.25, 1.0]
         assert first == {
             "from": 2000,
             "to": 2001,

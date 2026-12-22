@@ -138,7 +138,7 @@ def test_the_deploy_trigger_covers_everything_the_key_hashes():
 
 @pytest.mark.parametrize("changed,expected", [
     ("annotations/lexicon/referents.csv", ["03_lexicon.py", "13_gold_sample.py", "15_usage.py"]),
-    ("model_annotations/genocide/current_run.txt", ["13_gold_sample.py", "15_usage.py", "17_frames.py"]),
+    ("model_annotations/genocide/published_runs.txt", ["13_gold_sample.py", "15_usage.py", "17_frames.py"]),
     ("model_annotations/genocide/prompts/v2.md", ["13_gold_sample.py", "15_usage.py"]),
     ("data/derived/series/quarterly.json", ["04_series.py"]),
     ("scripts/lib/usage.py", ["15_usage.py"]),

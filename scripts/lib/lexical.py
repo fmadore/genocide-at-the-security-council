@@ -85,14 +85,21 @@ TOKEN_RE = re.compile(f"[{LETTERS}](?:[{LETTERS}0-9'-]*[{LETTERS}0-9])?")
 #: identical on screen, and a possessive written with each used to be two types.
 CURLY_APOSTROPHE = chr(0x2019)
 
+#: The Turkish capital, which `str.lower` turns into two characters, a plain i
+#: and a combining dot. That moved every later offset by one and cut the word
+#: ("İstanbul" was counted as "i" and "stanbul").
+DOTTED_CAPITAL_I = chr(0x130)
+
 #: The tokenizer's identity, recorded by every layer built on its tokens. The
 #: pattern alone is not the rule: :func:`fold` is part of it.
-TOKENIZER = f"{TOKEN_RE.pattern} after lower() and {CURLY_APOSTROPHE}->'"
+TOKENIZER = (
+    f"{TOKEN_RE.pattern} after {DOTTED_CAPITAL_I}->i, lower() and {CURLY_APOSTROPHE}->'"
+)
 
 
 def fold(source: str) -> str:
     """Lower-case, with one apostrophe. Length-preserving, so offsets hold."""
-    return source.lower().replace(CURLY_APOSTROPHE, "'")
+    return source.replace(DOTTED_CAPITAL_I, "i").lower().replace(CURLY_APOSTROPHE, "'")
 
 
 def words(source: str) -> list[str]:

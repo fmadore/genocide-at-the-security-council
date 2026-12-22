@@ -52,7 +52,7 @@ test('a file the boundary refuses carries the refusal to the page', async ({ pag
 	);
 	await openChronologyFrom(page);
 	await expect(
-		page.getByText('series/annual.json is missing required field(s): corpus, terms.')
+		page.getByText('series/annual.json is missing required field(s): corpus, terms, substantive.')
 	).toBeVisible();
 	await expect(page.getByText('Internal Error')).toHaveCount(0);
 });
@@ -65,6 +65,6 @@ test('a decomposition that is present and refused is not drawn around', async ({
 	);
 	await openChronologyFrom(page);
 	await expect(
-		page.getByText('series/decomposition.json is missing required field(s): splits.')
+		page.getByText('series/decomposition.json is missing required field(s): populations, splits.')
 	).toBeVisible();
 });

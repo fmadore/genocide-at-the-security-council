@@ -51,13 +51,20 @@
 </div>
 
 <div class="plot" role="img" aria-label={description}>
-	<span class="high">{plan.high}</span>
-	<span class="zero">0</span>
-
 	<!-- Hidden from assistive technology, as `SmallMultiples.svelte` hides its
 	     own: the label on the box around it is the one description of the
 	     drawing, and an unlabelled `<svg>` is a second image in the tree. -->
 	<svg viewBox="0 0 {DIFFUSION_BOX.width} {DIFFUSION_BOX.height}" aria-hidden="true">
+		{#each plan.levels as level (level.value)}
+			<line
+				class="grid"
+				x1={DIFFUSION_BOX.left}
+				x2={DIFFUSION_BOX.right}
+				y1={level.y}
+				y2={level.y}
+				vector-effect="non-scaling-stroke"
+			/>
+		{/each}
 		{#each plan.ticks as tick (tick.label)}
 			<line
 				class="grid"
@@ -107,6 +114,11 @@
 			{/if}
 		{/each}
 	</svg>
+	<div class="levels" aria-hidden="true">
+		{#each plan.levels as level (level.value)}
+			<span style:top="{level.percent}%">{level.value}</span>
+		{/each}
+	</div>
 
 	<div class="ticks">
 		{#each plan.ticks as tick (tick.label)}
@@ -214,28 +226,22 @@
 		fill: var(--ink-3);
 	}
 
-	/* The two ends of the vertical scale, printed rather than drawn as an axis:
-	   the count is what the reader needs, and a second ruled edge is chrome.
-	   Set in the one family: the typewriter face is the citation's, and an axis
-	   is not one. */
-	.high,
-	.zero {
+	/* The vertical scale, over the drawing's own box so a label meets its line
+	   at any width. Set in the one family: the typewriter face is the citation's. */
+	.levels {
 		position: absolute;
-		left: 0;
+		inset: 0 auto 1.4rem 0;
 		width: 2.1rem;
-		text-align: right;
+	}
+
+	.levels span {
+		position: absolute;
+		right: 0;
+		transform: translateY(-50%);
 		font-family: var(--sans);
 		font-size: var(--step--2);
 		font-variant-numeric: tabular-nums lining-nums;
 		color: var(--ink-3);
-	}
-
-	.high {
-		top: 0;
-	}
-
-	.zero {
-		bottom: 1.4rem;
 	}
 
 	.ticks {

@@ -70,12 +70,13 @@ def probe_fixture(tmp_path, monkeypatch, speeches, cut_off):
             raise Truncated("response incomplete (max_output_tokens)")
         return "{}"
 
-    step = SimpleNamespace(client=lambda: api, runtime_record=lambda _: {}, ResponseTruncated=Truncated,
+    step = SimpleNamespace(client=lambda: api, runtime_record=lambda _: {}, ResponseTruncated=Truncated, reasoning_chars=lambda _: 0,
                            output_text=output_text, usage_of=lambda body: {
                                "reasoning_tokens": 1 if body["level"] == "low" else 100, "output_tokens": 120})
     monkeypatch.setattr(probe, "PROBES", tmp_path / "probes")
     monkeypatch.setattr(probe, "REFERENTS", referents)
-    monkeypatch.setattr(probe, "annotation_step", lambda: step)
+    monkeypatch.setattr(probe, "annotation_transport", step)
+    monkeypatch.setattr(probe, "annotation_runtime", step)
     monkeypatch.setattr(probe.annotate, "gather", lambda limit: (speeches, speeches[:limit], 8))
     monkeypatch.setattr(probe.audit, "read_referent_list", lambda _: SimpleNamespace(current={"other"}))
     monkeypatch.setattr(probe.llm, "read_referent_table", lambda _: [])
@@ -127,13 +128,14 @@ def test_passed_probe_is_reused_only_for_identical_inputs(tmp_path, monkeypatch,
                              occurrences=[SimpleNamespace(occurrence_id="one", ordinal=1)])
     runtime = {"hardware": "first"}
     api = SimpleNamespace(responses=SimpleNamespace(create=lambda **body: SimpleNamespace(model_dump=lambda **_: body)))
-    step = SimpleNamespace(client=lambda: api, runtime_record=lambda _: runtime, ResponseTruncated=Truncated,
+    step = SimpleNamespace(client=lambda: api, runtime_record=lambda _: runtime, ResponseTruncated=Truncated, reasoning_chars=lambda _: 0,
                            output_text=lambda _: "{}", usage_of=lambda body: {
                                "reasoning_tokens": 1 if body["level"] == "low" else 100,
                                "output_tokens": 120})
     monkeypatch.setattr(probe, "PROBES", tmp_path / "probes")
     monkeypatch.setattr(probe, "REFERENTS", referents)
-    monkeypatch.setattr(probe, "annotation_step", lambda: step)
+    monkeypatch.setattr(probe, "annotation_transport", step)
+    monkeypatch.setattr(probe, "annotation_runtime", step)
     monkeypatch.setattr(probe.annotate, "gather", lambda _: ([speech], [speech], 6))
     monkeypatch.setattr(probe.audit, "read_referent_list", lambda _: SimpleNamespace(current={"other"}))
     monkeypatch.setattr(probe.llm, "read_referent_table", lambda _: [])

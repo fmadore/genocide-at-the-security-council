@@ -300,8 +300,8 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		validated: false,
 		produced_by: '15_usage.py',
 		description:
-			'Aggregated LLM classifications of referent, speaker position, and rhetorical function across all 8,611 occurrences of genocide (Qwen3.8-27B primary run; Gemma-4-31B and Mistral 5 Flash comparison runs).',
-		key_fields: ['meta', 'gold', 'referents', 'positions', 'actors'],
+			'One language model’s classifications of referent, speaker position and rhetorical function, aggregated. Several models read the same occurrences; this file holds the default one, which is not a reference. `runs` lists every model, and `agreement` compares them.',
+		key_fields: ['meta', 'model', 'runs', 'agreement', 'gold', 'referents', 'position_by_actor'],
 		caveat:
 			'UNVALIDATED PREVIEW. Human gold coding is pending; treat these figures as an exploratory way into passages, never as verified findings.'
 	},
@@ -314,7 +314,7 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		validated: false,
 		produced_by: '15_usage.py',
 		description:
-			'Per-occurrence LLM labels, supporting evidence quotes, rationales, and comparison-model disagreements (contested, alt, alts).',
+			'The default model’s labels per occurrence, with its evidence quotes and rationales. `contested` names the fields another model read differently, and `alts` holds each other reading by run.',
 		key_fields: [
 			'id',
 			'occurrence_id',
@@ -328,11 +328,11 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 			'evidence_valid',
 			'rationale',
 			'contested',
-			'alt'
+			'alts'
 		],
 		join_keys: ['id (joins kwic/genocide.json)', 'occurrence_id (joins gold sample)'],
 		caveat:
-			'UNVALIDATED PREVIEW. Exclude rows with evidence_valid=false from discourse aggregates, and always surface contested/alt model disagreements.'
+			'UNVALIDATED PREVIEW. Exclude rows with evidence_valid=false from discourse aggregates, and always name the model and surface disagreements (contested, alts).'
 	},
 	{
 		id: 'usage_referents',
@@ -342,10 +342,24 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		epistemic_layer: 'model_derived_unvalidated',
 		validated: false,
 		produced_by: 'export_web.py',
-		description: 'Compact map from concordance line id to model-assigned referent.',
-		key_fields: ['meta', 'placements'],
+		description: 'Compact map from concordance line id to the referent the default model assigned.',
+		key_fields: ['meta', 'runs', 'placements'],
 		join_keys: ['id'],
 		caveat: 'UNVALIDATED PREVIEW derived from usage/occurrences.json.'
+	},
+	{
+		id: 'usage_other_runs',
+		path: 'data/usage/runs/{run_id}/{file}.json',
+		url: dataUrl('usage/runs/{run_id}/{file}.json'),
+		format: 'json',
+		epistemic_layer: 'model_derived_unvalidated',
+		validated: false,
+		produced_by: '15_usage.py',
+		description:
+			'The same three files (usage, occurrences, referents) for every other published model. The run ids are in `runs` in usage/usage.json.',
+		key_fields: ['meta', 'model', 'runs'],
+		caveat:
+			'UNVALIDATED PREVIEW. No published model is the reference: say which run a figure comes from, and check whether it holds under the others.'
 	},
 	{
 		id: 'semantic_map',
@@ -365,7 +379,7 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 export const EPISTEMIC_RULES: readonly string[] = [
 	'Always label whether a figure comes from a computed_from_record endpoint or a model_derived_unvalidated / experimental_embedding endpoint.',
 	'Never present counts as total spoken occurrences: the corpus is the English UN verbatim record (including UN translations), omits informal consultations and 717 closed/speechless meetings, and scanning errors make every count a minimum.',
-	'Never present usage/* LLM labels (verdict, referent, speaker_position, accused_actor, victim_group) as verified findings while validated is false; report model disagreement fields (contested, alt) explicitly.',
+	'Never present usage/* LLM labels (verdict, referent, speaker_position, accused_actor, victim_group) as verified findings while validated is false; name the model they come from, and report disagreements (contested, alts) explicitly.',
 	'Trace every textual claim back to its meeting symbol (spv) and full speech in data/speeches/{basename}.json.gz rather than relying on concordance snippets or LLM rationales alone.',
 	'Never infer legal determinations of genocide or timeless national positions from delegation vocabulary counts.'
 ];
@@ -435,6 +449,7 @@ export function llmsText(): string {
 		`- Annual actor table CSV (computed): ${dataUrl('actor_year/actor_year.csv')}`,
 		`- LLM occurrence classifications — UNVALIDATED PREVIEW (model-derived): ${dataUrl('usage/occurrences.json')}`,
 		`- LLM usage aggregates — UNVALIDATED PREVIEW (model-derived): ${dataUrl('usage/usage.json')}`,
+		`- The same files for every other published model: ${dataUrl('usage/runs/{run_id}/usage.json')}`,
 		'',
 		'## Epistemic rules for AI agents and MCP servers',
 		'',

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 
 import pytest
@@ -134,6 +135,16 @@ def git_repo(tmp_path):
 
 
 def test_a_clean_repository_records_its_commit(git_repo):
+    assert artifacts.git_commit(git_repo) == _git(git_repo, "rev-parse", "HEAD")
+
+
+def test_a_tracked_file_rewritten_with_the_same_bytes_is_not_a_change(git_repo):
+    """Restoring a cache over a tracked file changes its timestamp, not its content."""
+    tracked = git_repo / _git(git_repo, "ls-files").splitlines()[0]
+    content = tracked.read_bytes()
+    tracked.unlink()
+    tracked.write_bytes(content)
+    os.utime(tracked, (1, 1))
     assert artifacts.git_commit(git_repo) == _git(git_repo, "rev-parse", "HEAD")
 
 

@@ -11,6 +11,35 @@ import type { AnnualSeries, Measure } from './types';
 
 const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 
+/**
+ * A decade's share of speeches using a term, over every speech and again
+ * without the presidency's procedural turns.
+ *
+ * Procedure was half of the speeches of the 1980s and is under a third of the
+ * 2020s', so the two shares can move in opposite directions, and between the
+ * 1990s and the 2020s they do. Pooled over the decade: speeches over speeches,
+ * not a mean of yearly shares.
+ */
+export function decadeShare(
+	series: AnnualSeries,
+	term: string,
+	decade: number
+): { all: number; substantive: number; procedural: number } | null {
+	const years = series.periods.flatMap((period, index) =>
+		Math.floor(Number(period) / 10) * 10 === decade ? [index] : []
+	);
+	const over = (values: readonly number[] | undefined) =>
+		sum(years.map((index) => values?.[index] ?? 0));
+	const held = over(series.corpus.speeches);
+	const substantive = over(series.substantive.speeches);
+	if (!held || !substantive) return null;
+	return {
+		all: over(series.terms[term]?.speeches) / held,
+		substantive: over(series.substantive.terms[term]?.speeches) / substantive,
+		procedural: 1 - substantive / held
+	};
+}
+
 /** The corpus and the headline measure, summed over every period. */
 export interface OverviewTotals {
 	speeches: number;

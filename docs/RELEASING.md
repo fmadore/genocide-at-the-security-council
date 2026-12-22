@@ -125,10 +125,10 @@ removes only what `make payload` rebuilds, and `make wipe-data` asks first.)
    - what the release is, and that its model labels are unvalidated;
    - the corpus: Sakamoto and Matsuoka v6.0, DOI 10.7910/DVN/CKPTRB, pinned by
      the checksums in `config/dataset-pin.json`;
-   - the model run shown: `2026-11-03-qwen-131k`, prompt v3, covering all
-     4,576 speeches (merged on 3 November 2026 from the September run carried
-     over from corpus v5.0 and a top-up), and the Gemma second opinion
-     `2026-11-03-gemma4`, which leaves out seven documented speeches;
+   - the model runs shown, all on prompt v3 and none a reference: the default,
+     Mistral 5 Flash `2026-12-18-mistral5-flash` (all 4,576 speeches, hosted, not
+     exactly repeatable); Gemma `2026-11-03-gemma4`, which leaves out seven
+     documented speeches; and Qwen `2026-11-03-qwen-131k` (all 4,576 speeches);
    - the gold sample's state (on 3 November 2026: 0 of 469 rows coded);
    - the commit, and the `analysis_hash` of the main artefacts, read from the
      `meta` block of `series/annual.json`, `kwic/genocide.json` and

@@ -10,17 +10,19 @@ history (`git log -p docs/PLAN.md`) and, for measurements, in
 The section numbers (§1.1, §3, §4, §5, §6, §7, §7.3, §7.5) and the item codes
 (R1, R2, R7 …) are cited from code comments, so they are kept stable.
 
-## Where the project stands — 3 November 2026
+## Where the project stands — 22 December 2026
 
 | Part | State |
 |---|---|
 | Corpus | Sakamoto and Matsuoka v6.0, 182,684 speeches from 1946-01-17 to 2026-06-23, pinned by checksum ([CORPUS.md](CORPUS.md)); it replaced v5.0 on 2 November 2026. Lexicon v8 finds `g[eé]nocid*` in 4,576 speeches, 8,611 occurrences. |
-| Published model layer | An **unvalidated preview** that covers every occurrence: Qwen3.8-27B run `2026-11-03-qwen-131k`, prompt v3, 4,576 of 4,576 speeches and 8,611 of 8,611 occurrences. Merged on 3 November 2026 from the September run `2026-09-08-qwen-131k`, whose labels carry to v6.0 where the text is unchanged (6,790 rows), and a top-up of 812 speeches asked on Festus. See [model_annotations/README.md](../model_annotations/README.md). |
-| Comparison run | Gemma 4 31B IT, prompt v3, run `2026-11-03-gemma4`: 4,569 of 4,576 speeches and 8,573 of 8,611 occurrences, merged on 3 November 2026 from the September run `2026-09-09-gemma4` (6,818 rows carried) and a top-up of 781 speeches. Seven speeches (38 occurrences) are documented gaps: five cut off at the output limit, two validation failures ([VALIDATION.md](VALIDATION.md) §7). The second opinion since 11 October 2026 (`comparison_run.txt`), read from the merged run since 3 November 2026. Referent agreement with the published run is 89.2% over 8,573 shared occurrences (kappa 0.876). The gold sample does not follow it (`gold_comparison_run.txt` is empty). |
-| Gold sample | Redrawn on 3 November 2026 from the merged Qwen run: 469 rows over 458 occurrences, in three frames of the same sizes as before. **0 of 469 rows coded**; it can now be frozen. The evaluation rules are a proposal ([EVALUATION_PLAN.md](EVALUATION_PLAN.md)). |
+| Published model layer | Three **unvalidated previews** on the same prompt, v3, listed in `published_runs.txt`; none is a reference, and readers choose. **Decided by FM, 22 December 2026:** the default is Mistral 5 Flash, run `2026-12-18-mistral5-flash`, 4,576 of 4,576 speeches and 8,611 of 8,611 occurrences. It ran through Mistral's Batch API at temperature 1.0; the service pins no revision, so it cannot be repeated exactly. |
+| Qwen run | Qwen3.8-27B run `2026-11-03-qwen-131k`, prompt v3, 4,576 of 4,576 speeches and 8,611 of 8,611 occurrences. Merged on 3 November 2026 from the September run `2026-09-08-qwen-131k`, whose labels carry to v6.0 where the text is unchanged (6,790 rows), and a top-up of 812 speeches asked on Festus. See [model_annotations/README.md](../model_annotations/README.md). |
+| Gemma run | Gemma 4 31B IT, prompt v3, run `2026-11-03-gemma4`: 4,569 of 4,576 speeches and 8,573 of 8,611 occurrences, merged on 3 November 2026 from the September run `2026-09-09-gemma4` (6,818 rows carried) and a top-up of 781 speeches. Seven speeches (38 occurrences) are documented gaps: five cut off at the output limit, two validation failures ([VALIDATION.md](VALIDATION.md) §7). Published since 11 October 2026. Referent agreement with the Qwen run is 89.2% over 8,573 shared occurrences (kappa 0.876). The gold sample does not follow it (`gold_comparison_run.txt` is empty). |
+| Denominator | Shares are published over all turns and without the source's procedural ones. The second is the default wherever decades are compared (Agenda or usage?). |
+| Gold sample | Redrawn on 3 November 2026 from the merged Qwen run: 469 rows over 458 occurrences, in three frames of the same sizes as before. **0 of 469 rows coded**; it can now be frozen. It stays cut from the Qwen run through its own pointer, `gold_run.txt`, whatever the site's default. The evaluation rules are a proposal ([EVALUATION_PLAN.md](EVALUATION_PLAN.md)). |
 | Semantic map | Experimental. Restored at every build from the pinned release `semantic-2026-11-03`, a map of corpus v6.0 (§4). |
 | Citable release | None yet. [RELEASING.md](RELEASING.md) explains how to cut one. |
-| Reviews | All code from the reviews of 19 and 24 September 2026 is in ([ROADMAP.md](ROADMAP.md)); what remains waits on a person or the cluster. The reviews of 8 October 2026 ([REVIEW_2026-10-08.md](REVIEW_2026-10-08.md)) and 9 November 2026 ([REVIEW_2026-11-09.md](REVIEW_2026-11-09.md)) are being worked through. |
+| Reviews | All code from the reviews of 19 and 24 September 2026 is in ([ROADMAP.md](ROADMAP.md)); what remains waits on a person or the cluster. The reviews of 8 October 2026 ([REVIEW_2026-10-08.md](REVIEW_2026-10-08.md)) and 9 November 2026 ([REVIEW_2026-11-09.md](REVIEW_2026-11-09.md)) are being worked through; the code of the review of 21 December 2026 ([REVIEW_2026-12-21.md](REVIEW_2026-12-21.md)) is in. |
 
 The site remains experimental, and the human-validation gate (§1.1) is open. No
 figure resting on model labels is validated.
@@ -52,7 +54,10 @@ agreement between the lexicon and a model is triangulation, not human validation
 Keep the numbered Python pipeline, plain artefact files, static SvelteKit hosting
 and lazy evidence loading. No backend, accounts, orchestration framework or model
 registry is currently justified. Open weights on university hardware are the
-chosen inference path because weights and runtime can be recorded and pinned.
+chosen inference path because weights and runtime can be recorded and pinned. The
+Mistral run departs from this: it is hosted, with no pinned revision. FM made it
+the site's default on 22 December 2026; whether hosted runs become an accepted
+path, or stay one exception, is still to be decided.
 
 ### Decisions from the preliminary Qwen review (10 September 2026)
 
@@ -255,7 +260,8 @@ R4 uses prompt v3 and model schema 3.1 without self-reported confidence. R1's
 future schema 4 needs a separately reviewed prompt revision. Preserve historical
 schemas and prompt archives; never silently relabel old runs.
 
-**The two instruments.** The published instrument is Qwen3.8-27B at reasoning
+**The instruments.** Three are published (see the table at the top). The two on
+university hardware are Qwen3.8-27B and Gemma 4 31B IT. Qwen ran at reasoning
 effort `xhigh` on one H100, context 131,072 tokens, temperature 0; full speech
 text and output allowances are never trimmed. Gemma 4 31B IT, at the pinned
 revision `842da3794eaa0b77d5f08bae87a17459d91ff475`, is the second model,
@@ -388,7 +394,7 @@ Stable IDs are kept for code references; they are not separate planning files.
 | I1–I4, A1–A3 | Integrity metadata and contracts, separate candidate stores, identities and annotation machinery implemented. A4 and H1–H2 wait on the coders. |
 | U1–U10 | Evidence navigation, URL state, basket, result profiles, page metadata, contents and word budgets implemented; maintain browser coverage. |
 | M1–M5 | Shared boundaries, payload measurements, build-graph, cache and export repairs and lexicon-edit instructions implemented; further optimisation is evidence-driven. |
-| L1–L8 / C1–C7 | Local model machinery and the cluster safeguards exist. The Qwen preview is published, with the Gemma run as its second opinion; human validation is pending. Historical model runs are not current results. |
+| L1–L8 / C1–C7 | Local model machinery and the cluster safeguards exist. The Mistral, Gemma and Qwen previews are published side by side; human validation is pending. Historical model runs are not current results. |
 | R3–R7, R9, R11, R14 | Provenance, confidence removal, fullscreen, published referents, term-only lexicon, scope control, aggression phrase and navigation implemented. |
 | R8 | Computed first stage exists; model-dependent interpretation remains gated. |
 | R1, R2, R10, R12, R13, R15 | Prepared or awaiting evidence or author decisions, detailed below. |

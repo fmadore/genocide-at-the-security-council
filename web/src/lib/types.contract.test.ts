@@ -135,7 +135,7 @@ function compile(text: string) {
  * file the contract samples. An artefact the contract tracks that no typed
  * accessor fetches fails below rather than going unchecked.
  */
-const FETCHERS = new Set(['at', 'json']);
+const FETCHERS = new Set(['at', 'json', 'ofRun']);
 
 interface Accessor {
 	/** The type argument, as written. */
@@ -147,7 +147,14 @@ interface Accessor {
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function pathOf(node: ts.Expression | undefined): Omit<Accessor, 'type'> | undefined {
+function pathOf(
+	node: ts.Expression | undefined,
+	fetcher: string
+): Omit<Accessor, 'type'> | undefined {
+	// `ofRun` is given a bare name, and builds the path of the run asked for.
+	if (fetcher === 'ofRun' && node && ts.isStringLiteral(node)) {
+		return { literal: true, path: new RegExp(`^usage/${escape(node.text)}\\.json$`) };
+	}
 	if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) {
 		return { literal: true, path: new RegExp(`^${escape(node.text)}$`) };
 	}
@@ -169,7 +176,7 @@ function accessors(text: string): Accessor[] {
 			node.typeArguments?.length === 1
 		) {
 			const [argument] = node.typeArguments;
-			const path = pathOf(node.arguments[0]);
+			const path = pathOf(node.arguments[0], node.expression.text);
 			if (path && ts.isTypeReferenceNode(argument!) && ts.isIdentifier(argument.typeName)) {
 				found.push({ type: argument.typeName.text, ...path });
 			}

@@ -17,7 +17,8 @@
 		densest as densestYear,
 		finalYear,
 		loudest as loudestYear,
-		overviewTotals
+		overviewTotals,
+		decadeShare
 	} from '#lib/overview.js';
 	import { PAGE_METADATA, STRUCTURED_DATA_JSON } from '#lib/seo.js';
 	import { axisX, axisY, colours, grid, textStyle, tooltip } from '#lib/theme.js';
@@ -102,6 +103,11 @@
 	const densest = $derived(densestYear(years, genocide));
 	const loudest = $derived(loudestYear(years, genocide));
 	const index1994 = $derived(years.indexOf(1994));
+
+	/* The two decades the trend is read between, each with and without the
+	   presidency's procedural turns. */
+	const nineties = $derived(decadeShare(data.series, headline, 1990));
+	const twenties = $derived(decadeShare(data.series, headline, 2020));
 
 	const rateInference = $derived(data.breaks.inference.series[headline]?.speech_rate ?? null);
 
@@ -365,18 +371,33 @@
 	<Contents figures={FIGURES} />
 
 	<section class="finding side-head">
-		<h2>Counts and speech volume</h2>
-		<p>
-			The records contain {count(Math.max(...(genocide.occurrences ?? [])))} occurrences in {loudest},
-			compared with {count(genocide.occurrences?.[index1994] ?? 0)} in 1994. Annual speech numbers also
-			changed: {years[final.complete]}, the last year the record covers whole, has {decimal(
-				corpus.speeches[final.complete]! / corpus.speeches[0]!
-			)} times the first year's total.{#if final.partial !== null && final.ends}
-				The record ends on {isoDate(final.ends)}, so {years[final.partial]} is a part-year: its counts
-				are drawn as an outline and are not comparable with a full year's; its share of speeches is.{/if}
-			Compare counts with the share of speeches using the term to distinguish repeated mentions from wider
-			use across speeches.
-		</p>
+		<h2 id="counts-and-speech-volume">Counts and speech volume</h2>
+		<div>
+			<p>
+				The records contain {count(Math.max(...(genocide.occurrences ?? [])))} occurrences in {loudest},
+				compared with {count(genocide.occurrences?.[index1994] ?? 0)} in 1994. Annual speech numbers also
+				changed: {years[final.complete]}, the last year the record covers whole, has {decimal(
+					corpus.speeches[final.complete]! / corpus.speeches[0]!
+				)} times the first year's total. {#if final.partial !== null && final.ends}The record ends
+					on {isoDate(final.ends)}, so {years[final.partial]} is a part-year: its counts are drawn as
+					an outline and are not comparable with a full year's; its share of speeches is.{/if}
+				Compare counts with the share of speeches using the term to distinguish repeated mentions from
+				wider use across speeches.
+			</p>
+			{#if nineties && twenties}
+				<p>
+					Whether the word is more common than in the 1990s depends on which speeches are counted.
+					Over all speeches its share went from {percent(nineties.all)} to {percent(twenties.all)} in
+					the 2020s. Without the presidency's procedural turns, which fell from {percent(
+						nineties.procedural
+					)} to
+					{percent(twenties.procedural)} of the record, it went from {percent(nineties.substantive)} to
+					{percent(twenties.substantive)}. The second pair is the better comparison between decades.
+					<a href="{resolve('/chronology')}?unit=substantive_rate">See it by year</a>, or
+					<a href="{resolve('/methods')}#procedural-turns">read why</a>.
+				</p>
+			{/if}
+		</div>
 	</section>
 
 	<Figure
@@ -384,7 +405,7 @@
 		onfullscreenchange={() => contrastFigure?.resize()}
 		title={FIGURES[0]!.title}
 		question="Did the Council come to talk about genocide more, or only to talk more?"
-		source="04_series.py → series/annual.json, series/change_points.json"
+		source="04_series.py → series/annual.json"
 		download={{
 			name: ['unsc', 'occurrences-and-share'],
 			table: () =>
@@ -399,17 +420,13 @@
 				Bars count occurrences (left axis); the line shows the percentage of speeches using the term
 				(right axis). Select a year to read matching passages.
 			</p>
-			<p>
-				{#if rateInference?.accepted}The test identifies a split at {rateInference.label}; the later
-					share is {decimal(rateInference.ratio ?? 0)} times the earlier share.{:else}The test finds
-					insufficient evidence for a split into two rates.{/if}
-			</p>
 		{/snippet}
 		{#snippet caveat()}
 			<p>
-				A speech counts once in the share, however often it repeats the word. A statistical split
-				does not identify a historical cause.
-				<a href="{resolve('/methods')}#change-points">How the test works</a>.
+				A speech counts once in the share, however often it repeats the word.
+				{#if nineties && twenties}Procedural turns by the presidency make up less of the record than
+					they did, which changes the trend: see
+					<a href="#counts-and-speech-volume">the two shares</a>.{/if}
 			</p>
 		{/snippet}
 		<Chart
@@ -449,6 +466,7 @@
 				earlier share.{:else}The test for <em>{measureLabel(headline)}</em> does not support a split into
 				two rates.{/if} This comparison summarises two periods. It neither dates a historical turning
 			point nor explains why usage changed.
+			<a href="{resolve('/methods')}#change-points">How the test works</a>.
 		</p>
 	</section>
 

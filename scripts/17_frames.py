@@ -102,8 +102,7 @@ BLOCK_YEARS = 8
 
 STORE = model_runs.STORE
 RUNS = model_runs.RUNS
-CURRENT_RUN = model_runs.CURRENT_RUN
-COMPARISON_RUN = model_runs.COMPARISON_RUN
+PUBLISHED_RUNS = model_runs.PUBLISHED_RUNS
 
 #: The model fields a frame is crossed against. `speaker_position` is
 #: single-label and `function` is pipe-joined, as `lib.usage_comparison`
@@ -221,9 +220,6 @@ def change_block(
 
 
 # --- Triangulation against the committed model runs ---------------------------
-
-
-named_run = model_runs.pointer
 
 
 def model_rows(run_id: str) -> list[dict[str, object]]:
@@ -386,7 +382,7 @@ def build_note(payload: dict, lexicon_version: str) -> str:
                 "",
                 "## Against the model runs",
                 "",
-                "Both runs label every occurrence with a position and a function; the frames were",
+                "Each run labels every occurrence with a position and a function; the frames were",
                 "read off the text with no model involved. Where the two agree, a construction",
                 "and a label are two instruments finding the same thing. Where they do not, the",
                 "cell is a question — and the review's largest disagreement, the",
@@ -488,12 +484,8 @@ def run(width: int, trials: int, seed: int, alpha: float, use_model: bool) -> No
     )
 
     console.step("Crossing the frames with the committed model runs")
-    run_ids = (
-        [named_run(CURRENT_RUN), *model_runs.pointers(COMPARISON_RUN)]
-        if use_model
-        else []
-    )
-    loaded = [(run_id, model_rows(run_id)) for run_id in run_ids if run_id]
+    run_ids = model_runs.published() if use_model else []
+    loaded = [(run_id, model_rows(run_id)) for run_id in run_ids]
     for run_id, rows in loaded:
         if not rows:
             console.warn(f"{run_id} has no rows; it is left out of the triangulation")
@@ -591,7 +583,7 @@ def run(width: int, trials: int, seed: int, alpha: float, use_model: bool) -> No
     meta = artifacts.provenance(
         ROOT,
         "17_frames.py",
-        inputs=[SPEECHES_FLAGGED, CURRENT_RUN, COMPARISON_RUN,
+        inputs=[SPEECHES_FLAGGED, PUBLISHED_RUNS,
                 *(path for name, _ in loaded for path in model_runs.files(RUNS / name))],
         configs=[LEXICON, REFERENTS,
                  MODEL_ANNOTATIONS / TERM / "PROMPT.md",

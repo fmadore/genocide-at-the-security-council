@@ -13,6 +13,8 @@ import numpy as np
 import pandas as pd
 
 from . import console, lexicon, scopes, series
+from .series import MIN_SPEECHES_PER_MONTH as MIN_SPEECHES_PER_MONTH
+from .series import MIN_SPEECHES_PER_PERIOD as MIN_SPEECHES_PER_PERIOD
 
 #: Measures the change-point pass and the breakdowns run on, as (kind, name).
 #: One, since lexicon v5 retired the sets: `atrocity_core` used to be dated
@@ -24,33 +26,6 @@ from . import console, lexicon, scopes, series
 #:
 #: All headline tests use the full word-family count, matching the concordance.
 TRACKED = [("terms", "genocide")]
-
-#: Speeches a month must hold before its rates are published.
-#:
-#: Derived, not declared: at the corpus prevalence of about 2.5%, observing no
-#: term-bearing speech in n tries only puts a 95% ceiling below that prevalence
-#: once n reaches about 119 (`series.informative_zero_minimum`). Below it, an
-#: empty month means "the Council barely sat" rather than "the Council was
-#: quiet" — and on a heatmap the two are the same white square. `build_monthly`
-#: recomputes the requirement against the corpus it loads and says so if 125
-#: stops meeting it. It is the same number `lib.actors` declares for a
-#: speaker's slice, by the same argument applied to a different denominator,
-#: and not by inheritance.
-MIN_SPEECHES_PER_MONTH = 125
-
-#: The same minimum, for a year, a quarter and a cell of a breakdown.
-#:
-#: Until November 2026 only the monthly grid withheld anything, on the grounds
-#: that "a year and a quarter always hold thousands of speeches". That was true
-#: of the 1992-2023 corpus this step was written for and stopped being true
-#: when the record was extended to 1946: 1959 holds 86 speeches in four
-#: meetings, 39 quarters hold fewer than 125 and three fewer than 30, and a
-#: split by speaker group has cells of one speech. Their rates were published
-#: and drawn like any other — `icj` peaked at 25.7% on 9 of 35 speeches, and
-#: one non-state speech in 1993 set a chart's axis to 100%. One rule now, at
-#: every grain: the counts are always written, and a rate needs the
-#: denominator at which a zero would mean something.
-MIN_SPEECHES_PER_PERIOD = MIN_SPEECHES_PER_MONTH
 
 #: Dropped in the second reading of the calendar figure. The corpus's two
 #: largest years for this vocabulary: if a calendar pattern is really the Rwanda
@@ -117,7 +92,7 @@ def build_series(
     lex: lexicon.Lexicon,
     freq: str,
     *,
-    index: list[str] | None = None,
+    index: list[str] | list[int] | None = None,
     minimum: int | None = None,
 ) -> tuple[dict, dict[str, dict[str, pd.DataFrame]]]:
     """Compute every measure at one frequency.
@@ -194,9 +169,13 @@ def build_series(
                 **attributes,
                 "speeches": frame["speeches"].tolist(),
                 "speech_rate": series.rates(frame["speech_rate"], 6),
-                "speech_rate_low": series.rates(frame["speech_rate_low"], 6),
-                "speech_rate_high": series.rates(frame["speech_rate_high"], 6),
             }
+            if freq != "month":
+                # The calendar draws shades, not bands, so no view reads a month's.
+                block[name] |= {  # type: ignore[operator]
+                    "speech_rate_low": series.rates(frame["speech_rate_low"], 6),
+                    "speech_rate_high": series.rates(frame["speech_rate_high"], 6),
+                }
             if name in clustered:
                 low, high = clustered[name]
                 if minimum is not None:
@@ -219,8 +198,32 @@ def build_series(
 
 
 #: The splits the rate change is decomposed along, and the measure decomposed.
-DECOMPOSED = ("agenda_item_manual", "speaker_group")
+#: The agenda is coded twice, because the answer depends on it: most of a
+#: decade's detailed items do not exist in the decade before, and the method
+#: counts those as composition whole. The seven broad areas last throughout.
+DECOMPOSED = ("agenda_item1", "agenda_item_manual", "speaker_group")
 DECOMPOSED_TERM = "genocide"
+
+#: The two populations a share of speeches can be taken over, the default first.
+SUBSTANTIVE = "substantive"
+POPULATIONS = (
+    (
+        SUBSTANTIVE,
+        "Without procedural turns",
+        "Every speech the source does not mark as procedural, such as a President "
+        "giving the floor. The procedural share of the record falls over time, so "
+        "this is the one to compare decades on.",
+    ),
+    ("all", "All turns", "Every turn in the record, procedural ones included."),
+)
+
+
+def populations(speeches: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """The rows each of :data:`POPULATIONS` holds."""
+    return {
+        SUBSTANTIVE: speeches.loc[~speeches["source_procedural"].astype(bool)],
+        "all": speeches,
+    }
 
 
 def build_decomposition(speeches: pd.DataFrame) -> dict[str, object]:
@@ -228,16 +231,24 @@ def build_decomposition(speeches: pd.DataFrame) -> dict[str, object]:
 
     Is the word rising because the Council spends more of its time on the
     situations it is used about, or because it is used more within them? One
-    Kitagawa decomposition per split: by agenda item, which separates agenda
-    composition from use, and by speaker group, which separates who holds the
-    floor from how they speak (docs/ROADMAP.md, RV18).
+    Kitagawa decomposition per split: by agenda, coded broadly and in detail,
+    which separates agenda composition from use, and by speaker group, which
+    separates who holds the floor from how they speak (docs/ROADMAP.md, RV18).
+    Each is taken over both populations.
     """
-    decades = (speeches["year"] // 10 * 10).astype(int)
     has_column = series.columns_for("terms", DECOMPOSED_TERM)[0]
-    splits = {}
-    for column in DECOMPOSED:
-        rows = series.rate_decomposition(speeches, decades, has_column, column)
-        splits[column] = [{**row, "group_column": column} for row in rows]
+    splits: dict[str, dict[str, object]] = {}
+    held = {}
+    for name, rows in populations(speeches).items():
+        held[name] = len(rows)
+        decades = (rows["year"] // 10 * 10).astype(int)
+        splits[name] = {
+            column: [
+                {**row, "group_column": column}
+                for row in series.rate_decomposition(rows, decades, has_column, column)
+            ]
+            for column in DECOMPOSED
+        }
     return {
         "term": DECOMPOSED_TERM,
         "unit": "speech_rate",
@@ -246,9 +257,48 @@ def build_decomposition(speeches: pd.DataFrame) -> dict[str, object]:
             "Kitagawa (1955) two-factor decomposition of the change in the share of "
             "speeches carrying the term between consecutive decades: composition "
             "(the groups' shares of speeches) plus within (the rate inside each "
-            "group). A group present in one decade only contributes composition."
+            "group). A group present in one decade only contributes composition; "
+            "`common` is the share of each decade's speeches in groups both hold. "
+            f"Intervals resample whole meetings, {series.CLUSTER_RESAMPLES} times."
         ),
+        "populations": [
+            {"id": key, "label": label, "definition": definition, "speeches": held[key]}
+            for key, label, definition in POPULATIONS
+        ],
         "splits": splits,
+    }
+
+
+def build_substantive(
+    speeches: pd.DataFrame, lex: lexicon.Lexicon, minimum: int
+) -> dict[str, object]:
+    """The annual shares again, over speeches that are not procedural turns.
+
+    Written beside the all-turns series rather than instead of it: that one is
+    what the site has always published and divides by the whole record.
+    """
+    rows = populations(speeches)[SUBSTANTIVE]
+    years = sorted(int(year) for year in speeches["year"].unique())
+    payload, _ = build_series(rows, lex, "year", index=years, minimum=minimum)
+    key, label, definition = POPULATIONS[0]
+    kept = (
+        "speeches",
+        "speech_rate",
+        "speech_rate_low",
+        "speech_rate_high",
+        "speech_rate_cluster_low",
+        "speech_rate_cluster_high",
+    )
+    return {
+        "id": key,
+        "label": label,
+        "definition": definition,
+        "speeches": payload["corpus"]["speeches"],
+        "sufficient": payload["sufficient"],
+        "terms": {
+            name: {field: block[field] for field in kept}
+            for name, block in payload["terms"].items()
+        },
     }
 
 
@@ -660,6 +710,30 @@ def build_change_points(
         )
         inferred.setdefault(name, {})[measure] = result
 
+    # The headline test again without procedural turns. A sensitivity check on
+    # the same question, not a third planned test, so it has the same threshold.
+    sensitivity: dict[str, object] = {}
+    if speeches is not None:
+        rows = populations(speeches)[SUBSTANTIVE]
+        has_column = series.columns_for("terms", "genocide")[0]
+        blocks = series.meeting_blocks(rows, series.period(rows, "year"), has_column, None)
+        blocks["period"] = blocks["period"].map(position)
+        totals = blocks.groupby("period")[["count", "exposure"]].sum().reindex(
+            range(len(periods)), fill_value=0
+        )
+        if (totals["exposure"] > 0).all():
+            sensitivity[SUBSTANTIVE] = series.rate_change_point(
+                totals["count"].to_numpy(),
+                totals["exposure"].to_numpy(),
+                periods,
+                family="binomial",
+                min_size=min_size,
+                trials=trials,
+                alpha=adjusted_alpha,
+                seed=seed,
+                blocks=blocks,
+            )
+
     clustered = speeches is not None
     out["inference"] = {
         "method": (
@@ -692,11 +766,13 @@ def build_change_points(
                 else "Each year is treated as independent of the last and the way speeches "
                 "cluster into meetings is not modelled. "
             )
-            + "The intervals assume the split fell where the search put it. Read the size "
+            + "The intervals allow for speeches sharing a meeting and assume the split "
+            "fell where the search put it. Read the size "
             "of the change alongside the plotted series and the concordance evidence, and "
             "do not read the date as a cause."
         ),
         "series": inferred,
+        "sensitivity": sensitivity,
     }
 
     return out

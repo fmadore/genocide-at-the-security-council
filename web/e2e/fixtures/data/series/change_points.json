@@ -42,8 +42,31 @@
 					"after_ci95": [0.0745, 0.2463],
 					"ratio": 1.4,
 					"counts": [1, 7],
-					"exposure": [10, 50]
+					"exposure": [10, 50],
+					"design_effect": [1.2, 1.8]
 				}
+			}
+		},
+		"sensitivity": {
+			"substantive": {
+				"index": 1,
+				"label": "1994",
+				"family": "binomial",
+				"gain": 1.84,
+				"null": "meeting_block_permutation",
+				"blocks": 9,
+				"p_value": 0.31,
+				"p_value_independent": 0.12,
+				"alpha": 0.025,
+				"accepted": false,
+				"before": 0.125,
+				"before_ci95": [0.0224, 0.4709],
+				"after": 0.175,
+				"after_ci95": [0.0875, 0.3195],
+				"ratio": 1.4,
+				"counts": [1, 7],
+				"exposure": [8, 40],
+				"design_effect": [1.2, 1.8]
 			}
 		}
 	}

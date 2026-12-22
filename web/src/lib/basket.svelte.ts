@@ -33,7 +33,7 @@ import {
 	serializeBasket,
 	setNote
 } from './basket';
-import type { Basket, BasketChange, BasketItem } from './basket';
+import type { Basket, BasketChange, BasketItem, BasketRef } from './basket';
 
 /**
  * Storage that never throws.
@@ -169,20 +169,20 @@ class BasketStore {
 		return this.#basket;
 	}
 
-	has(id: string): boolean {
-		return holds(this.#basket, id);
+	has(ref: BasketRef): boolean {
+		return holds(this.#basket, ref);
 	}
 
 	add(item: BasketItem): boolean {
 		return this.#apply((basket) => addItem(basket, item));
 	}
 
-	remove(id: string): void {
-		this.#apply((basket) => removeItem(basket, id));
+	remove(ref: BasketRef): void {
+		this.#apply((basket) => removeItem(basket, ref));
 	}
 
-	note(id: string, note: string): boolean {
-		return this.#apply((basket) => setNote(basket, id, note));
+	note(ref: BasketRef, note: string): boolean {
+		return this.#apply((basket) => setNote(basket, ref, note));
 	}
 
 	clear(): void {

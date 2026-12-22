@@ -30,9 +30,10 @@ const fixture: ScopeIndex = {
 		},
 		{ id: 'debate', label: 'The debate', definition: 'whole meetings', speeches: 30, meetings: 4 }
 	],
+	minimum_speeches: 10,
 	years: [
-		{ year: 1994, held: 20, scopes: { word: 6, vocabulary: 9, debate: 18 } },
-		{ year: 1995, held: 20, scopes: { word: 2, vocabulary: 3, debate: 12 } }
+		{ year: 1994, held: 20, sufficient: true, scopes: { word: 6, vocabulary: 9, debate: 18 } },
+		{ year: 1995, held: 20, sufficient: true, scopes: { word: 2, vocabulary: 3, debate: 12 } }
 	],
 	delegations: [
 		{ country_org: 'Chad', held: 4, scopes: { word: 3, vocabulary: 3, debate: 4 } },
@@ -114,6 +115,16 @@ describe('what a view draws once it has a scope', () => {
 			'Chad'
 		);
 	});
+});
+
+it('withholds the share of a year that says it holds too few speeches', () => {
+	const year = { held: 4, scopes: { word: 1, vocabulary: 1, debate: 2 } };
+	expect(reading({ ...year, sufficient: false }, 'word')).toEqual({
+		speeches: 1,
+		held: 4,
+		share: null
+	});
+	expect(reading({ ...year, sufficient: true }, 'word').share).toBe(0.25);
 });
 
 describe('membership inside one meeting record', () => {

@@ -74,7 +74,7 @@ test('the filtered CSV records a referent filter with the others', async ({ page
 	// carries the status of the run that made it.
 	expect(csv).toContain(
 		'# status: labels from an unvalidated model run awaiting human checking ' +
-			'(run 2026-09-01-luna-v1: all 12 occurrences annotated)'
+			'(Alder 1, run 2026-09-01-alder-v1: all 12 occurrences annotated)'
 	);
 });
 

@@ -63,21 +63,27 @@ references:
         given-names: Tomoyuki
       - family-names: Ito
         given-names: Hiroto
-  # The models. Each is pinned to an immutable Hugging Face revision, given as
-  # `commit`. The published annotation run records its revision in
-  # model_annotations/genocide/runs/2026-11-03-qwen-131k/manifest.json; the
-  # comparison model's revision is its profile in scripts/cluster/env.sh; the
-  # embedding model's is in config/embedding_models.yml.
+  # The models. The open-weights ones are pinned to an immutable Hugging Face
+  # revision, given as `commit`: Qwen's is in the manifest of its run, Gemma's in
+  # its profile in scripts/cluster/env.sh, the embedding model's in
+  # config/embedding_models.yml. Mistral 5 Flash is hosted and pins no revision.
+  # The annotation runs are listed in
+  # model_annotations/genocide/published_runs.txt; none is the reference.
+  - type: software
+    title: "Mistral 5 Flash"
+    notes: "Hosted language model (mistral-5-0-flash, through the Mistral Batch API). Model annotation layer, run 2026-12-18-mistral5-flash, prompt v3; the run the site opens on since 22 December 2026. The service pins no revision and the run sampled at temperature 1.0, so it cannot be repeated exactly."
+    authors:
+      - name: "Mistral AI"
   - type: software
     title: "Qwen3.8-27B"
-    notes: "Open-weights language model. The published instrument of the model annotation layer (run 2026-11-03-qwen-131k, prompt v3)."
+    notes: "Open-weights language model. Model annotation layer, run 2026-11-03-qwen-131k, prompt v3."
     repository: "https://huggingface.co/Qwen/Qwen3.8-27B"
     commit: "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0"
     authors:
       - name: "Qwen"
   - type: software
     title: "Gemma 4 31B IT"
-    notes: "Open-weights language model (google/gemma-4-31B-it). The comparison instrument of the model annotation layer (run 2026-11-03-gemma4, prompt v3), published as a second opinion beside the Qwen run since 11 October 2026; it leaves out seven documented speeches."
+    notes: "Open-weights language model (google/gemma-4-31B-it). Model annotation layer, run 2026-11-03-gemma4, prompt v3; it leaves out seven documented speeches."
     repository: "https://huggingface.co/google/gemma-4-31B-it"
     commit: "842da3794eaa0b77d5f08bae87a17459d91ff475"
     authors:

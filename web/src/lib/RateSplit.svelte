@@ -10,6 +10,7 @@
 	 * Drawn with the palette's literal colours so the exported SVG is the one on
 	 * screen in either theme.
 	 */
+	import { decimal } from '#lib/format.js';
 	import { colours, FONT } from '#lib/theme.js';
 	import {
 		annualPoints,
@@ -47,6 +48,9 @@
 	export function svg(): SVGSVGElement | null {
 		return steps.length ? element : null;
 	}
+
+	/** The same test of the share of speeches, without the presidency's procedural turns. */
+	const without = $derived(breaks.inference.sensitivity.substantive);
 
 	const p = $derived($colours);
 
@@ -229,6 +233,14 @@
 					{/if}
 				</li>
 			{/each}
+			{#if without?.ratio}
+				<li>
+					<span class="unit">Without procedural turns.</span>
+					The best split of the share of speeches is in {without.label}, where it becomes {decimal(
+						without.ratio
+					)} times as high{without.accepted ? '' : ', which does not clear the threshold'}.
+				</li>
+			{/if}
 		</ul>
 		<p class="warning">
 			Steps are the two rates, bands their 95% intervals, dots each year's own rate. A best split

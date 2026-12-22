@@ -62,5 +62,22 @@
 			"tier": "core",
 			"register": "core"
 		}
+	},
+	"substantive": {
+		"id": "substantive",
+		"label": "Substantive turns",
+		"definition": "Fixture: speeches other than the turns by which the presidency runs the meeting.",
+		"speeches": [8, 16, 24],
+		"sufficient": [false, true, true],
+		"terms": {
+			"genocide": {
+				"speeches": [1, 4, 3],
+				"speech_rate": [null, 0.25, 0.125],
+				"speech_rate_low": [null, 0.102, 0.0434],
+				"speech_rate_high": [null, 0.495, 0.31],
+				"speech_rate_cluster_low": [null, 0.06, 0.025],
+				"speech_rate_cluster_high": [null, 0.5, 0.35]
+			}
+		}
 	}
 }

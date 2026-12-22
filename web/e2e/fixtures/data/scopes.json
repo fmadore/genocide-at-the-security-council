@@ -40,7 +40,8 @@
 				"word": 80,
 				"vocabulary": 140,
 				"debate": 250
-			}
+			},
+			"sufficient": true
 		},
 		{
 			"year": 2015,
@@ -49,7 +50,8 @@
 				"word": 40,
 				"vocabulary": 70,
 				"debate": 150
-			}
+			},
+			"sufficient": true
 		}
 	],
 	"delegations": [
@@ -80,5 +82,6 @@
 				"debate": 150
 			}
 		}
-	]
+	],
+	"minimum_speeches": 10
 }

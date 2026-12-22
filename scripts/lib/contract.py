@@ -280,6 +280,17 @@ def _name(value: Any) -> str:
     return str(value)
 
 
+def copies(root: Path, relative: str) -> list[Path]:
+    """The other published runs' files of one artefact.
+
+    15 writes the default run's artefacts to `usage/` and every other run's to
+    `usage/runs/<run_id>/`, by the same code. The contract declares the shape
+    once and holds each of them to it.
+    """
+    folder, _, name = relative.partition("/")
+    return sorted(root.glob(f"usage/runs/*/{name}")) if folder == "usage" else []
+
+
 def payload_skeleton(root: Path) -> dict[str, Any]:
     """The skeleton of every tracked artefact under a built payload directory."""
     shapes: dict[str, Any] = {}
@@ -287,7 +298,11 @@ def payload_skeleton(root: Path) -> dict[str, Any]:
         path = root / relative
         if not path.exists():
             continue
-        shapes[relative] = skeleton(read_json(path))
+        # Over every run's copy, so a field only some models' runs carry — the
+        # GPU a self-hosted one records, say — is declared optional.
+        shapes[relative] = merge(
+            [skeleton(read_json(each)) for each in [path, *copies(root, relative)]]
+        )
     return shapes
 
 
@@ -341,8 +356,9 @@ def aggregates(root: Path) -> list[str]:
         path = root / relative
         if not path.exists():
             continue
-        document = read_json(path)
-        found.extend(f"{relative} {line}" for line in roll_ups(document))
+        for each in [path, *copies(root, relative)]:
+            name = each.relative_to(root).as_posix()
+            found.extend(f"{name} {line}" for line in roll_ups(read_json(each)))
     return found
 
 
@@ -360,6 +376,8 @@ def check(root: Path, promised: dict[str, Any]) -> tuple[list[str], list[str]]:
         if not path.exists():
             absent.append(relative)
             continue
-        found = skeleton(read_json(path))
-        problems.extend(f"{relative} {line}" for line in differences(expected, found))
+        for each in [path, *copies(root, relative)]:
+            name = each.relative_to(root).as_posix()
+            found = skeleton(read_json(each))
+            problems.extend(f"{name} {line}" for line in differences(expected, found))
     return problems, absent

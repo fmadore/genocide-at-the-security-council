@@ -24,7 +24,7 @@ import {
 	POSITION_COLUMNS,
 	USAGE_DEFAULTS,
 	USAGE_TERM,
-	comparisonApparatus,
+	consensusSummary,
 	contestedExportRows,
 	contestedList,
 	diffusionChronology,
@@ -36,20 +36,25 @@ import {
 	instrumentOccurrences,
 	instrumentReferents,
 	instrumentVersion,
-	isInstrumentDependent,
+	isModelDependent,
+	listOf,
 	matrixExportRows,
 	matrixPlan,
 	milestoneLabel,
 	milestoneRank,
 	orderReferents,
+	pairAgreements,
+	POSITION_BANDS,
 	readUsageState,
-	retestRows,
+	retestNotes,
+	runFile,
 	runStatus,
 	selectUsage,
 	positionExportRows,
 	positionLabel,
 	positionProfiles,
 	stepFocus,
+	unpublishedRun,
 	usageParams,
 	victimGroup
 } from './usage';
@@ -60,20 +65,25 @@ import type {
 	Usage,
 	UsageActor,
 	UsageAlternative,
+	UsageComparisonField,
 	UsageDiffusion,
 	UsageDiffusionEvent,
 	UsageMatrixCell,
 	UsageMilestone,
 	UsageOccurrence,
+	UsagePair,
 	UsageReferent,
-	UsagePositionRow
+	UsagePositionRow,
+	UsageRun
 } from './types';
 
 const meta = { script: '15_usage.py', generated: '2026-09-01T00:00:00Z' };
 
 const model: Usage['model'] = {
-	id: 'chatgpt-5.6-luna-2026-08-01',
-	run_id: '2026-09-01-luna-v1',
+	id: 'alder-1-0',
+	label: 'Alder 1',
+	hosted: true,
+	run_id: 'run-alder',
 	run_date: '2026-09-01',
 	prompt_version: '1',
 	referents_version: '1',
@@ -98,40 +108,38 @@ const gold: Usage['gold'] = {
 	frames: [],
 	human_agreement: [],
 	human_function: { n: 0, jaccard: null, alpha_masi: null, labels: [] },
-	model_vs_human: [],
-	model_vs_human_comparison: [],
+	model_scores: [],
 	state: 'not_started'
 };
 
-/** The block every build without a second opinion carries: the ordinary state. */
-const noComparison: Usage['comparison'] = {
-	state: 'none',
-	run_id: '',
-	model: '',
-	run_date: '',
-	reasoning_effort: '',
-	prompt_sha256: '',
-	occurrences_annotated: 0,
-	overlap: 0,
+const run = (run_id: string, label: string, extra: Partial<UsageRun> = {}): UsageRun => ({
+	run_id,
+	model: label.toLowerCase(),
+	label,
+	default: false,
+	path: `runs/${run_id}/`,
+	hosted: false,
+	run_date: '2026-09-01',
+	reasoning_effort: 'high',
+	occurrences_annotated: 6092,
 	evidence_invalid: 0,
 	abstention: { verdict_uncertain: 0, referent_unclear: 0, position_unclear: 0 },
-	fields: [],
-	referents: [],
-	function_jaccard: null,
-	function_alpha_masi: null,
-	function_labels: [],
-	function_contested: 0,
-	contested_any: 0
-};
+	eligible: 6000,
+	...extra
+});
 
-/** One compared field, with the three statistics 15 now writes beside kappa. */
+const ALDER = run('run-alder', 'Alder 1', { default: true, path: '', hosted: true });
+const BIRCH = run('run-birch', 'Birch 2');
+const CEDAR = run('run-cedar', 'Cedar 3');
+
+/** One compared field, with the three statistics 15 writes beside kappa. */
 const field = (
 	name: string,
 	observed: number,
 	kappa: number | null,
 	contested: number,
-	extra: Partial<Usage['comparison']['fields'][number]> = {}
-): Usage['comparison']['fields'][number] => ({
+	extra: Partial<UsageComparisonField> = {}
+): UsageComparisonField => ({
 	field: name,
 	n: 5800,
 	observed,
@@ -143,31 +151,87 @@ const field = (
 	...extra
 });
 
-/** A second model over the same occurrences, agreeing on some of them. */
-const comparison = (overrides: Partial<Usage['comparison']> = {}): Usage['comparison'] => ({
-	...noComparison,
-	state: 'computed',
-	run_id: '2026-09-06-gemini-v1',
-	model: 'gemini-3-pro-2026-07-15',
-	run_date: '2026-09-06',
-	reasoning_effort: 'medium',
-	// The same prompt, byte for byte: a comparison of other instructions is an
-	// answer to another question, and 15 refuses to publish one.
-	prompt_sha256: model.prompt_sha256,
-	occurrences_annotated: 6000,
+const pair = (left: UsageRun, right: UsageRun, extra: Partial<UsagePair> = {}): UsagePair => ({
+	left_run_id: left.run_id,
+	right_run_id: right.run_id,
 	overlap: 5800,
-	evidence_invalid: 4,
-	abstention: { verdict_uncertain: 3, referent_unclear: 11, position_unclear: 7 },
-	fields: [
-		field('verdict', 0.99, null, 58),
-		field('quotation', 0.94, 0.81, 348),
-		field('speaker_position', 0.86, 0.74, 812),
-		field('referent', 0.91, 0.88, 522)
-	],
-	function_jaccard: 0.72,
-	function_contested: 1204,
 	contested_any: 1800,
-	...overrides
+	fields: [field('verdict', 0.99, null, 58), field('speaker_position', 0.86, 0.74, 812)],
+	function_jaccard: 0.72,
+	function_alpha_masi: 0.61,
+	function_contested: 1204,
+	function_labels: [
+		{ label: 'accountability', left: 10, right: 12, observed: 0.9, kappa: 0.78 },
+		{ label: 'commemoration', left: 4, right: 4, observed: 1, kappa: null }
+	],
+	referents: [{ referent: 'rwanda_1994', left: 120, right: 121, both: 114, f1: 0.945 }],
+	...extra
+});
+
+const alone: Pick<Usage, 'runs' | 'agreement' | 'contested'> = {
+	runs: [ALDER],
+	contested: { compared: 0, any: 0, fields: {} },
+	agreement: {
+		state: 'none',
+		pairs: [],
+		consensus: {
+			state: 'none',
+			run_ids: [],
+			overlap: 0,
+			unanimous_all: 0,
+			contested_any: 0,
+			fields: [],
+			function_unanimous: 0,
+			function_unanimous_share: null
+		},
+		retest: []
+	}
+};
+
+/** Three models over the same occurrences, the ordinary state of a release. */
+const three = (
+	pairs: UsagePair[] = [pair(ALDER, BIRCH), pair(ALDER, CEDAR), pair(BIRCH, CEDAR)]
+): typeof alone => ({
+	runs: [ALDER, BIRCH, CEDAR],
+	contested: { compared: 5800, any: 2100, fields: { referent: 700 } },
+	agreement: {
+		state: 'computed',
+		pairs,
+		consensus: {
+			state: 'computed',
+			run_ids: [ALDER, BIRCH, CEDAR].map((entry) => entry.run_id),
+			overlap: 5600,
+			unanimous_all: 2800,
+			contested_any: 2800,
+			fields: [
+				{
+					field: 'referent',
+					n: 5600,
+					unanimous: 4200,
+					unanimous_share: 0.75,
+					majority: 1300,
+					majority_share: 1300 / 5600,
+					no_majority: 100,
+					no_majority_share: 100 / 5600
+				}
+			],
+			function_unanimous: 4000,
+			function_unanimous_share: 4000 / 5600
+		},
+		retest: [
+			{
+				run_id: BIRCH.run_id,
+				retest_run_id: 'run-birch-pilot',
+				asked_again: 63,
+				carried: 5170,
+				identical: 55,
+				minimum: 200,
+				sufficient: false,
+				fields: [],
+				function_jaccard: null
+			}
+		]
+	}
 });
 
 const positions = (partial: Partial<PositionCounts> = {}): PositionCounts => ({
@@ -237,10 +301,12 @@ const diffusion: UsageDiffusion = {
 	referents: [
 		{
 			id: 'convention',
+			exposed: 0,
 			events: [moment('1996-02-02', 'Alpha', 'mention', 'no_position', 'SC03600-01-001#1')]
 		},
 		{
 			id: 'rwanda_1994',
+			exposed: 0,
 			events: [
 				moment('1994-04-21', 'Alpha', 'mention', 'asserts', 'SC03368-01-005#1'),
 				moment('1994-04-21', 'Alpha', 'asserts', 'asserts', 'SC03368-01-005#1'),
@@ -279,6 +345,8 @@ const corpus = (overrides: Partial<Usage> = {}): Usage => ({
 		{
 			actor: 'Alpha',
 			eligible: 8,
+			speeches: 8,
+			rejecting_speeches: 0,
 			sufficient: true,
 			positions: positions({ asserts: 5, rejects: 2, unclear: 1 }),
 			share_rejects: 0.25,
@@ -289,6 +357,8 @@ const corpus = (overrides: Partial<Usage> = {}): Usage => ({
 		{
 			actor: 'Bravo',
 			eligible: 3,
+			speeches: 3,
+			rejecting_speeches: 0,
 			sufficient: false,
 			positions: positions({ asserts: 3 }),
 			share_rejects: null,
@@ -308,8 +378,7 @@ const corpus = (overrides: Partial<Usage> = {}): Usage => ({
 		cells: [],
 		by_actor: []
 	},
-	comparison: noComparison,
-	retest: [],
+	...alone,
 	gold,
 	...overrides
 });
@@ -348,20 +417,21 @@ describe('the speaker_position vocabulary', () => {
 
 describe('usage URL state', () => {
 	it('round-trips every analytical control', () => {
-		const data = corpus({ comparison: comparison() });
+		const data = corpus(three());
 		const wanted = state({
 			actor: 'Alpha',
 			referent: 'rwanda_1994',
 			unit: 'share',
 			sort: 'name',
 			columns: 'Bravo',
-			contested: true
+			contested: true,
+			run: 'run-cedar'
 		});
 		expect(readUsageState(usageParams(wanted), data)).toEqual(wanted);
 		expect(usageParams(wanted).get('contested')).toBe('1');
 	});
 
-	it('drops a contested filter on a build that has no second opinion', () => {
+	it('drops a contested filter on a build with one model', () => {
 		// The same rule a referent this artefact does not carry is dropped under:
 		// the control is not on the page, so the filter would narrow the list to
 		// nothing with nothing on screen saying why.
@@ -370,16 +440,12 @@ describe('usage URL state', () => {
 			contested: false
 		});
 		expect(
-			readUsageState(
-				new URLSearchParams('actor=Alpha&contested=1'),
-				corpus({ comparison: comparison() })
-			).contested
+			readUsageState(new URLSearchParams('actor=Alpha&contested=1'), corpus(three())).contested
 		).toBe(true);
 		// Only `1` turns it on, and only `true` is written back.
-		expect(
-			readUsageState(new URLSearchParams('contested=yes'), corpus({ comparison: comparison() }))
-				.contested
-		).toBe(false);
+		expect(readUsageState(new URLSearchParams('contested=yes'), corpus(three())).contested).toBe(
+			false
+		);
 		expect(usageParams(state({ contested: false })).toString()).toBe('');
 	});
 
@@ -400,6 +466,37 @@ describe('usage URL state', () => {
 		);
 		expect(read).toEqual(USAGE_DEFAULTS);
 		expect(usageParams(read).toString()).toBe('');
+	});
+});
+
+describe('whose labels are on screen', () => {
+	const data = corpus(three());
+	const read = (query: string) => readUsageState(new URLSearchParams(query), data).run;
+
+	it('writes the default as nothing, so an address follows the default when it changes', () => {
+		expect(read('')).toBe('');
+		expect(read('run=run-alder')).toBe('');
+		expect(usageParams(state({ run: '' })).has('run')).toBe(false);
+		expect(read('run=run-birch')).toBe('run-birch');
+		expect(usageParams(state({ run: 'run-birch' })).toString()).toBe('run=run-birch');
+	});
+
+	it('falls back to the default for a run that is not published, and can say so', () => {
+		expect(read('run=run-elm')).toBe('');
+		expect(unpublishedRun(new URLSearchParams('run=run-elm'), data.runs)).toBe('run-elm');
+		expect(unpublishedRun(new URLSearchParams('run=run-birch'), data.runs)).toBe('');
+		expect(unpublishedRun(new URLSearchParams(''), data.runs)).toBe('');
+	});
+
+	it('names the file a run’s figures come from', () => {
+		expect(runFile(data, 'usage')).toBe('usage/usage.json');
+		const birch = { ...data, model: { ...model, run_id: 'run-birch' } };
+		expect(runFile(birch, 'occurrences')).toBe('usage/runs/run-birch/occurrences.json');
+	});
+
+	it('lists any number of models as a sentence does', () => {
+		expect(listOf(['A'])).toBe('A');
+		expect(listOf(['A', 'B', 'C'])).toBe('A, B and C');
 	});
 });
 
@@ -763,6 +860,8 @@ describe('who rejects the word', () => {
 			{
 				actor: 'Alpha',
 				eligible: 8,
+				speeches: 8,
+				rejecting_speeches: 0,
 				sufficient: true,
 				positions: positions({ asserts: 5, rejects: 2, unclear: 1 }),
 				share_rejects: 0.25,
@@ -773,6 +872,8 @@ describe('who rejects the word', () => {
 			{
 				actor: 'Delta',
 				eligible: 10,
+				speeches: 10,
+				rejecting_speeches: 0,
 				sufficient: true,
 				positions: positions({ asserts: 5, rejects: 5 }),
 				share_rejects: 0.5,
@@ -783,6 +884,8 @@ describe('who rejects the word', () => {
 			{
 				actor: 'Bravo',
 				eligible: 3,
+				speeches: 3,
+				rejecting_speeches: 0,
 				sufficient: false,
 				positions: positions({ asserts: 3 }),
 				share_rejects: null,
@@ -799,7 +902,7 @@ describe('who rejects the word', () => {
 		// Under the minimum: its counts kept, no band, and not among the others.
 		expect(result.withheld.map((row) => row.actor)).toEqual(['Bravo']);
 		expect(result.withheld[0]!.total).toBe(3);
-		expect(result.withheld[0]).not.toHaveProperty('segments');
+		expect(result.withheld[0]).not.toHaveProperty('bands');
 		expect(result.minimum).toBe(4);
 	});
 
@@ -810,6 +913,8 @@ describe('who rejects the word', () => {
 					{
 						actor: 'Alpha',
 						eligible: 9,
+						speeches: 9,
+						rejecting_speeches: 0,
 						sufficient: true,
 						positions: positions({ asserts: 9 }),
 						share_rejects: null,
@@ -820,6 +925,8 @@ describe('who rejects the word', () => {
 					{
 						actor: 'Bravo',
 						eligible: 2,
+						speeches: 2,
+						rejecting_speeches: 0,
 						sufficient: false,
 						positions: positions({ rejects: 2 }),
 						share_rejects: 1,
@@ -836,19 +943,18 @@ describe('who rejects the word', () => {
 		expect(result.withheld.map((row) => row.actor)).toEqual(['Bravo']);
 	});
 
-	it('lays the bands out in one pass of cumulative bounds, zeros omitted', () => {
-		const result = positionProfiles(corpus());
-		const alpha = result.rows[0];
+	it('starts every bar with its rejections and leaves empty bands out', () => {
+		const [alpha] = positionProfiles(corpus()).rows;
 		expect(alpha!.total).toBe(8);
-		expect(alpha!.segments.map((segment) => segment.speaker_position)).toEqual([
-			'asserts',
-			'rejects',
-			'unclear'
+		expect(alpha!.bands).toEqual([
+			{ id: 'rejects', label: 'Rejects', count: 2 },
+			{ id: 'asserts', label: 'Asserts', count: 5 },
+			{ id: 'unclear', label: 'Unclear', count: 1 }
 		]);
-		expect(alpha!.segments[0]).toMatchObject({ count: 5, from: 0 });
-		expect(alpha!.segments[0]!.to).toBeCloseTo(62.5, 10);
-		expect(alpha!.segments[1]!.from).toBeCloseTo(62.5, 10);
-		expect(alpha!.segments[2]!.to).toBeCloseTo(100, 10);
+	});
+
+	it('puts every position in exactly one band', () => {
+		expect(POSITION_BANDS.flatMap((band) => band.positions).sort()).toEqual([...POSITIONS].sort());
 	});
 });
 
@@ -893,7 +999,29 @@ describe('the quotations behind a cell', () => {
 		evidence_quote: 'We warned that genocide could occur.',
 		evidence_valid: true,
 		contested: [],
-		alt: null,
+		alts: {},
+		...extra
+	});
+
+	const data = corpus({
+		...three(),
+		referents: [
+			referent('rwanda_1994'),
+			referent('bosnia', { label: 'Bosnia and Srebrenica' }),
+			referent('convention', { kind: 'meta' })
+		]
+	});
+	const drill = (
+		...args: Parameters<typeof drillDown> extends [unknown, ...infer Rest] ? Rest : never
+	) => drillDown(data, ...args).rows;
+
+	const reading = (extra: Partial<UsageAlternative> = {}): UsageAlternative => ({
+		verdict: 'true_positive',
+		quotation: 'not_quoted',
+		concrete_case: 'yes',
+		speaker_position: 'conditional',
+		function: 'accountability|warning_or_prevention',
+		referent: 'rwanda_1994',
 		...extra
 	});
 
@@ -909,11 +1037,11 @@ describe('the quotations behind a cell', () => {
 	];
 
 	it('shows nothing at all until something is selected', () => {
-		expect(drillDown([annotation('SC07000-01-001#1')], lines)).toEqual([]);
+		expect(drill([annotation('SC07000-01-001#1')], lines)).toEqual([]);
 	});
 
 	it('joins an annotation to the sentence it labels, on the line identifier alone', () => {
-		const rows = drillDown([annotation('SC07000-01-001#1')], lines, 'Rwanda', 'rwanda_1994');
+		const rows = drill([annotation('SC07000-01-001#1')], lines, 'Rwanda', 'rwanda_1994');
 		expect(rows).toHaveLength(1);
 		expect(rows[0]).toMatchObject({
 			country: 'Rwanda',
@@ -928,7 +1056,7 @@ describe('the quotations behind a cell', () => {
 	it('drops an annotation whose line is not in the concordance file', () => {
 		// The view's whole promise is that a label reads back to a sentence. An
 		// annotation with no line would be a row of labels under no quotation.
-		expect(drillDown([annotation('SC04011-01-003#2')], lines, 'Rwanda')).toEqual([]);
+		expect(drill([annotation('SC04011-01-003#2')], lines, 'Rwanda')).toEqual([]);
 	});
 
 	it('narrows on the speaker, on the referent, or on both', () => {
@@ -939,16 +1067,14 @@ describe('the quotations behind a cell', () => {
 				speaker_position: 'asserts'
 			})
 		];
-		expect(drillDown(all, lines, 'France').map((row) => row.id)).toEqual(['SC07481-01-007#1']);
-		expect(drillDown(all, lines, '', 'rwanda_1994').map((row) => row.id)).toEqual([
-			'SC07000-01-001#1'
-		]);
-		expect(drillDown(all, lines, 'France', 'rwanda_1994')).toEqual([]);
-		expect(drillDown(all, lines, '', 'bosnia')).toHaveLength(1);
+		expect(drill(all, lines, 'France').map((row) => row.id)).toEqual(['SC07481-01-007#1']);
+		expect(drill(all, lines, '', 'rwanda_1994').map((row) => row.id)).toEqual(['SC07000-01-001#1']);
+		expect(drill(all, lines, 'France', 'rwanda_1994')).toEqual([]);
+		expect(drill(all, lines, '', 'bosnia')).toHaveLength(1);
 	});
 
 	it('says when the model’s evidence span is not simply the sentence', () => {
-		const [same] = drillDown(
+		const [same] = drill(
 			[
 				annotation('SC07000-01-001#1', {
 					evidence_quote: '  we WARNED that genocide could occur. '
@@ -960,7 +1086,7 @@ describe('the quotations behind a cell', () => {
 		// Whitespace and case are not a difference worth printing the span twice for.
 		expect(same!.quoteDiffers).toBe(false);
 
-		const [narrower] = drillDown(
+		const [narrower] = drill(
 			[
 				annotation('SC07000-01-001#1', {
 					evidence_quote: 'warned that genocide could occur'
@@ -973,7 +1099,7 @@ describe('the quotations behind a cell', () => {
 	});
 
 	it('carries a link into the record and a link back into the concordance', () => {
-		const [row] = drillDown([annotation('SC07000-01-001#1')], lines, 'Rwanda');
+		const [row] = drill([annotation('SC07000-01-001#1')], lines, 'Rwanda');
 		expect(row!.reader.meeting).toBe('SC07000-01');
 		expect(row!.reader.query).toBe(
 			'term=genocide&speech=SC07000-01-001&occurrence=SC07000-01-001%231'
@@ -983,104 +1109,90 @@ describe('the quotations behind a cell', () => {
 		expect(row!.concordance.query).toBe('term=genocide&country=Rwanda&spv=S%2FPV.7000');
 	});
 
-	it('carries both readings of a contested occurrence, and none where the two agreed', () => {
-		const rows = drillDown(
+	it('carries every other reading of a contested occurrence, each under its model', () => {
+		const rows = drill(
 			[
 				annotation('SC07000-01-001#1', {
 					contested: ['referent', 'speaker_position'],
-					alt: {
-						verdict: 'true_positive',
-						quotation: 'not_quoted',
-						speaker_position: 'rejects',
-						function: 'warning_or_prevention|accountability',
-						referent: 'bosnia'
+					alts: {
+						'run-birch': reading({ speaker_position: 'rejects', referent: 'bosnia' }),
+						'run-cedar': reading({ speaker_position: 'rejects' })
 					}
 				}),
-				annotation('SC07481-01-007#1', { referent: 'rwanda_1994' })
+				annotation('SC07481-01-007#1')
 			],
 			lines,
 			'',
-			'rwanda_1994',
-			{ compared: true, referents: [referent('bosnia', { label: 'Bosnia and Srebrenica' })] }
+			'rwanda_1994'
 		);
-		// Listed in the artefact's own field order rather than the row's, so two
+		// In the compared fields' own order rather than the row's, so two
 		// occurrences contested on the same pair read the same way.
-		expect(rows[0]!.contested.map((entry) => entry.field)).toEqual([
-			'speaker_position',
-			'referent'
+		expect(rows[0]!.contested).toEqual([
+			{
+				field: 'speaker_position',
+				label: 'speaker position',
+				shown: 'Conditional',
+				readings: [
+					{ runId: 'run-birch', model: 'Birch 2', value: 'Rejects' },
+					{ runId: 'run-cedar', model: 'Cedar 3', value: 'Rejects' }
+				]
+			},
+			{
+				field: 'referent',
+				label: 'referent',
+				shown: 'rwanda_1994',
+				// Cedar read the case as the shown model did, so it is not listed; a
+				// referent is named from the controlled list, not printed as its id.
+				readings: [{ runId: 'run-birch', model: 'Birch 2', value: 'Bosnia and Srebrenica' }]
+			}
 		]);
-		expect(rows[0]!.contested[0]).toMatchObject({
-			label: 'speaker position',
-			published: 'Conditional',
-			second: 'Rejects'
-		});
-		// A referent is named from the controlled list, not printed as its id.
-		expect(rows[0]!.contested[1]!.second).toBe('Bosnia and Srebrenica');
 		expect(rows[1]!.contested).toEqual([]);
 	});
 
-	it('names a contested referent by its identifier when the list is not to hand', () => {
-		const [row] = drillDown(
+	it('names a contested referent in readable words when the list does not carry it', () => {
+		const [row] = drill(
 			[
 				annotation('SC07000-01-001#1', {
 					contested: ['referent'],
-					alt: {
-						verdict: 'true_positive',
-						quotation: 'not_quoted',
-						speaker_position: 'conditional',
-						function: 'warning_or_prevention|accountability',
-						referent: 'genocide_convention_law'
-					}
+					alts: { 'run-birch': reading({ referent: 'genocide_convention_law' }) }
 				})
 			],
 			lines,
-			'Rwanda',
-			'',
-			{ compared: true }
+			'Rwanda'
 		);
-		// Degraded to readable words rather than blank: the drill-down is fed two
-		// artefacts and the controlled list is in neither of them.
-		expect(row!.contested[0]!.second).toBe('genocide convention law');
+		expect(row!.contested[0]!.readings[0]!.value).toBe('genocide convention law');
 	});
 
-	it('narrows to the contested occurrences without a second enumeration of them', () => {
-		const all = [
-			annotation('SC07000-01-001#1'),
-			annotation('SC07481-01-007#1', {
-				referent: 'rwanda_1994',
-				contested: ['speaker_position'],
-				alt: {
-					verdict: 'true_positive',
-					quotation: 'not_quoted',
-					speaker_position: 'asserts',
-					function: 'warning_or_prevention|accountability',
-					referent: 'rwanda_1994'
-				}
-			})
-		];
-		// Nothing is marked on a build that says no second opinion was made, whatever
-		// the rows happen to carry: the claim would have nothing behind it.
-		expect(drillDown(all, lines, '', 'rwanda_1994')[1]!.contested).toEqual([]);
-		expect(drillDown(all, lines, '', 'rwanda_1994', { compared: true })).toHaveLength(2);
-		const only = drillDown(all, lines, '', 'rwanda_1994', { compared: true, contestedOnly: true });
-		expect(only.map((row) => row.id)).toEqual(['SC07481-01-007#1']);
-		// The filter narrows the same list rather than building another: everything
-		// a row carries is what it carried unfiltered.
-		expect(only[0]!.sentence).toBe('The Council must call this genocide by its name.');
-		expect(drillDown(all, lines, 'Rwanda', '', { compared: true, contestedOnly: true })).toEqual(
-			[]
+	it('lists what the cell counted, and counts what it left out', () => {
+		// The matrix leaves out a quotation the pipeline could not find and an
+		// occurrence placed on nothing. Listing either made a cell of 246 open 247.
+		const evidence = drillDown(
+			data,
+			[annotation('SC07000-01-001#1'), annotation('SC07481-01-007#1', { evidence_valid: false })],
+			lines,
+			'',
+			'rwanda_1994'
 		);
+		expect(evidence.rows.map((row) => row.id)).toEqual(['SC07000-01-001#1']);
+		expect(evidence.uncounted).toBe(1);
+		const unplaced = drillDown(
+			data,
+			[annotation('SC07000-01-001#1', { referent: 'unclear' })],
+			lines,
+			'Rwanda'
+		);
+		expect(unplaced).toEqual({ rows: [], uncounted: 1 });
 	});
 
 	it('orders by date and settles every tie on the identifier', () => {
-		const rows = drillDown(
+		const rows = drill(
 			[annotation('SC07481-01-007#1', { referent: 'bosnia' }), annotation('SC07000-01-001#1')],
 			lines,
 			'',
 			''
 		);
 		expect(rows).toEqual([]);
-		const both = drillDown(
+		const both = drill(
 			[annotation('SC07481-01-007#1', { referent: 'rwanda_1994' }), annotation('SC07000-01-001#1')],
 			lines,
 			'',
@@ -1103,7 +1215,7 @@ describe('the milestones a diffusion curve counts', () => {
 
 describe('how a referent spread through the Council', () => {
 	const only = (events: UsageDiffusionEvent[], id = 'rwanda_1994'): Usage =>
-		corpus({ diffusion: { milestones: [...MILESTONES], referents: [{ id, events }] } });
+		corpus({ diffusion: { milestones: [...MILESTONES], referents: [{ id, events, exposed: 0 }] } });
 
 	it('refuses an empty chronology, and one whose referents carry no events', () => {
 		expect(
@@ -1133,11 +1245,7 @@ describe('how a referent spread through the Council', () => {
 				...diffusion,
 				referents: diffusion.referents.map((entry) => ({
 					...entry,
-					exposed: [
-						{ actor: 'Rwanda', date: '1994-04-07' },
-						{ actor: 'France', date: '1994-04-07' },
-						{ actor: 'Chad', date: '1994-05-01' }
-					]
+					exposed: 3
 				}))
 			}
 		});
@@ -1331,6 +1439,7 @@ describe('the chronology the curve summarises', () => {
 				referents: [
 					{
 						id: 'rwanda_1994',
+						exposed: 0,
 						events: [
 							moment('1994-04-21', 'Alpha', 'mention', 'asserts', 'SC03368-01-005#1'),
 							moment('1994-04-21', 'Alpha', 'asserts', 'asserts', 'SC03368-01-005#1')
@@ -1366,72 +1475,71 @@ describe('the chronology the curve summarises', () => {
 	});
 });
 
-describe('the second opinion, as the apparatus states it', () => {
-	it('says nothing at all where no comparison run was made', () => {
-		const apparatus = comparisonApparatus(corpus());
-		expect(apparatus).toMatchObject({ computed: false, state: 'none', model: '', overlap: 0 });
-		// The empty block is the ordinary state, and the whole section is drawn on
-		// `computed` alone. Nothing here is a measured zero.
-		expect(apparatus.fields).toEqual([]);
-		expect(apparatus.contestedShare).toBeNull();
-		expect(apparatus.functionJaccardText).toBe('—');
+describe('the published models against each other', () => {
+	it('says nothing where one model was published', () => {
+		expect(pairAgreements(corpus())).toEqual([]);
+		expect(consensusSummary(corpus())).toBeNull();
+		expect(retestNotes(corpus())).toEqual([]);
 	});
 
-	it('names both runs, the overlap they were compared over, and both denominators', () => {
-		const apparatus = comparisonApparatus(corpus({ comparison: comparison() }));
-		expect(apparatus).toMatchObject({
-			computed: true,
-			published: 'chatgpt-5.6-luna-2026-08-01',
-			model: 'gemini-3-pro-2026-07-15',
-			runId: '2026-09-06-gemini-v1',
-			overlap: 5800,
-			contestedAny: 1800,
-			samePrompt: true
-		});
-		// A run that annotated half the corpus and agreed on all of it is not the
-		// finding a run that annotated all of it and agreed on half is, so both
-		// shares are stated rather than one.
-		expect(apparatus.coverage).toBeCloseTo(6000 / 6092, 12);
-		expect(apparatus.contestedShare).toBeCloseTo(1800 / 5800, 12);
-		expect(apparatus.abstained).toBe(21);
-	});
-
-	it('reads the second opinion against the corpus when the published run is partial', () => {
-		const partial = { ...model, occurrences_total: 7787, occurrences_annotated: 7694 };
-		const apparatus = comparisonApparatus(
-			corpus({ model: partial, comparison: { ...comparison(), occurrences_annotated: 7725 } })
-		);
-		expect(apparatus.total).toBe(7787);
-		expect(apparatus.coverage).toBeCloseTo(7725 / 7787, 12);
+	it('names the model on screen first, and turns its counts with it', () => {
+		const shown = corpus({ ...three(), model: { ...model, run_id: CEDAR.run_id } });
+		const pairs = pairAgreements(shown);
+		expect(pairs.map((entry) => [entry.left, entry.right])).toEqual([
+			['Cedar 3', 'Alder 1'],
+			['Cedar 3', 'Birch 2'],
+			['Alder 1', 'Birch 2']
+		]);
+		// `accountability` was given 10 times by the left run and 12 by the right.
+		expect(pairs[0]!.functions[0]).toMatchObject({ left: 12, right: 10 });
+		expect(pairs[2]!.functions[0]).toMatchObject({ left: 10, right: 12 });
+		// The address of a pair is its own, whichever model is on screen.
+		expect(pairs[0]!.id).toBe('run-alder:run-cedar');
 	});
 
 	it('writes a statistic that could not be computed as a dash, never as a zero', () => {
-		const apparatus = comparisonApparatus(corpus({ comparison: comparison() }));
-		expect(apparatus.fields.map((row) => row.field)).toEqual([
-			'verdict',
-			'quotation',
-			'speaker_position',
-			'referent'
-		]);
-		// With every row in one category there is no chance agreement to correct
-		// for, and 0.00 would read as two runs agreeing by luck alone.
-		expect(apparatus.fields[0]).toMatchObject({
+		const [first] = pairAgreements(corpus(three()));
+		expect(first!.contestedShare).toBeCloseTo(1800 / 5800, 12);
+		// With nearly every row in one category kappa is withheld; PABAK is not.
+		expect(first!.fields[0]).toMatchObject({
 			label: 'verdict',
-			kappa: null,
+			observedText: '99.00%',
 			kappaText: '—',
-			observedText: '99.00%'
+			kappaWithheld: true,
+			pabakText: '0.98'
 		});
-		expect(apparatus.fields[2]!.kappaText).toBe('0.74');
-		expect(apparatus.functionJaccardText).toBe('0.72');
+		expect(first!.fields[1]).toMatchObject({ kappaText: '0.74', kappaWithheld: false });
+		expect(first!.jaccardText).toBe('0.72');
+		expect(first!.alphaText).toBe('0.61');
+		expect(first!.functions.map((row) => row.kappaText)).toEqual(['0.78', '—']);
 	});
 
-	it('says when the two runs were not made from the same prompt', () => {
-		// 15 refuses to publish a comparison made from other instructions, so this
-		// should never arrive — but the page states it rather than assuming it.
-		const apparatus = comparisonApparatus(
-			corpus({ comparison: comparison({ prompt_sha256: 'b'.repeat(64) }) })
-		);
-		expect(apparatus.samePrompt).toBe(false);
+	it('states what all of them agree on over the occurrences they all read', () => {
+		const summary = consensusSummary(corpus(three()));
+		expect(summary).toMatchObject({
+			models: ['Alder 1', 'Birch 2', 'Cedar 3'],
+			overlap: 5600,
+			unanimous: 2800,
+			unanimousShare: 0.5
+		});
+		expect(summary!.fields[0]).toMatchObject({ noMajority: 100, unanimousShareText: '75.00%' });
+	});
+
+	it('gives no rate for a model asked twice about too few passages', () => {
+		const [note] = retestNotes(corpus(three()));
+		expect(note).toMatchObject({
+			model: 'Birch 2',
+			askedAgain: 63,
+			carried: 5170,
+			sufficient: false,
+			fields: []
+		});
+	});
+
+	it('names the two labels whose count depends on the model', () => {
+		expect(isModelDependent('reports_without_position')).toBe(true);
+		expect(isModelDependent('attributed_or_reported')).toBe(true);
+		expect(isModelDependent('asserts')).toBe(false);
 	});
 });
 
@@ -1457,7 +1565,7 @@ describe('the contested passages', () => {
 	const coded = (
 		id: string,
 		contested: string[],
-		alt: UsageOccurrence['alt'] = null,
+		alts: UsageOccurrence['alts'] = {},
 		extra: Partial<UsageOccurrence> = {}
 	): UsageOccurrence => ({
 		id,
@@ -1479,33 +1587,37 @@ describe('the contested passages', () => {
 		evidence_quote: 'genocide',
 		evidence_valid: true,
 		contested,
-		alt,
+		alts,
 		...extra
 	});
 
 	const other = (overrides: Partial<UsageAlternative> = {}): UsageAlternative => ({
 		verdict: 'true_positive',
 		quotation: 'not_quoted',
+		concrete_case: 'yes',
 		speaker_position: 'asserts',
 		function: 'accusation_or_qualification',
 		referent: 'rwanda_1994',
 		...overrides
 	});
 
-	const data = corpus({ comparison: comparison({ overlap: 4, contested_any: 2 }) });
+	const data = corpus({ ...three(), contested: { compared: 4, any: 2, fields: {} } });
 
-	const three = coded(
-		'SC07481-01-007#1',
-		['speaker_position', 'function', 'referent'],
-		other({ speaker_position: 'rejects', function: 'accountability', referent: 'bosnia' })
-	);
-	const one = coded(
-		'SC07000-01-001#1',
-		['speaker_position'],
-		other({ speaker_position: 'reports_without_position' })
-	);
+	const hard = coded('SC07481-01-007#1', ['speaker_position', 'function', 'referent'], {
+		'run-birch': other({
+			speaker_position: 'rejects',
+			function: 'accountability',
+			referent: 'bosnia'
+		}),
+		'run-cedar': other({ speaker_position: 'rejects' })
+	});
+	const one = coded('SC07000-01-001#1', ['speaker_position'], {
+		'run-cedar': other({ speaker_position: 'reports_without_position' })
+	});
 	const agreed = coded('SC07000-01-001#2', []);
-	const unquotable = coded('SC04011-01-003#2', ['verdict'], other({ verdict: 'false_positive' }));
+	const unquotable = coded('SC04011-01-003#2', ['verdict'], {
+		'run-birch': other({ verdict: 'false_positive' })
+	});
 
 	const files = [
 		record('SC07000-01-001#1'),
@@ -1519,23 +1631,23 @@ describe('the contested passages', () => {
 		})
 	];
 
-	it('refuses in words on a build with no second opinion, whatever the rows carry', () => {
-		const listing = contestedList(corpus(), [three, one], files);
+	it('refuses in words on a build with one model, whatever the rows carry', () => {
+		const listing = contestedList(corpus(), [hard, one], files);
 		expect(listing.refusal).toBe('no-comparison');
 		expect(listing.rows).toEqual([]);
 	});
 
-	it('says so when a comparison was made and found no difference', () => {
+	it('says so when the models gave the same labels', () => {
 		const listing = contestedList(data, [agreed], files);
 		expect(listing.refusal).toBe('no-contest');
 		expect(listing.contested).toBe(0);
 	});
 
-	it('ranks by how much the two runs disagree, not by date', () => {
-		const listing = contestedList(data, [one, agreed, three], files);
+	it('ranks by how much the models disagree, not by date', () => {
+		const listing = contestedList(data, [one, agreed, hard], files);
 		// Three fields apart in 2015 comes before one field apart in 2014: the
 		// reader with an afternoon should meet the hardest passage first.
-		expect(listing.rows.map((row) => [row.actor, row.fields])).toEqual([
+		expect(listing.rows.map((row) => [row.actor, row.contested.length])).toEqual([
 			['France', 3],
 			['Rwanda', 1]
 		]);
@@ -1545,12 +1657,12 @@ describe('the contested passages', () => {
 			'referent'
 		]);
 		expect(listing.rows[0]!.contested[0]).toMatchObject({
-			published: 'Asserts',
-			second: 'Rejects'
+			shown: 'Asserts',
+			readings: [
+				{ model: 'Birch 2', value: 'Rejects' },
+				{ model: 'Cedar 3', value: 'Rejects' }
+			]
 		});
-		// The published labels stay published: nothing here is replaced.
-		expect(listing.rows[0]!.referent).toBe('rwanda_1994');
-		expect(listing.rows[0]!.sentence).toBe('The Council must call this genocide by its name.');
 		expect(listing.rows[0]!.reader.meeting).toBe('SC07481-01');
 		expect(listing.rows[0]!.concordance.query).toBe('term=genocide&country=France&spv=S%2FPV.7481');
 	});
@@ -1559,49 +1671,52 @@ describe('the contested passages', () => {
 		const listing = contestedList(data, [one, unquotable], files);
 		expect(listing.rows.map((row) => row.id)).toEqual(['SC07000-01-001#1']);
 		expect(listing.contested).toBe(2);
-		expect(listing.quotable).toBe(1);
 		expect(listing.unquotable).toBe(1);
-		expect(listing.overlap).toBe(4);
+		expect(listing.compared).toBe(4);
 		expect(listing.refusal).toBeNull();
 	});
 
 	it('caps the list and hands the interface what the cap cost', () => {
 		const many = Array.from({ length: CONTESTED_CAP + 7 }, (_, index) =>
-			coded(`SC07000-01-${String(index).padStart(3, '0')}#1`, ['speaker_position'], other())
+			coded(`SC07000-01-${String(index).padStart(3, '0')}#1`, ['speaker_position'], {
+				'run-birch': other({ speaker_position: 'rejects' })
+			})
 		);
 		const rows = many.map((occurrence) => record(occurrence.id));
 		const listing = contestedList(data, many, rows);
 		expect(listing.rows).toHaveLength(CONTESTED_CAP);
-		expect(listing.cap).toBe(CONTESTED_CAP);
 		// A cut that does not say it is a cut is the display decision the exports
 		// refuse, and the objection holds on screen.
 		expect(listing.hidden).toBe(7);
-		expect(listing.quotable).toBe(CONTESTED_CAP + 7);
+		expect(listing.contested).toBe(CONTESTED_CAP + 7);
 	});
 
-	it('exports every contested occurrence, the cap and the join included', () => {
-		const rows = contestedExportRows(data, [one, agreed, three, unquotable], files);
-		expect(rows).toHaveLength(3);
-		expect(rows[0]).toHaveLength(CONTESTED_COLUMNS.length);
-		// Chronological, with the unjoinable row first because it has no date —
+	it('exports one row for each model’s reading, the cap and the join included', () => {
+		const rows = contestedExportRows(data, [one, agreed, hard, unquotable], files);
+		const at = (name: string) => CONTESTED_COLUMNS.indexOf(name);
+		expect(rows.every((row) => row.length === CONTESTED_COLUMNS.length)).toBe(true);
+		// Chronological, with the unjoinable passage first because it has no date —
 		// carried with nulls rather than filtered out, so the file holds the gap.
-		expect(rows.map((row) => row[CONTESTED_COLUMNS.indexOf('id')])).toEqual([
-			'SC04011-01-003#2',
-			'SC07000-01-001#1',
-			'SC07481-01-007#1'
+		// Within a passage the model on screen leads.
+		expect(rows.map((row) => [row[at('id')], row[at('model')]])).toEqual([
+			['SC04011-01-003#2', 'Alder 1'],
+			['SC04011-01-003#2', 'Birch 2'],
+			['SC07000-01-001#1', 'Alder 1'],
+			['SC07000-01-001#1', 'Cedar 3'],
+			['SC07481-01-007#1', 'Alder 1'],
+			['SC07481-01-007#1', 'Birch 2'],
+			['SC07481-01-007#1', 'Cedar 3']
 		]);
-		expect(rows[0]![CONTESTED_COLUMNS.indexOf('date')]).toBeNull();
-		expect(rows[0]![CONTESTED_COLUMNS.indexOf('actor')]).toBeNull();
+		expect(rows[0]![at('date')]).toBeNull();
+		expect(rows[0]![at('actor')]).toBeNull();
 		// The artefact's own values, not the page's wording: a file is read by a
 		// script, and `rejects` is what joins back to the run.
-		const last = rows[2];
-		expect(last![CONTESTED_COLUMNS.indexOf('contested_fields')]).toBe(
-			'speaker_position|function|referent'
-		);
-		expect(last![CONTESTED_COLUMNS.indexOf('contested_count')]).toBe(3);
-		expect(last![CONTESTED_COLUMNS.indexOf('published_speaker_position')]).toBe('asserts');
-		expect(last![CONTESTED_COLUMNS.indexOf('comparison_speaker_position')]).toBe('rejects');
-		expect(last![CONTESTED_COLUMNS.indexOf('comparison_referent')]).toBe('bosnia');
+		const [shown, birch, cedar] = rows.slice(4);
+		expect(shown![at('shown_on_page')]).toBe(true);
+		expect(shown![at('differs_on')]).toBeNull();
+		expect(birch![at('differs_on')]).toBe('speaker_position|function|referent');
+		expect(birch![at('referent')]).toBe('bosnia');
+		expect(cedar![at('differs_on')]).toBe('speaker_position');
 	});
 });
 
@@ -1659,14 +1774,14 @@ describe('the status a model-derived file carries', () => {
 	it('says partial, unvalidated and awaiting checking, with the run and its coverage', () => {
 		expect(runStatus(corpus({ model: partial }))).toBe(
 			'labels from a partial, unvalidated model run awaiting human checking ' +
-				'(run 2026-09-01-luna-v1: 7,694 of 7,747 occurrences annotated)'
+				'(Alder 1, run run-alder: 7,694 of 7,747 occurrences annotated)'
 		);
 	});
 
 	it('drops "partial" when the run reached every occurrence', () => {
 		expect(runStatus(corpus())).toBe(
 			'labels from an unvalidated model run awaiting human checking ' +
-				'(run 2026-09-01-luna-v1: all 6,092 occurrences annotated)'
+				'(Alder 1, run run-alder: all 6,092 occurrences annotated)'
 		);
 	});
 
@@ -1678,7 +1793,7 @@ describe('the status a model-derived file carries', () => {
 
 	it('keeps "partial" after the sample is coded, and says nothing of validation', () => {
 		expect(runStatus(corpus({ model: partial, gold: { ...gold, state: 'complete' } }))).toBe(
-			'labels from a partial model run (run 2026-09-01-luna-v1: 7,694 of 7,747 occurrences annotated)'
+			'labels from a partial model run (Alder 1, run run-alder: 7,694 of 7,747 occurrences annotated)'
 		);
 	});
 
@@ -1730,7 +1845,7 @@ describe('what leaves in a file', () => {
 	});
 });
 
-describe('what a second instrument does to the figures', () => {
+describe('what other models do to the figures', () => {
 	it('carries a contested count and share into every drawn cell', () => {
 		const plan = matrixPlan(
 			corpus({
@@ -1738,7 +1853,7 @@ describe('what a second instrument does to the figures', () => {
 					cell('Alpha', 'rwanda_1994', 4, { asserts: 4 }, 1),
 					cell('Alpha', 'bosnia', 2, { asserts: 2 }, 0)
 				],
-				comparison: comparison()
+				...three()
 			}),
 			USAGE_DEFAULTS
 		);
@@ -1753,122 +1868,53 @@ describe('what a second instrument does to the figures', () => {
 		expect(empty?.contestedShare ?? null).toBeNull();
 	});
 
-	it('publishes PABAK beside a withheld kappa and says which it was', () => {
-		const apparatus = comparisonApparatus(corpus({ comparison: comparison() }));
-		const verdict = apparatus.fields.find((row) => row.field === 'verdict');
-		const speaker_position = apparatus.fields.find((row) => row.field === 'speaker_position');
-		expect(verdict?.kappaText).toBe('—');
-		expect(verdict?.kappaWithheld).toBe(true);
-		// 2 * 0.99 - 1 = 0.98, the prevalence-adjusted figure the fixture carries.
-		expect(verdict?.pabakText).toBe('0.98');
-		// A field with information in both margins keeps its kappa and is not
-		// reported as withheld, which is a different finding from undefined.
-		expect(speaker_position?.kappaWithheld).toBe(false);
-		expect(speaker_position?.kappaText).toBe('0.74');
-	});
-
-	it('reads the multi-label field through alpha as well as through overlap', () => {
-		const apparatus = comparisonApparatus(
-			corpus({
-				comparison: comparison({
-					function_alpha_masi: 0.61,
-					function_labels: [
-						{ label: 'accountability', left: 10, right: 12, observed: 0.9, kappa: 0.78 },
-						{ label: 'commemoration', left: 4, right: 4, observed: 1, kappa: null }
-					]
+	const agreeing = (f1: Record<string, number | null>) =>
+		corpus(
+			three([
+				pair(ALDER, BIRCH, {
+					referents: [{ referent: 'rwanda_1994', left: 120, right: 118, both: 72, f1: f1.birch! }]
+				}),
+				pair(ALDER, CEDAR, {
+					referents: [{ referent: 'rwanda_1994', left: 120, right: 121, both: 114, f1: f1.cedar! }]
+				}),
+				// The other two models' quarrel is not about the one on screen.
+				pair(BIRCH, CEDAR, {
+					referents: [{ referent: 'rwanda_1994', left: 118, right: 121, both: 10, f1: 0.1 }]
 				})
-			})
+			])
 		);
-		expect(apparatus.functionJaccardText).toBe('0.72');
-		expect(apparatus.functionAlphaText).toBe('0.61');
-		expect(apparatus.functionLabels.map((row) => row.kappaText)).toEqual(['0.78', '—']);
-	});
+	const chosen = { ...USAGE_DEFAULTS, referent: 'rwanda_1994' };
 
-	it('names the two labels whose count is partly a property of the instrument', () => {
-		expect(isInstrumentDependent('reports_without_position')).toBe(true);
-		expect(isInstrumentDependent('attributed_or_reported')).toBe(true);
-		expect(isInstrumentDependent('asserts')).toBe(false);
-		expect(isInstrumentDependent('rejects')).toBe(false);
-	});
-
-	it('lays each model against another call of itself', () => {
-		const rows = retestRows(
-			corpus({
-				comparison: comparison(),
-				retest: [
-					{
-						which: 'published',
-						model: model.id,
-						run_id: model.run_id,
-						retest_run_id: '2026-08-30-luna-pilot',
-						overlap: 91,
-						fields: [field('speaker_position', 0.945, 0.885, 5)],
-						function_jaccard: 0.886,
-						identical: 69
-					}
-				]
-			})
-		);
-		expect(rows).toHaveLength(1);
-		expect(rows[0]!.retestRunId).toBe('2026-08-30-luna-pilot');
-		// 69 of 91: about a quarter of one model's own labels move between two
-		// calls, which is what the cross-model column has to be read against.
-		expect(rows[0]!.identicalShare).toBeCloseTo(69 / 91, 6);
-		expect(rows[0]!.fields[0]!.observedText).toBe('94.50%');
-		expect(retestRows(corpus({}))).toEqual([]);
-	});
-
-	it('withholds a chronology for a referent the two instruments read differently', () => {
-		const unstable = corpus({
-			comparison: comparison({
-				referents: [
-					{
-						label: 'rwanda_1994',
-						precision: 0.6,
-						recall: 0.62,
-						f1: 0.61,
-						support: 120,
-						predicted: 118,
-						correct: 72,
-						measurable: true
-					}
-				]
-			})
-		});
-		const plan = diffusionPlan(unstable, { ...USAGE_DEFAULTS, referent: 'rwanda_1994' });
+	it('withholds a chronology that any one other model would place differently', () => {
+		const plan = diffusionPlan(agreeing({ birch: 0.61, cedar: 0.95 }), chosen);
 		expect(plan.refusal).toBe('unstable-referent');
+		// The lowest, not the best or the average.
 		expect(plan.reliability).toBe(0.61);
 		// The picker still offers every referent, so the reader can move on.
 		expect(plan.options.length).toBeGreaterThan(0);
 	});
 
-	it('draws a chronology where the two instruments hold together', () => {
-		const stable = corpus({
-			comparison: comparison({
-				referents: [
-					{
-						label: 'rwanda_1994',
-						precision: 0.94,
-						recall: 0.95,
-						f1: 0.945,
-						support: 120,
-						predicted: 121,
-						correct: 114,
-						measurable: true
-					}
-				]
-			})
-		});
-		const plan = diffusionPlan(stable, { ...USAGE_DEFAULTS, referent: 'rwanda_1994' });
-		expect(plan.refusal).toBeNull();
+	it('withholds one whose agreement could not be measured', () => {
+		const plan = diffusionPlan(agreeing({ birch: null, cedar: 0.95 }), chosen);
+		expect(plan.refusal).toBe('unstable-referent');
+		expect(plan.reliability).toBeNull();
 	});
 
-	it('draws every chronology where no second instrument was asked', () => {
-		// The withholding is a statement about two readings. With one reading
-		// there is nothing to withhold on, and a blank figure would say the
-		// opposite of what the empty comparison block means.
-		const plan = diffusionPlan(corpus({}), { ...USAGE_DEFAULTS, referent: 'rwanda_1994' });
-		expect(plan.refusal).toBeNull();
+	it('draws a chronology every other model agrees on well enough', () => {
+		expect(diffusionPlan(agreeing({ birch: 0.9, cedar: 0.95 }), chosen).refusal).toBeNull();
+	});
+
+	it('draws every chronology where one model was published', () => {
+		// The withholding is a statement about several readings. With one there is
+		// nothing to withhold on.
+		expect(diffusionPlan(corpus(), chosen).refusal).toBeNull();
+	});
+
+	it('marks the height of the curves at round numbers', () => {
+		const plan = diffusionPlan(corpus(), chosen);
+		expect(plan.levels.map((level) => level.value)).toEqual([0, 1, 2]);
+		expect(plan.levels[0]!.y).toBeCloseTo(DIFFUSION_BOX.bottom, 6);
+		expect(plan.levels.at(-1)!.y).toBeCloseTo(DIFFUSION_BOX.top, 6);
 	});
 });
 
@@ -1877,6 +1923,8 @@ describe('who rejects the word, in counts only', () => {
 		{
 			actor: 'Sudan',
 			eligible: 21,
+			speeches: 21,
+			rejecting_speeches: 0,
 			sufficient: true,
 			positions: positions({ asserts: 12, rejects: 9 }),
 			share_rejects: 0.429,
@@ -1887,6 +1935,8 @@ describe('who rejects the word, in counts only', () => {
 		{
 			actor: 'Kenya',
 			eligible: 240,
+			speeches: 240,
+			rejecting_speeches: 0,
 			sufficient: true,
 			positions: positions({ asserts: 221, rejects: 19 }),
 			share_rejects: 0.079,
@@ -1897,6 +1947,8 @@ describe('who rejects the word, in counts only', () => {
 		{
 			actor: 'China',
 			eligible: 29,
+			speeches: 29,
+			rejecting_speeches: 0,
 			sufficient: true,
 			positions: positions({ asserts: 27, rejects: 2 }),
 			share_rejects: 0.069,
@@ -1907,6 +1959,8 @@ describe('who rejects the word, in counts only', () => {
 		{
 			actor: 'Algeria',
 			eligible: 25,
+			speeches: 25,
+			rejecting_speeches: 0,
 			sufficient: true,
 			positions: positions({ asserts: 23, rejects: 2 }),
 			share_rejects: 0.08,
@@ -1916,7 +1970,19 @@ describe('who rejects the word, in counts only', () => {
 		}
 	];
 
-	it('orders by the count of rejections and then by name, never by share or flag', () => {
+	it('counts a speech once however often it repeats the word', () => {
+		const repeated = rows.map((row) => ({
+			...row,
+			// Sudan refused it in seven speeches; Kenya nineteen times in one.
+			rejecting_speeches: { Sudan: 7, Kenya: 1, China: 2, Algeria: 1 }[row.actor]!
+		}));
+		const result = positionProfiles(
+			corpus({ position_by_actor: repeated, minimum_occurrences: 20 })
+		);
+		expect(result.rows.map((row) => row.actor)).toEqual(['Sudan', 'China', 'Kenya', 'Algeria']);
+	});
+
+	it('settles a tie by the count of rejections and then by name, never by share or flag', () => {
 		const result = positionProfiles(corpus({ position_by_actor: rows, minimum_occurrences: 20 }));
 		// Sudan carries the pipeline's flag and the highest share, and still comes
 		// second: the flag and the share are not read until `rejects` has been
@@ -1929,7 +1995,16 @@ describe('who rejects the word, in counts only', () => {
 		const result = positionProfiles(corpus({ position_by_actor: rows, minimum_occurrences: 20 }));
 		for (const row of result.rows) {
 			expect(Object.keys(row).sort()).toEqual(
-				['actor', 'eligible', 'positions', 'rejects', 'segments', 'total'].sort()
+				[
+					'actor',
+					'eligible',
+					'positions',
+					'rejects',
+					'bands',
+					'speeches',
+					'rejectingSpeeches',
+					'total'
+				].sort()
 			);
 		}
 	});

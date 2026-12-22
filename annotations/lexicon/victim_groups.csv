@@ -1,13 +1,13 @@
-# Victim groups: the model's free-text `victim_group`, grouped for counting.
+# Victim groups: the models' free-text `victim_group`, grouped for counting.
 #
-# The model writes the group a passage names in its own words, so one people
+# A model writes the group a passage names in its own words, so one people
 # arrives under many spellings: "the Palestinian people", "Palestinians", "the
 # people of Palestine". scripts/15_usage.py publishes the label as written and,
 # beside it, the group this table gives it. Nothing here changes a label.
 #
 # How a label is matched: lower-cased, a leading "the" dropped, spaces
 # collapsed, then looked up as written below. A row with a `referent` applies
-# only to occurrences the model placed on that referent, and wins over the row
+# only to occurrences a model placed on that referent, and wins over the row
 # without one: "Muslims" is Muslims in India in 1948, Bosniaks in 1993 and the
 # Rohingya in 2018, and the passage's referent already says which. A label not
 # listed here is published with an empty group, never guessed.
@@ -28,193 +28,457 @@
 #   civilians and populations; women, children and men; victims and survivors;
 #   the speaker's own people ("our people"), which only the speaker resolves.
 #
-# `checked` is "no" until a person has read the row; the first draft was made
-# by Claude on 23 October 2026 from the run's labels and passage referents, and
-# every automatic decision in it is listed in docs/VALIDATION.md.
+# `checked` is "no" until a person has read the row. Claude drafted the first
+# 650 rows on 23 October 2026 from the Qwen run's labels, and 678 more on
+# 22 December 2026 from the Mistral and Gemma runs', under the same decisions;
+# the automatic decisions are listed in docs/VALIDATION.md. A label that names a
+# people this table has no group for, or that no rule settled, was left out.
 label,referent,group,checked
+afghan people,,Afghans,no
 civilian population of the shamali plains,,Afghans,no
+non-pashtun afghans,,Afghans,no
 people of afghanistan,,Afghans,no
+population of afghanistan,,Afghans,no
 4 million africans,,Africans,no
 a small african people,,Africans,no
+african,,Africans,no
 african elite and cadres,,Africans,no
 african families,,Africans,no
 african patriots,,Africans,no
 african people,,Africans,no
 african people in those territories,,Africans,no
+"african people, including schoolchildren and students and others opposing racial discrimination",,Africans,no
 african peoples,,Africans,no
 african peoples struggling for freedom,,Africans,no
 african peoples under their domination,,Africans,no
 african populace,,Africans,no
 african population,,Africans,no
 african race,,Africans,no
+african territories under its domination,,Africans,no
 africans,,Africans,no
 africans in their own land,,Africans,no
 black africans,,Africans,no
+civilian african population,,Africans,no
 civilian african population inside the country and refugees in the neighbouring countries,,Africans,no
 defenceless africans,,Africans,no
 defenceless civilians in neighbouring african states,,Africans,no
+hundreds of africans,,Africans,no
+native african communities,,Africans,no
+"native african tribes, particularly the zaghawa, massalit, tunjur, fur and berti",,Africans,no
+people of the african continent,,Africans,no
+peoples of african descent,,Africans,no
 all arabs,,Arabs,no
 arab,,Arabs,no
 arab peoples,,Arabs,no
 arab population,,Arabs,no
+arab population of the occupied territories,,Arabs,no
 arabs,,Arabs,no
+arabs from palestine,,Arabs,no
+"arabs, particularly palestinians",,Arabs,no
+arabs—and particularly palestinians,,Arabs,no
 inhabitants of the occupied arab lands,,Arabs,no
 inhabitants of the occupied arab territories,,Arabs,no
 local arab population,,Arabs,no
 non-arab populations,,Arabs,no
 peaceful arab inhabitants,,Arabs,no
 population in the occupied arab territories,,Arabs,no
+1.5 million armenians,,Armenians,no
 armenian,,Armenians,no
 armenian nation,,Armenians,no
 armenians,,Armenians,no
 armenians in 1915,,Armenians,no
+armenians in the ottoman empire,,Armenians,no
 armenians of nagorno karabakh,,Armenians,no
 entire population of nagorno-karabakh,,Armenians,no
 indigenous population of nagorno-karabakh,,Armenians,no
+local armenian residents,,Armenians,no
 people of nagorno-karabakh,,Armenians,no
+tens of thousands of survivors of the armenian genocide,,Armenians,no
 this group of armenians,,Armenians,no
 victims of the armenian genocide,,Armenians,no
+all azerbaijanis,,Azerbaijanis,no
+"azerbaijani citizens, including children",,Azerbaijanis,no
 azerbaijani civilians,,Azerbaijanis,no
+azerbaijani civilians in the town of khojaly,,Azerbaijanis,no
 azerbaijani people,,Azerbaijanis,no
 azerbaijanis,,Azerbaijanis,no
 "azerbaijanis and civilians, including children",,Azerbaijanis,no
 people of lesotho,,Basotho,no
+bangla desh people,,Bengalis (East Pakistan),no
 bangladeshi people,,Bengalis (East Pakistan),no
+bengali people,,Bengalis (East Pakistan),no
+civilians in erstwhile east pakistan,,Bengalis (East Pakistan),no
 east pakistan,,Bengalis (East Pakistan),no
+"hundreds of thousands of men, women and children in east pakistan",,Bengalis (East Pakistan),no
 "men, women and children in east pakistan",,Bengalis (East Pakistan),no
 people of bangla desh,,Bengalis (East Pakistan),no
+people of bangladesh,,Bengalis (East Pakistan),no
+people of east bengal,,Bengalis (East Pakistan),no
 people of east pakistan,,Bengalis (East Pakistan),no
 population of what was then east pakistan,,Bengalis (East Pakistan),no
 "refugees from bangladesh, then east pakistan",,Bengalis (East Pakistan),no
+20 million black africans,,Black South Africans,no
 black majority,,Black South Africans,no
 black people,,Black South Africans,no
 black people of south africa,,Black South Africans,no
+black people of south africa themselves,,Black South Africans,no
 black population,,Black South Africans,no
 black population in south africa,,Black South Africans,no
 black population of azania,,Black South Africans,no
 black population of south africa,,Black South Africans,no
+black race of south africa,,Black South Africans,no
 black south africans,,Black South Africans,no
+blacks of south africa,,Black South Africans,no
 defenceless african inhabitants of sharpeville,,Black South Africans,no
 defenceless population of south africa,,Black South Africans,no
+innocent victims of sharpeville,,Black South Africans,no
 majority in south africa,,Black South Africans,no
 south african black majority,,Black South Africans,no
 south african blacks,,Black South Africans,no
 south african people,,Black South Africans,no
+all those who died in the srebrenica genocide,,Bosniaks (Bosnian Muslims),no
 bosniacs in srebrenica,,Bosniaks (Bosnian Muslims),no
 bosniaks,,Bosniaks (Bosnian Muslims),no
 bosniaks from srebrenica,,Bosniaks (Bosnian Muslims),no
 bosniaks in and around srebrenica,,Bosniaks (Bosnian Muslims),no
 bosniaks in srebrenica,,Bosniaks (Bosnian Muslims),no
 bosnian muslim men and boys,,Bosniaks (Bosnian Muslims),no
+"bosnian muslim men and boys; women, children and elderly",,Bosniaks (Bosnian Muslims),no
 bosnian muslim men at srebrenica,,Bosniaks (Bosnian Muslims),no
 bosnian muslim population,,Bosniaks (Bosnian Muslims),no
 bosnian muslims,,Bosniaks (Bosnian Muslims),no
+bosnian muslims of srebrenica,,Bosniaks (Bosnian Muslims),no
 children in srebrenica,,Bosniaks (Bosnian Muslims),no
 citizens of srebrenica,,Bosniaks (Bosnian Muslims),no
+civilian population — particularly the muslims,bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
+civilian population — particularly the muslims —,bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
+"civilian populations of the srebrenica, zepa, gorazde and bihac safe areas",,Bosniaks (Bosnian Muslims),no
 civilians who were slaughtered in srebrenica,,Bosniaks (Bosnian Muslims),no
+"defenceless civilian population in that country, and the muslims in particular",bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
+every muslim man and boy in their custody,bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
 group of the muslims of bosnia and herzegovina,,Bosniaks (Bosnian Muslims),no
+imperilled bosnian muslims,,Bosniaks (Bosnian Muslims),no
 innocent muslims of bosnia and herzegovina,,Bosniaks (Bosnian Muslims),no
+"its civilian population, particularly the muslims",bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
+"men, women and children at srebrenica",,Bosniaks (Bosnian Muslims),no
+"more than 7,900 muslim men and boys",bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
 "more than 8,000 adults and children",,Bosniaks (Bosnian Muslims),no
 "more than 8,000 boys and men",,Bosniaks (Bosnian Muslims),no
+"more than 8,000 civilians who were slaughtered in srebrenica",,Bosniaks (Bosnian Muslims),no
+"more than 8,000 inhabitants, mainly bosnian muslims",,Bosniaks (Bosnian Muslims),no
+"more than 8,000 innocent people in srebrenica",,Bosniaks (Bosnian Muslims),no
+"more than 8,000 muslim men and boys in srebrenica",bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
 "more than 8,000 people and more 25,000 women and girls",,Bosniaks (Bosnian Muslims),no
+mothers of srebrenica,,Bosniaks (Bosnian Muslims),no
 muslim bosnian people,,Bosniaks (Bosnian Muslims),no
+muslim man and boy,bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
+muslim men,bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
 muslim men and adolescents,,Bosniaks (Bosnian Muslims),no
 muslim men and boys,,Bosniaks (Bosnian Muslims),no
+muslim men and boys and countless women and girls,bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
 muslim men and boys in srebrenica,,Bosniaks (Bosnian Muslims),no
 muslim men forced to flee srebrenica,,Bosniaks (Bosnian Muslims),no
+"muslim men, boys, women and girls",bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
 muslim people of bosnia and herzegovina,,Bosniaks (Bosnian Muslims),no
 muslim population of bosnia and herzegovina,,Bosniaks (Bosnian Muslims),no
 muslim population of that country,,Bosniaks (Bosnian Muslims),no
 muslim population of the republic of bosnia and herzegovina,,Bosniaks (Bosnian Muslims),no
 muslims,bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
+muslims and other segments of that republic's population,bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
+muslims and others in bosnia and herzegovina,bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
 muslims in bosnia and herzegovina,,Bosniaks (Bosnian Muslims),no
+muslims in particular,bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
 muslims of bosnia and herzegovina,,Bosniaks (Bosnian Muslims),no
 "non-serbs, a majority of whom were bosnian muslims",,Bosniaks (Bosnian Muslims),no
+"over 7,000 muslim men and boys",bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
+people in the srebrenica area,,Bosniaks (Bosnian Muslims),no
 people of srebrenica,,Bosniaks (Bosnian Muslims),no
 people taking refuge in srebrenica,,Bosniaks (Bosnian Muslims),no
+refugees of srebrenica,,Bosniaks (Bosnian Muslims),no
 srebrenica survivors,,Bosniaks (Bosnian Muslims),no
+their bosnian brothers and the muslims,bosnia_srebrenica,Bosniaks (Bosnian Muslims),no
 those five sons,,Bosniaks (Bosnian Muslims),no
+those murdered in srebrenica,,Bosniaks (Bosnian Muslims),no
+those murdered in the srebrenica genocide,,Bosniaks (Bosnian Muslims),no
 those of srebrenica,,Bosniaks (Bosnian Muslims),no
 those who lost their lives at srebrenica,,Bosniaks (Bosnian Muslims),no
+thousands of civilians in srebrenica,,Bosniaks (Bosnian Muslims),no
+thousands of victims of the genocide in srebrenica,,Bosniaks (Bosnian Muslims),no
 thousands of victims of the srebrenica genocide,,Bosniaks (Bosnian Muslims),no
+victims and survivors of the genocide in srebrenica,,Bosniaks (Bosnian Muslims),no
+victims and survivors of the srebrenica genocide,,Bosniaks (Bosnian Muslims),no
+victims and the survivors of the genocide of srebrenica,,Bosniaks (Bosnian Muslims),no
+victims in srebrenica,,Bosniaks (Bosnian Muslims),no
 victims of the 1995 srebrenica genocide,,Bosniaks (Bosnian Muslims),no
+victims of the genocide in srebenica,,Bosniaks (Bosnian Muslims),no
 victims of the genocide in srebrenica,,Bosniaks (Bosnian Muslims),no
 victims of the genocide perpetrated in srebrenica,,Bosniaks (Bosnian Muslims),no
 victims of the serbian genocide,,Bosniaks (Bosnian Muslims),no
 victims of the srebrenica genocide,,Bosniaks (Bosnian Muslims),no
+civilians in burundi,,Burundians,no
 people of burundi,,Burundians,no
+population of burundi,,Burundians,no
 cambodian people,,Cambodians,no
+fraternal people of kampuchea,,Cambodians,no
+innocent kampucheans,,Cambodians,no
+kampuchean people,,Cambodians,no
 kampucheans,,Cambodians,no
+more than 2 million kampucheans,,Cambodians,no
 people of kampuchea,,Cambodians,no
 central africans,,Central Africans,no
 "central africans, be they muslim, christian or animist",,Central Africans,no
+people of the central african republic,,Central Africans,no
 certain peoples in chad,,Chadians,no
 chad,,Chadians,no
 chadian civilians,,Chadians,no
 chadians in the occupied zone,,Chadians,no
+civilian population of northern chad,,Chadians,no
 defenceless chadian population in the occupied zone,,Chadians,no
 defenceless civilians in occupied borkou-ennedi-tibesti,,Chadians,no
 martyred people of chad,,Chadians,no
 people of chad,,Chadians,no
 population of the occupied zone,,Chadians,no
+1 million people,,Civilians and populations (unspecified),no
+1 million persons,,Civilians and populations (unspecified),no
+"1 million persons on grounds of differences of race, culture and language",,Civilians and populations (unspecified),no
+1.5 million forcibly displaced persons in rafah,,Civilians and populations (unspecified),no
+"12,000 people",,Civilians and populations (unspecified),no
+2 million people,,Civilians and populations (unspecified),no
+"2,000 innocent civilians",,Civilians and populations (unspecified),no
+"200,000 persons",,Civilians and populations (unspecified),no
 "200,000 refugees",,Civilians and populations (unspecified),no
+"500,000 civilians",,Civilians and populations (unspecified),no
+68 innocent people,,Civilians and populations (unspecified),no
+7 million people,,Civilians and populations (unspecified),no
 "7,000 to 10,000 people, mainly civilians",,Civilians and populations (unspecified),no
+72 persons,,Civilians and populations (unspecified),no
+"800,000 people",,Civilians and populations (unspecified),no
+a civilian population,,Civilians and populations (unspecified),no
 a defenceless population,,Civilians and populations (unspecified),no
+a fraternal people,,Civilians and populations (unspecified),no
+a large number of refugees,,Civilians and populations (unspecified),no
+a million people,,Civilians and populations (unspecified),no
+a neighbouring people,,Civilians and populations (unspecified),no
 a part of the population,,Civilians and populations (unspecified),no
 a people,,Civilians and populations (unspecified),no
+a people accustomed to autonomy,,Civilians and populations (unspecified),no
+a people deliberately held hostage to hunger,,Civilians and populations (unspecified),no
+a people deprived of the means of defending itself,,Civilians and populations (unspecified),no
+a religious minority,,Civilians and populations (unspecified),no
+a small minority population,,Civilians and populations (unspecified),no
+a small people,,Civilians and populations (unspecified),no
+a whole people,,Civilians and populations (unspecified),no
+all innocent civilians,,Civilians and populations (unspecified),no
 an eighth of its population,,Civilians and populations (unspecified),no
+an entire civilian population,,Civilians and populations (unspecified),no
 an entire people,,Civilians and populations (unspecified),no
 an entire population,,Civilians and populations (unspecified),no
+an ethnic minority,,Civilians and populations (unspecified),no
+an oppressed and occupied people,,Civilians and populations (unspecified),no
+another people,,Civilians and populations (unspecified),no
+approximately 1 million people,,Civilians and populations (unspecified),no
+"approximately 8,000 people",,Civilians and populations (unspecified),no
+besieged people of gorazde and bosnia,,Civilians and populations (unspecified),no
+"between 800,000 and 1 million people",,Civilians and populations (unspecified),no
+certain communities,,Civilians and populations (unspecified),no
+christians and other minorities,,Civilians and populations (unspecified),no
+christians and other religious minorities,,Civilians and populations (unspecified),no
+christians and other religious minorities in the middle east,,Civilians and populations (unspecified),no
 civilian population,,Civilians and populations (unspecified),no
+civilian population in the area,,Civilians and populations (unspecified),no
+civilian population of the liberated areas,,Civilians and populations (unspecified),no
+"civilian population, particularly ethnic and religious minorities and the most vulnerable groups",,Civilians and populations (unspecified),no
 civilian populations,,Civilians and populations (unspecified),no
+civilian populations they purported to protect,,Civilians and populations (unspecified),no
 civilians,,Civilians and populations (unspecified),no
+civilians and displaced persons in that district,,Civilians and populations (unspecified),no
+civilians based on their identity,,Civilians and populations (unspecified),no
+civilians in armed conflict and those living under foreign occupation and settlement,,Civilians and populations (unspecified),no
+civilians in borkou-ennedi-tibesti,,Civilians and populations (unspecified),no
+civilians in cases of armed conflict,,Civilians and populations (unspecified),no
+civilians in the operational area,,Civilians and populations (unspecified),no
+civilians it once sought to destroy,,Civilians and populations (unspecified),no
+civilians who it is our duty to protect,,Civilians and populations (unspecified),no
+close to 3 million people,,Civilians and populations (unspecified),no
+communities,,Civilians and populations (unspecified),no
+communities and families belonging to a specific ethnic group,,Civilians and populations (unspecified),no
+country's people,,Civilians and populations (unspecified),no
 defenceless civilians,,Civilians and populations (unspecified),no
+defenceless people,,Civilians and populations (unspecified),no
+defenceless population,,Civilians and populations (unspecified),no
 displaced persons and refugees,,Civilians and populations (unspecified),no
+displaced populations,,Civilians and populations (unspecified),no
+entire civilian population,,Civilians and populations (unspecified),no
+"ethnic and religious groups, including the christian communities",,Civilians and populations (unspecified),no
+ethnic and religious minorities,,Civilians and populations (unspecified),no
+ethnic and religious minorities and groups,,Civilians and populations (unspecified),no
+ethnic and religious minorities and the most vulnerable groups,,Civilians and populations (unspecified),no
+ethnic and religious minorities in the region,,Civilians and populations (unspecified),no
+ethnic and religious minority groups,,Civilians and populations (unspecified),no
+"ethnic, religious or other minority groups",,Civilians and populations (unspecified),no
+forcibly displaced persons in rafah,,Civilians and populations (unspecified),no
+helpless civilians,,Civilians and populations (unspecified),no
+hopeless and traumatized civilians,,Civilians and populations (unspecified),no
+human population,,Civilians and populations (unspecified),no
+hundreds of civilians,,Civilians and populations (unspecified),no
+hundreds of thousands of civilians,,Civilians and populations (unspecified),no
+hundreds of thousands of inhabitants,,Civilians and populations (unspecified),no
 hundreds of thousands of innocent civilians,,Civilians and populations (unspecified),no
+hundreds of thousands of people,,Civilians and populations (unspecified),no
+hundreds of thousands of refugees,,Civilians and populations (unspecified),no
 "hundreds of unprotected, innocent people",,Civilians and populations (unspecified),no
+"individuals belonging to ethnic, religious and other minority groups",,Civilians and populations (unspecified),no
+"inhabitants of sarajevo and other ""safe areas""",,Civilians and populations (unspecified),no
+inhabitants of those territories,,Civilians and populations (unspecified),no
 innocent civilians,,Civilians and populations (unspecified),no
+innocent human beings,,Civilians and populations (unspecified),no
+innocent lives,,Civilians and populations (unspecified),no
 innocent people,,Civilians and populations (unspecified),no
+innocent people in lebanon or elsewhere in the areas it occupies,,Civilians and populations (unspecified),no
+"innocent, peaceful inhabitants",,Civilians and populations (unspecified),no
+innocents in gorazde,,Civilians and populations (unspecified),no
+its citizens,,Civilians and populations (unspecified),no
 its entire population,,Civilians and populations (unspecified),no
 its human population,,Civilians and populations (unspecified),no
+its own citizens,,Civilians and populations (unspecified),no
+its own civilian population,,Civilians and populations (unspecified),no
+its own population and others,,Civilians and populations (unspecified),no
+its people,,Civilians and populations (unspecified),no
+its people and its social fabric,,Civilians and populations (unspecified),no
 its population,,Civilians and populations (unspecified),no
+its residents,,Civilians and populations (unspecified),no
+large minorities on both sides,,Civilians and populations (unspecified),no
+leftist or nationalist people,,Civilians and populations (unspecified),no
+legitimate inhabitants of those territories,,Civilians and populations (unspecified),no
+"liberal, rural political communities",,Civilians and populations (unspecified),no
+local people,,Civilians and populations (unspecified),no
+many people,,Civilians and populations (unspecified),no
+millions of human beings,,Civilians and populations (unspecified),no
+millions of people,,Civilians and populations (unspecified),no
+millions of their own people,,Civilians and populations (unspecified),no
+minorities,,Civilians and populations (unspecified),no
+minority,,Civilians and populations (unspecified),no
+minority communities,,Civilians and populations (unspecified),no
+minority groups,,Civilians and populations (unspecified),no
+minority inhabitants,,Civilians and populations (unspecified),no
 minority population,,Civilians and populations (unspecified),no
 more than 1 million innocent people,,Civilians and populations (unspecified),no
+more than 20 innocent human beings,,Civilians and populations (unspecified),no
+"more than 30,000 people",,Civilians and populations (unspecified),no
+"more than 30,000 people for their political or social activism, religious beliefs, class, ethnic identity or sexual orientation",,Civilians and populations (unspecified),no
+more than 7 million people,,Civilians and populations (unspecified),no
 more than a million innocent people,,Civilians and populations (unspecified),no
 "more than two million people, most of them civilians",,Civilians and populations (unspecified),no
+muslim and minority communities,,Civilians and populations (unspecified),no
+natural inhabitants of the territory,,Civilians and populations (unspecified),no
+neighbouring people,,Civilians and populations (unspecified),no
+occupied territories and their people,,Civilians and populations (unspecified),no
 one eighth of its population,,Civilians and populations (unspecified),no
+one third of its population,,Civilians and populations (unspecified),no
+other minorities,,Civilians and populations (unspecified),no
 our civilian population,,Civilians and populations (unspecified),no
 our civilian population and people,,Civilians and populations (unspecified),no
+our civilians,,Civilians and populations (unspecified),no
+"over 200,000 innocent lives",,Civilians and populations (unspecified),no
+"over 200,000 people",,Civilians and populations (unspecified),no
 people,,Civilians and populations (unspecified),no
+people against whom that genocide was allegedly committed,,Civilians and populations (unspecified),no
+people in villages and people in camps for displaced persons,,Civilians and populations (unspecified),no
+people of a specific group,,Civilians and populations (unspecified),no
+people of its own country,,Civilians and populations (unspecified),no
+people of that region,,Civilians and populations (unspecified),no
+people of this fledgling republic,,Civilians and populations (unspecified),no
+people who survived,,Civilians and populations (unspecified),no
+people who survived the genocide,,Civilians and populations (unspecified),no
+people who were under threat,,Civilians and populations (unspecified),no
+"people, solely because of their leftist or nationalist philosophies",,Civilians and populations (unspecified),no
+peoples seeking freedom and independence,,Civilians and populations (unspecified),no
 population,,Civilians and populations (unspecified),no
+population of that country,,Civilians and populations (unspecified),no
+populations,,Civilians and populations (unspecified),no
+populations living atop the coveted wealth,,Civilians and populations (unspecified),no
 populations of the territories thus acquired,,Civilians and populations (unspecified),no
 refugees,,Civilians and populations (unspecified),no
+religious and ethnic minorities,,Civilians and populations (unspecified),no
+religious and ethnic minorities throughout the region,,Civilians and populations (unspecified),no
+remaining residents of the strip,,Civilians and populations (unspecified),no
+remnants of a people,,Civilians and populations (unspecified),no
+rwanda and its human population,,Civilians and populations (unspecified),no
+same people,,Civilians and populations (unspecified),no
+some of the same communities,,Civilians and populations (unspecified),no
+specific ethnicities or communities,,Civilians and populations (unspecified),no
+sudan's own citizens,,Civilians and populations (unspecified),no
+tens of millions of people,,Civilians and populations (unspecified),no
+that people,,Civilians and populations (unspecified),no
+that population,,Civilians and populations (unspecified),no
+that struggling people,,Civilians and populations (unspecified),no
+their own people,,Civilians and populations (unspecified),no
+their people,,Civilians and populations (unspecified),no
+these people,,Civilians and populations (unspecified),no
+these populations,,Civilians and populations (unspecified),no
+those civilians,,Civilians and populations (unspecified),no
 thousands of civilians,,Civilians and populations (unspecified),no
+thousands of innocent civilians,,Civilians and populations (unspecified),no
+thousands of innocent people,,Civilians and populations (unspecified),no
+thousands of people with leftist or nationalist philosophies,,Civilians and populations (unspecified),no
+"thousands of people, mostly innocent civilians",,Civilians and populations (unspecified),no
+threatened populations,,Civilians and populations (unspecified),no
+two hundred thousand refugees,,Civilians and populations (unspecified),no
 unarmed civilians,,Civilians and populations (unspecified),no
+up to 1 million people,,Civilians and populations (unspecified),no
+various religious minorities,,Civilians and populations (unspecified),no
+whole families and communities belonging to a certain ethnic group,,Civilians and populations (unspecified),no
+whole peoples,,Civilians and populations (unspecified),no
+whole populations,,Civilians and populations (unspecified),no
+abused women of eastern congo,,Congolese,no
 children and women in the eastern democratic republic of the congo,,Congolese,no
 civilians in ituri,,Congolese,no
+civilians in the eastern democratic republic of the congo,,Congolese,no
+congolese,,Congolese,no
+congolese civilians,,Congolese,no
+congolese people,,Congolese,no
+congolese refugees,,Congolese,no
+innocent kinyarwanda-speaking congolese,,Congolese,no
 kinyarwanda-speaking congolese,,Congolese,no
+people of the congo,,Congolese,no
+people of the eastern democratic republic of the congo,,Congolese,no
+populations... in the eastern part of the democratic republic of the congo,,Congolese,no
+thousands of innocent congolese,,Congolese,no
 "women, young people and children of the democratic republic of the congo",,Congolese,no
+young congolese,,Congolese,no
 young congolese girls and women,,Congolese,no
 dominican people,,Dominicans,no
 us dominicans,,Dominicans,no
 citizens of west darfur,,"Fur, Masalit and Zaghawa (Darfur)",no
+civilians in darfur,,"Fur, Masalit and Zaghawa (Darfur)",no
 civilians in darfur and other regions,,"Fur, Masalit and Zaghawa (Darfur)",no
 civilians in el fasher,,"Fur, Masalit and Zaghawa (Darfur)",no
 "civilians in el geneina, west darfur",,"Fur, Masalit and Zaghawa (Darfur)",no
+"civilians in geneina, west darfur",,"Fur, Masalit and Zaghawa (Darfur)",no
+civilians in zamzam,,"Fur, Masalit and Zaghawa (Darfur)",no
 darfur victims,,"Fur, Masalit and Zaghawa (Darfur)",no
 "fur, masalit and zaghawa ethnic groups",,"Fur, Masalit and Zaghawa (Darfur)",no
 "fur, masalit and zaghawa groups",,"Fur, Masalit and Zaghawa (Darfur)",no
 "fur, masalit and zaghawa populations",,"Fur, Masalit and Zaghawa (Darfur)",no
 "fur, massalit and zaghawa",,"Fur, Masalit and Zaghawa (Darfur)",no
 "fur, zaghawa and massalit",,"Fur, Masalit and Zaghawa (Darfur)",no
+inhabitants of el fasher,,"Fur, Masalit and Zaghawa (Darfur)",no
 masalit and other tribes,,"Fur, Masalit and Zaghawa (Darfur)",no
 masalit community,,"Fur, Masalit and Zaghawa (Darfur)",no
+masalit ethnic group,,"Fur, Masalit and Zaghawa (Darfur)",no
 masalit tribe,,"Fur, Masalit and Zaghawa (Darfur)",no
+masalit tribe in el geneina,,"Fur, Masalit and Zaghawa (Darfur)",no
+masalit tribe in west darfur,,"Fur, Masalit and Zaghawa (Darfur)",no
 massalit and other native african tribes,,"Fur, Masalit and Zaghawa (Darfur)",no
+most vulnerable in darfur,,"Fur, Masalit and Zaghawa (Darfur)",no
 people of darfur,,"Fur, Masalit and Zaghawa (Darfur)",no
+residents of darfur,,"Fur, Masalit and Zaghawa (Darfur)",no
+specific communities in el geneina,,"Fur, Masalit and Zaghawa (Darfur)",no
+victims in darfur,,"Fur, Masalit and Zaghawa (Darfur)",no
 victims of darfur,,"Fur, Masalit and Zaghawa (Darfur)",no
 victims of genocide and atrocities in darfur,,"Fur, Masalit and Zaghawa (Darfur)",no
 victims of the genocide in darfur,,"Fur, Masalit and Zaghawa (Darfur)",no
+"zaghawa, massalit, tunjur, fur and berti",,"Fur, Masalit and Zaghawa (Darfur)",no
 greeks in turkey,,Greeks,no
 hazaras,,Hazaras,no
 indigenous inhabitants,,Indigenous peoples,no
@@ -224,77 +488,121 @@ indigenous population,,Indigenous peoples,no
 native,,Indigenous peoples,no
 native peoples,,Indigenous peoples,no
 affected communities in iraq,,Iraqis,no
+all iraqis,,Iraqis,no
 brotherly iraqi people,,Iraqis,no
 certain categories of both iraqi and syrian society,,Iraqis,no
 children of iraq,,Iraqis,no
 innocent iraqis,,Iraqis,no
 iraq and its children,,Iraqis,no
+iraqi and other victims,,Iraqis,no
 iraqi children,,Iraqis,no
 iraqi civilians,,Iraqis,no
 iraqi minorities,,Iraqis,no
 iraqi people,,Iraqis,no
+"iraqi people, especially yazidis",,Iraqis,no
 iraqi population,,Iraqis,no
 iraqi shiites in the south,,Iraqis,no
+iraqis,,Iraqis,no
+over 2 million iraqi kurds,,Iraqis,no
+"over 4 million iraqis — muslims, yazidis and christians",,Iraqis,no
 people of iraq,,Iraqis,no
 people of iraq and syria,,Iraqis,no
+"people of iraq, particularly its yazidi communities",,Iraqis,no
 populations of iraq and other states,,Iraqis,no
 religious and ethnic minorities in iraq and syria,,Iraqis,no
 segments of the iraqi population,,Iraqis,no
 various communities in iraq,,Iraqis,no
+a single israeli,,Israelis,no
 israel,,Israelis,no
 israel's citizens,,Israelis,no
+israeli,,Israelis,no
 israeli citizens,,Israelis,no
 israeli civilians,,Israelis,no
 israelis,,Israelis,no
+"israelis, in the claim being reported",,Israelis,no
 jewish state,,Israelis,no
 people of israel,,Israelis,no
 state of israel,,Israelis,no
+both israeli and palestinian civilians,,Israelis and Palestinians,no
+both israelis and palestinians,,Israelis and Palestinians,no
 israeli and palestinian civilians,,Israelis and Palestinians,no
+israelis and palestinians,,Israelis and Palestinians,no
+"ivorians of dioula and baoulé ethnicities, ecowas nationals, and africans of the muslim faith",,Ivorians,no
 "ivorians of dioula and baoulé ethnicities, nationals from other ecowas states living in côte d'ivoire, and africans of the muslim faith",,Ivorians,no
+ivorians of dioula and baoulé ethnicities; nationals from other ecowas states living in côte d'ivoire; africans of the muslim faith,,Ivorians,no
 6 million jews,,Jews,no
 entire jewish people,,Jews,no
 gentiles and jews,,Jews,no
 israel and jews,,Jews,no
+israel and jews worldwide,,Jews,no
+jewish,,Jews,no
 jewish people,,Jews,no
 jewish refugees,,Jews,no
+jewish refugees victims of nazi oppression,,Jews,no
 jewish survivors and descendants of survivors and victims,,Jews,no
+jewish victims of the nazi genocide,,Jews,no
 jews,,Jews,no
+jews during the second world war,,Jews,no
+jews from the warsaw ghetto,,Jews,no
 jews in germany,,Jews,no
 jews in nazi germany,,Jews,no
 jews in the warsaw ghetto,,Jews,no
 jews of europe,,Jews,no
 jews worldwide,,Jews,no
 civilians in jordan,,Jordanians,no
+innocent jordanians,,Jordanians,no
 jordanian civilians,,Jordanians,no
+jordanians,,Jordanians,no
+albanian civilians,,Kosovo Albanians,no
+albanian deportees,,Kosovo Albanians,no
 albanian kosovars,,Kosovo Albanians,no
 albanian people of kosovo,,Kosovo Albanians,no
 albanian population,,Kosovo Albanians,no
 albanians,,Kosovo Albanians,no
 albanians from kosovo,,Kosovo Albanians,no
+albanians in kosovo and metohija,,Kosovo Albanians,no
 albanians of kosovo,,Kosovo Albanians,no
 albanians of kosovo and other peoples,,Kosovo Albanians,no
 entire albanian population of kosovo,,Kosovo Albanians,no
 ethnic albanian refuges from kosovo,,Kosovo Albanians,no
+ethnic albanian refuges from kosovo into albania,,Kosovo Albanians,no
 ethnic albanians,,Kosovo Albanians,no
+innocent albanian civilians,,Kosovo Albanians,no
 kosova,,Kosovo Albanians,no
 kosovar albanians,,Kosovo Albanians,no
 kosovar women,,Kosovo Albanians,no
 kosovars,,Kosovo Albanians,no
 kosovo,,Kosovo Albanians,no
+millions of innocent albanian civilians,,Kosovo Albanians,no
 people of kosovo,,Kosovo Albanians,no
+"civilian population of the country, in particular in those regions in which the kurds live and in the south of the country",,Kurds,no
+displaced persons and refugees in camps in kurdistan,,Kurds,no
 iraqi kurds,,Kurds,no
+kurdish citizens,,Kurds,no
 kurdish minority and other parts of the iraqi population,,Kurds,no
+kurdish people,,Kurds,no
+kurds,,Kurds,no
+many of its kurdish citizens,,Kurds,no
 civilian inhabitants in west beirut and elsewhere,,Lebanese,no
 civilian population in southern lebanon,,Lebanese,no
 civilian population of beirut,,Lebanese,no
 civilians in beirut,,Lebanese,no
 innocent people in lebanon,,Lebanese,no
 lebanese civilians,,Lebanese,no
+people of lebanon,,Lebanese,no
+people of southern lebanon,,Lebanese,no
 population of beirut,,Lebanese,no
+both lebanese and palestinians,,Lebanese and Palestinians,no
+civilians and civilian infrastructure in both gaza and lebanon,,Lebanese and Palestinians,no
 civilians in both gaza and lebanon,,Lebanese and Palestinians,no
+civilians in gaza and lebanon,,Lebanese and Palestinians,no
+"independent sovereign state of lebanon and its capital beirut, its civilian population and its palestinian refugee guests",,Lebanese and Palestinians,no
 innocent lebanese and palestinian people,,Lebanese and Palestinians,no
 innocent lebanese and palestinian peoples,,Lebanese and Palestinians,no
+innocent palestinians and lebanese civilians,,Lebanese and Palestinians,no
+lebanese and palestinian,,Lebanese and Palestinians,no
 lebanese and palestinian civilians,,Lebanese and Palestinians,no
+lebanese and palestinian people,,Lebanese and Palestinians,no
 lebanese and palestinian peoples,,Lebanese and Palestinians,no
 lebanese and palestinian populations,,Lebanese and Palestinians,no
 lebanese and palestinian refugee guests,,Lebanese and Palestinians,no
@@ -303,83 +611,185 @@ lebanese and palestinians,,Lebanese and Palestinians,no
 lebanese and the palestinian peoples,,Lebanese and Palestinians,no
 lebanese people and palestinian refugees,,Lebanese and Palestinians,no
 lebanon and the palestinian refugees,,Lebanese and Palestinians,no
+lebanon and the palestinians,,Lebanese and Palestinians,no
+"lebanon, its people and the palestinian people residing therein",,Lebanese and Palestinians,no
+"palestine, lebanon and syria",,Lebanese and Palestinians,no
 palestinian and lebanese civilian casualties,,Lebanese and Palestinians,no
+palestinian and lebanese civilians,,Lebanese and Palestinians,no
 palestinian and lebanese peoples,,Lebanese and Palestinians,no
+palestinian people and lebanese people,,Lebanese and Palestinians,no
 palestinian people and the innocent lebanese people,,Lebanese and Palestinians,no
+palestinian people and the lebanese people,,Lebanese and Palestinians,no
 palestinian people and the lebanese republic,,Lebanese and Palestinians,no
+"palestinian people in the occupied palestinian territories and in refugee camps in lebanon, as well as against the innocent lebanese people",,Lebanese and Palestinians,no
+"palestinian people in the occupied palestinian territories and in refugee camps in lebanon, as well as the innocent lebanese people",,Lebanese and Palestinians,no
 palestinian refugees and lebanese,,Lebanese and Palestinians,no
+palestinian refugees in south lebanon and lebanese civilians,,Lebanese and Palestinians,no
+"palestinian refugees, and just as many lebanese",,Lebanese and Palestinians,no
+palestinians and lebanese,,Lebanese and Palestinians,no
 palestinians and lebanese civilians,,Lebanese and Palestinians,no
 palestinians and the lebanese,,Lebanese and Palestinians,no
 palestinians and the people of lebanon,,Lebanese and Palestinians,no
+palestinians in the gaza strip and now lebanon,,Lebanese and Palestinians,no
 palestinians in the refugee camps in lebanon,,Lebanese and Palestinians,no
 palestinians or the lebanese,,Lebanese and Palestinians,no
+"palestinians, and now on the people of lebanon",,Lebanese and Palestinians,no
 "palestinians, syrians, lebanese, egyptians, jordanians and nationals of other countries",,Lebanese and Palestinians,no
 "palestinians, the syrians, the lebanese, the egyptians, the jordanians and others",,Lebanese and Palestinians,no
+"people of lebanon and arab and palestinian men, women and children",,Lebanese and Palestinians,no
 people of lebanon and palestine,,Lebanese and Palestinians,no
 people of palestine and lebanon,,Lebanese and Palestinians,no
+"those hundreds of thousands of palestinian refugees, and just as many lebanese",,Lebanese and Palestinians,no
 defenseless muslims,,Muslims (unspecified),no
 muslim people,,Muslims (unspecified),no
 muslim population,,Muslims (unspecified),no
 muslim refugees,,Muslims (unspecified),no
 muslims,,Muslims (unspecified),no
 muslims and others,,Muslims (unspecified),no
+40 million muslims residing in india,india_muslims,Muslims in India,no
+more than 200 million muslims,india_muslims,Muslims in India,no
 muslim population in india,,Muslims in India,no
 muslim population of east punjab,,Muslims in India,no
 muslim population of the east punjab districts and states,,Muslims in India,no
+"muslim population of west punjab, east punjab and other places in india",india_muslims,Muslims in India,no
+"muslim refugees who had escaped from east punjab, rajputana and the indian states",india_muslims,Muslims in India,no
 muslim residents of the indian union,,Muslims in India,no
 muslims,india_muslims,Muslims in India,no
+muslims from india,india_muslims,Muslims in India,no
 muslims in india,,Muslims in India,no
+muslims in india and in occupied jammu and kashmir,india_muslims,Muslims in India,no
+"muslims in the dominion of india, particularly at allahabad and elsewhere in the united province",india_muslims,Muslims in India,no
 muslims of india,,Muslims in India,no
+muslims of the east punjab,india_muslims,Muslims in India,no
+muslims residing in india,india_muslims,Muslims in India,no
+"muslims—men, women and children",india_muslims,Muslims in India,no
+kashmiri people,,Muslims of Jammu and Kashmir,no
+moslems in jammu and kashmir,,Muslims of Jammu and Kashmir,no
 muslim majority in the state,,Muslims of Jammu and Kashmir,no
 muslim population of the state,,Muslims of Jammu and Kashmir,no
 muslim subjects,,Muslims of Jammu and Kashmir,no
 black namibian women,,Namibians,no
+black namibian women and the african population,,Namibians,no
 communities in namibia,,Namibians,no
+hapless and uprooted namibian refugees,,Namibians,no
+"hapless, dispossessed namibian refugees",,Namibians,no
 indigenous peoples—the hereros and the ovambos,,Namibians,no
 namibia,,Namibians,no
 namibian people,,Namibians,no
 namibian refugees,,Namibians,no
+namibians,,Namibians,no
 people of namibia,,Namibians,no
+2 million palestinians,,Palestinians,no
+2 million palestinians who remain in gaza,,Palestinians,no
+2.3 million palestinians,,Palestinians,no
 3 million or more palestinians,,Palestinians,no
+"300,000 palestinians on our land",,Palestinians,no
 "37,000 innocent people in the gaza strip",,Palestinians,no
 "400,000 palestinians",,Palestinians,no
+all palestinians,,Palestinians,no
+all palestinians civilians,,Palestinians,no
+all the children of palestine,,Palestinians,no
 arab people of palestine,,Palestinians,no
 "arab peoples, in particular the palestinian people",,Palestinians,no
 brotherly palestinian people,,Palestinians,no
 brotherly palestinian people in the gaza strip,,Palestinians,no
+brotherly palestinian people in the gaza strip and the west bank,,Palestinians,no
+children in gaza,,Palestinians,no
+children in the gaza strip,,Palestinians,no
+children of gaza,,Palestinians,no
+children of palestine,,Palestinians,no
+civilian lives in gaza,,Palestinians,no
+civilian lives in the northern gaza strip,,Palestinians,no
 civilian palestinian population,,Palestinians,no
+civilian palestinians,,Palestinians,no
 civilian population in gaza,,Palestinians,no
 civilian population in the gaza strip,,Palestinians,no
 civilian population of gaza,,Palestinians,no
 civilian population of the gaza strip,,Palestinians,no
+civilians and entire communities in gaza,,Palestinians,no
+"civilians and innocent people in the occupied palestinian territory, and especially in gaza",,Palestinians,no
 civilians in gaza,,Palestinians,no
+civilians in gaza and the occupied palestinian territories,,Palestinians,no
+"civilians in gaza, including children",,Palestinians,no
+"civilians in gaza, most of them women and children",,Palestinians,no
 civilians in the gaza strip,,Palestinians,no
+"civilians in the gaza strip, especially women and children",,Palestinians,no
+"civilians, particularly in gaza",,Palestinians,no
+courageous palestinian women,,Palestinians,no
+defenceless civilians in the gaza strip,,Palestinians,no
 defenceless palestinian civilians,,Palestinians,no
 defenceless palestinian people,,Palestinians,no
 defenceless palestinian population,,Palestinians,no
+defenceless palestinians,,Palestinians,no
 defenceless people of gaza,,Palestinians,no
+"defenceless people, including the palestinians in gaza",,Palestinians,no
+desperate population in gaza,,Palestinians,no
+entire palestinian people,,Palestinians,no
 entire population of gaza,,Palestinians,no
+entirety of palestine,,Palestinians,no
+entrapped and embattled people of gaza,,Palestinians,no
 every palestinian,,Palestinians,no
 every palestinian in gaza,,Palestinians,no
+families in northern gaza,,Palestinians,no
+fraternal palestinian people,,Palestinians,no
 future generations of the palestinian people,,Palestinians,no
+gaza,,Palestinians,no
+gaza and its people,,Palestinians,no
+gaza people,,Palestinians,no
+gaza strip,,Palestinians,no
 gaza's children,,Palestinians,no
 gaza's people,,Palestinians,no
+gaza's sons and daughters,,Palestinians,no
+gazan children,,Palestinians,no
+gazans,,Palestinians,no
+helpless palestinian civilians in gaza,,Palestinians,no
+"hundreds of thousands of palestinians, many of whom are children",,Palestinians,no
+innocent palestinian citizens,,Palestinians,no
+innocent palestinian civilians,,Palestinians,no
+"innocent palestinian civilians, including women and children",,Palestinians,no
+innocent palestinian life,,Palestinians,no
+innocent palestinian lives,,Palestinians,no
 innocent palestinian people in the gaza strip,,Palestinians,no
 innocent palestinians,,Palestinians,no
 innocent palestinians in the gaza strip and the west bank,,Palestinians,no
+"innocent palestinians, mostly women and children",,Palestinians,no
 "innocent people in the camps, particularly in jenin",,Palestinians,no
+innocent people in the gaza strip,,Palestinians,no
 its civilian population and its palestinian refugee guests,,Palestinians,no
+lives in the gaza strip,,Palestinians,no
+men and women of palestine,,Palestinians,no
+millions of palestinians,,Palestinians,no
+millions of palestinians living under occupation or forced into exile,,Palestinians,no
+more than 1 million palestinians in gaza city,,Palestinians,no
+more than 1.5 million palestinians in gaza,,Palestinians,no
+"more than 2 million palestinians, mostly women and children",,Palestinians,no
 more than 750 palestinians,,Palestinians,no
+"nearly 70,000 palestinians in the gaza strip",,Palestinians,no
+occupied palestinian people,,Palestinians,no
 oppressed people of palestine,,Palestinians,no
 our brother palestinian people,,Palestinians,no
 our brothers in occupied palestine,,Palestinians,no
+our palestinian brothers,,Palestinians,no
+our palestinian brothers and sisters,,Palestinians,no
+our people in gaza,,Palestinians,no
 our people in palestine,,Palestinians,no
+"our people in palestine, particularly in the gaza strip",,Palestinians,no
 our people in the gaza strip,,Palestinians,no
+palestine in gaza,,Palestinians,no
 palestine people,,Palestinians,no
+palestine population in the gaza strip,,Palestinians,no
 palestinian,,Palestinians,no
+palestinian and other arab,,Palestinians,no
 palestinian arab people,,Palestinians,no
 palestinian arabs,,Palestinians,no
+palestinian brethren,,Palestinians,no
+palestinian brothers and sisters,,Palestinians,no
+palestinian children,,Palestinians,no
+palestinian children and civilians,,Palestinians,no
+palestinian children and families in gaza,,Palestinians,no
 palestinian children and men and women,,Palestinians,no
+"palestinian children and men and women, young and aged, all of them unarmed",,Palestinians,no
+palestinian children and palestinians under the rubble,,Palestinians,no
 palestinian children under the age of 10,,Palestinians,no
 "palestinian children, women and men",,Palestinians,no
 palestinian citizens,,Palestinians,no
@@ -387,43 +797,97 @@ palestinian civilian population,,Palestinians,no
 palestinian civilian population in gaza,,Palestinians,no
 palestinian civilians,,Palestinians,no
 palestinian civilians in gaza,,Palestinians,no
+"palestinian civilians in those premises, including women and children",,Palestinians,no
+palestinian communities,,Palestinians,no
+palestinian families,,Palestinians,no
 palestinian fighters,,Palestinians,no
 palestinian humanitarian workers,,Palestinians,no
 palestinian inhabitants,,Palestinians,no
+palestinian journalists and ordinary citizens,,Palestinians,no
+palestinian land and into the lives of its people,,Palestinians,no
+palestinian leaders,,Palestinians,no
 palestinian leadership and the palestinian people,,Palestinians,no
+palestinian life and livelihood,,Palestinians,no
+palestinian lives,,Palestinians,no
+palestinian muslims,,Palestinians,no
+palestinian nation,,Palestinians,no
 palestinian people,,Palestinians,no
 palestinian people and all those who resist israeli aggressive and expansionist policies in the other arab states,,Palestinians,no
+palestinian people and other arab peoples,,Palestinians,no
+palestinian people in and outside occupied palestine,,Palestinians,no
 palestinian people in gaza,,Palestinians,no
+palestinian people in gaza and elsewhere in the occupied palestinian territory,,Palestinians,no
+palestinian people in gaza and in the west bank,,Palestinians,no
 palestinian people in gaza and other occupied palestinian territories,,Palestinians,no
+"palestinian people in gaza, including in northern gaza",,Palestinians,no
+palestinian people in general and in the gaza strip in particular,,Palestinians,no
 palestinian people in the gaza strip,,Palestinians,no
+palestinian people in the gaza strip and the west bank,,Palestinians,no
+palestinian people in the occupied gaza strip,,Palestinians,no
+palestinian people in the west bank,,Palestinians,no
 palestinian people of the gaza strip,,Palestinians,no
+palestinian population,,Palestinians,no
 palestinian population in gaza,,Palestinians,no
 palestinian refugees,,Palestinians,no
+palestinian refugees and palestinian civilian population,,Palestinians,no
 palestinian refugees and palestinian civilian population in gaza,,Palestinians,no
 palestinian refugees and the civilian population of beirut,,Palestinians,no
+palestinian refugees the agency serves and the entire palestinian civilian population in gaza,,Palestinians,no
+palestinian refugees the agency serves and the palestinian civilian population,,Palestinians,no
 palestinian residents,,Palestinians,no
+palestinian side,,Palestinians,no
 palestinian women,,Palestinians,no
+palestinian women and girls,,Palestinians,no
+palestinian women and girls in gaza,,Palestinians,no
 palestinians,,Palestinians,no
+palestinians and the population of gaza,,Palestinians,no
+palestinians as a distinct people,,Palestinians,no
+palestinians civilians,,Palestinians,no
+palestinians civilians in gaza,,Palestinians,no
+palestinians in beirut and elsewhere,,Palestinians,no
 palestinians in gaza,,Palestinians,no
 palestinians in gaza and the west bank,,Palestinians,no
+palestinians in gaza city,,Palestinians,no
 palestinians in the gaza strip,,Palestinians,no
 palestinians living there,,Palestinians,no
+palestinians living under occupation or forced into exile,,Palestinians,no
+palestinians of the gaza strip,,Palestinians,no
 palestinians throughout gaza,,Palestinians,no
+"palestinians — women, children and old people",,Palestinians,no
+"palestinians, especially in gaza",,Palestinians,no
+people from both the gaza strip and the west bank,,Palestinians,no
 people in gaza,,Palestinians,no
 people of gaza,,Palestinians,no
+people of gaza and the entire state of palestine,,Palestinians,no
 people of palestine,,Palestinians,no
 peoples of palestine and of the occupied arab territories,,Palestinians,no
+peoples of palestine and south africa,,Palestinians,no
 population in gaza,,Palestinians,no
 population of gaza,,Palestinians,no
+population of palestine,,Palestinians,no
 population of the gaza strip,,Palestinians,no
+state of palestine,,Palestinians,no
+survivors and the children of gaza,,Palestinians,no
+survivors in gaza,,Palestinians,no
+survivors of the genocide in gaza,,Palestinians,no
 their palestinian brethren,,Palestinians,no
+their sisters in the occupied palestinian territories,,Palestinians,no
 those palestinians still remaining on their own land,,Palestinians,no
+thousands of innocent palestinian lives,,Palestinians,no
 tire palestinian nation,,Palestinians,no
+two generations of palestinian arabs,,Palestinians,no
 unarmed civilians in the gaza strip,,Palestinians,no
 unarmed palestinian civilians in the camps of sabra and shatila,,Palestinians,no
 unarmed palestinian population,,Palestinians,no
 uprooted palestinian people,,Palestinians,no
+victims in gaza,,Palestinians,no
+victims of the genocide perpetrated in gaza,,Palestinians,no
+we palestinians,,Palestinians,no
+women and children in gaza,,Palestinians,no
 women in the occupied palestinian territories,,Palestinians,no
+women of palestine and the palestinian people,,Palestinians,no
+women of palestine and the palestinian people as a whole,,Palestinians,no
+women... in the occupied palestinian territories,,Palestinians,no
 bosnia and herzegovina,,People of Bosnia and Herzegovina,no
 bosnia and herzegovina and its people,,People of Bosnia and Herzegovina,no
 bosniacs and croats,,People of Bosnia and Herzegovina,no
@@ -439,6 +903,7 @@ bosnian population of srebrenica,,People of Bosnia and Herzegovina,no
 bosnian society,,People of Bosnia and Herzegovina,no
 bosnians,,People of Bosnia and Herzegovina,no
 bosnians in srebrenica,,People of Bosnia and Herzegovina,no
+citizens of bosnia and herzegovina,,People of Bosnia and Herzegovina,no
 croats in bosnia and herzegovina,,People of Bosnia and Herzegovina,no
 defenceless bosnian civilians,,People of Bosnia and Herzegovina,no
 defenceless people of bosnia,,People of Bosnia and Herzegovina,no
@@ -450,18 +915,26 @@ people of bosnia and herzegovina,,People of Bosnia and Herzegovina,no
 "people of the multi-ethnic, multi-religious, pluralistic republic of bosnia and herzegovina",,People of Bosnia and Herzegovina,no
 people of the republic of bosnia and herzegovina,,People of Bosnia and Herzegovina,no
 population of bihac,,People of Bosnia and Herzegovina,no
+populations of the republic of bosnia and herzegovina,,People of Bosnia and Herzegovina,no
+republic and citizens of bosnia and herzegovina,,People of Bosnia and Herzegovina,no
 republic of bosnia and herzegovina,,People of Bosnia and Herzegovina,no
 stricken people of bosnia,,People of Bosnia and Herzegovina,no
+victims of the genocide and the conflict in bosnia and herzegovina,,People of Bosnia and Herzegovina,no
 civilian population in russia- backed separatist regions,,People of Donbas,no
 civilian population in russian-backed separatist-controlled areas,,People of Donbas,no
 people in donbas,,People of Donbas,no
 people of donbas,,People of Donbas,no
+people of donetsk,,People of Donbas,no
 population in russian- backed separatist-controlled areas,,People of Donbas,no
+residents of donbas,,People of Donbas,no
 angolan and cabindan brothers,,"Peoples of Angola, Mozambique and Guinea",no
+angolan and mozambican children under the age of five,,"Peoples of Angola, Mozambique and Guinea",no
 angolan civilian population,,"Peoples of Angola, Mozambique and Guinea",no
 angolan people,,"Peoples of Angola, Mozambique and Guinea",no
 angolans,,"Peoples of Angola, Mozambique and Guinea",no
 children in angola and mozambique,,"Peoples of Angola, Mozambique and Guinea",no
+innocent and defenceless angolan civilian population,,"Peoples of Angola, Mozambique and Guinea",no
+"innocent and defenceless angolan civilian population, including old women and children",,"Peoples of Angola, Mozambique and Guinea",no
 innocent and unarmed africans of mozambique,,"Peoples of Angola, Mozambique and Guinea",no
 "our people and the people of the neighbouring peace-loving countries of zambia, botswana and mozambique",,"Peoples of Angola, Mozambique and Guinea",no
 our people in angola and zambia,,"Peoples of Angola, Mozambique and Guinea",no
@@ -471,11 +944,16 @@ peace-loving peoples of southern angola,,"Peoples of Angola, Mozambique and Guin
 people of angola,,"Peoples of Angola, Mozambique and Guinea",no
 "people of angola, mozambique, guinea and cape verde",,"Peoples of Angola, Mozambique and Guinea",no
 people of cabinda,,"Peoples of Angola, Mozambique and Guinea",no
+"peoples of .angola, mozambique and guinea",,"Peoples of Angola, Mozambique and Guinea",no
 "peoples of angola, mozambique and guinea",,"Peoples of Angola, Mozambique and Guinea",no
+population of the cabinda enclave,,"Peoples of Angola, Mozambique and Guinea",no
 peoples of yugoslavia,,Peoples of Yugoslavia,no
+approximately 1 million rohingyas,,Rohingya,no
+forcibly displaced rohingya,,Rohingya,no
 muslims,myanmar_rohingya,Rohingya,no
 rohingya,,Rohingya,no
 rohingya community,,Rohingya,no
+rohingya community in myanmar,,Rohingya,no
 rohingya in rakhine state,,Rohingya,no
 rohingya minority,,Rohingya,no
 rohingya minority in myanmar,,Rohingya,no
@@ -483,27 +961,54 @@ rohingya people,,Rohingya,no
 rohingya population,,Rohingya,no
 rohingya population and other groups in rakhine state,,Rohingya,no
 rohingya refugees,,Rohingya,no
+rohingyas,,Rohingya,no
 "800,000 entirely innocent people in rwanda",,Rwandans,no
+a small number of rwandans,,Rwandans,no
+an ethnic group in rwanda,,Rwandans,no
+approximately one million rwandese,,Rwandans,no
+girls in rwanda,,Rwandans,no
+hundreds of thousands in rwanda in 1994,,Rwandans,no
+hundreds of thousands of rwandan civilians,,Rwandans,no
+hundreds of thousands of rwandan victims,,Rwandans,no
 hundreds of thousands of victims of the genocide in rwanda,,Rwandans,no
+innocent people in rwanda,,Rwandans,no
+innocent rwandese,,Rwandans,no
 nearly 1 million rwandans,,Rwandans,no
+one million rwandese,,Rwandans,no
 people of rwanda,,Rwandans,no
 people slaughtered in rwanda,,Rwandans,no
 population of rwanda,,Rwandans,no
 rwanda,,Rwandans,no
 rwanda as a whole,,Rwandans,no
 rwanda genocide survivors,,Rwandans,no
+rwandan civilians,,Rwandans,no
+rwandan nationals,,Rwandans,no
 rwandan people,,Rwandans,no
 rwandan victims,,Rwandans,no
 rwandan women,,Rwandans,no
 rwandans,,Rwandans,no
+rwandans in rwanda,,Rwandans,no
 rwandans of all different ethnic groups,,Rwandans,no
+rwandans who are victims of the genocide,,Rwandans,no
+rwandese,,Rwandans,no
+rwandese communities,,Rwandans,no
+rwandese people,,Rwandans,no
 survivors of genocide in rwanda,,Rwandans,no
+survivors of rwandan genocide,,Rwandans,no
+survivors of the 1994 genocide in rwanda,,Rwandans,no
 survivors of the rwanda genocide,,Rwandans,no
 their fellow rwandans,,Rwandans,no
 their rwandan brothers,,Rwandans,no
+those who fell victim to genocide in rwanda in 1994,,Rwandans,no
+thousands of rwandan victims,,Rwandans,no
 thousands of rwandans,,Rwandans,no
+thousands of rwandans of all different ethnic groups,,Rwandans,no
+victims and survivors in rwanda,,Rwandans,no
 victims and survivors of the 1994 genocide in rwanda,,Rwandans,no
+victims and survivors of the genocide in rwanda,,Rwandans,no
+victims and survivors of the rwandan genocide,,Rwandans,no
 victims of genocide in rwanda,,Rwandans,no
+victims of the 1994 genocide in rwanda,,Rwandans,no
 victims of the genocide in rwanda,,Rwandans,no
 victims of the rwandan genocide,,Rwandans,no
 women of rwanda,,Rwandans,no
@@ -517,39 +1022,74 @@ his own citizens in the south of sudan,,South Sudanese,no
 population of south sudan,,South Sudanese,no
 populations of south sudan,,South Sudanese,no
 his people,,Speaker's own people (unspecified),no
+hundreds of thousands of our fellow human beings,,Speaker's own people (unspecified),no
 its own people,,Speaker's own people (unspecified),no
+more than one million of our people,,Speaker's own people (unspecified),no
+my people,,Speaker's own people (unspecified),no
+my people in europe,,Speaker's own people (unspecified),no
+"our children, our babies and their mothers",,Speaker's own people (unspecified),no
+"our children, our babies and their mothers — entire families",,Speaker's own people (unspecified),no
+our citizens,,Speaker's own people (unspecified),no
+"our citizens, many of whom were children",,Speaker's own people (unspecified),no
+our country,,Speaker's own people (unspecified),no
 our people,,Speaker's own people (unspecified),no
+our people and children,,Speaker's own people (unspecified),no
+our peoples,,Speaker's own people (unspecified),no
+people of my country,,Speaker's own people (unspecified),no
 2.5 million sudanese citizens in the camps,,Sudanese,no
 people of the sudan,,Sudanese,no
+sudanese citizens in the camps,,Sudanese,no
 sudanese people,,Sudanese,no
+sudanese women and girls,,Sudanese,no
 civilians in syria,,Syrians,no
 syrian people,,Syrians,no
 defenceless turkish community,,Turkish Cypriots,no
+"defenceless turkish community, including women and children",,Turkish Cypriots,no
 innocent turks of cyprus,,Turkish Cypriots,no
+turkish community,,Turkish Cypriots,no
+turkish cypriot community,,Turkish Cypriots,no
 turkish cypriot people,,Turkish Cypriots,no
+turkish cypriots,,Turkish Cypriots,no
 turkish race,,Turkish Cypriots,no
 turks,,Turkish Cypriots,no
 a targeted group,,Tutsi,no
 "approximately 2,000 tutsi refugees",,Tutsi,no
+"approximately 800,000 tutsi and moderate hutu",,Tutsi,no
 communities and families belonging to a particular ethnic group in rwanda,,Tutsi,no
 congolese tutsi,,Tutsi,no
 congolese tutsi and rwandophones,,Tutsi,no
 congolese tutsi communities,,Tutsi,no
 congolese tutsi community,,Tutsi,no
 "majority tutsi, but also hutu and others",,Tutsi,no
+"majority tutsi, hutu and others who had denounced the violence and horror",,Tutsi,no
+many thousands of tutsi in that stadium,,Tutsi,no
 more than 1 million tutsi,,Tutsi,no
+"more than 2,000 tutsi men, women and children",,Tutsi,no
+"more than 2,000 tutsi men, women and children at the nyange parish church",,Tutsi,no
+rwanda's tutsis,,Tutsi,no
+rwandan tutsi,,Tutsi,no
 rwandan tutsis,,Tutsi,no
+rwandan tutsis and muslim men and adolescents,,Tutsi,no
+their tutsi friends,,Tutsi,no
+thousands of tutsi in the parish of cyahinda in butare,,Tutsi,no
+thousands of tutsis,,Tutsi,no
 tutsi,,Tutsi,no
 tutsi and moderate hutu,,Tutsi,no
 tutsi and more than one million rwandans,,Tutsi,no
+tutsi and rwanda,,Tutsi,no
 tutsi and rwandaphones,,Tutsi,no
+tutsi and rwandaphones in the democratic republic of the congo,,Tutsi,no
 tutsi as a group,,Tutsi,no
 tutsi community,,Tutsi,no
 tutsi ethnic group,,Tutsi,no
 tutsi ethnic group in rwanda,,Tutsi,no
 tutsi ethnic population,,Tutsi,no
 tutsi friends,,Tutsi,no
+tutsi group,,Tutsi,no
+tutsi in 1994,,Tutsi,no
 tutsi in rwanda,,Tutsi,no
+"tutsi in rwanda, hutu moderates and others",,Tutsi,no
+"tutsi in rwanda; other blue helmets, including the 10 belgian peacekeepers",,Tutsi,no
 tutsi in the democratic republic of the congo,,Tutsi,no
 tutsi in the parish of cyahinda in butare,,Tutsi,no
 "tutsi men, women and children",,Tutsi,no
@@ -560,97 +1100,231 @@ tutsi people in rwanda,,Tutsi,no
 tutsi population,,Tutsi,no
 tutsi population of rwanda,,Tutsi,no
 "tutsi population of the country, moderate hutus",,Tutsi,no
+tutsi refugees,,Tutsi,no
 tutsi victims,,Tutsi,no
+tutsi; hutu and others who opposed it,,Tutsi,no
+tutsi; more than one million rwandans,,Tutsi,no
 tutsis,,Tutsi,no
 tutsis and moderate hutus,,Tutsi,no
 tutsis and numerous hutu members of the opposition,,Tutsi,no
 tutsis in rwanda,,Tutsi,no
 tutsis or moderate hutus,,Tutsi,no
+victims and survivors of the genocide against the tutsi,,Tutsi,no
 "civilians, including ukrainian children",,Ukrainians,no
+kidnapped ukrainian children,,Ukrainians,no
+stolen ukrainian children,,Ukrainians,no
 ukraine,,Ukrainians,no
+ukraine and ukrainians,,Ukrainians,no
 ukraine's civilian population,,Ukrainians,no
 ukraine's population,,Ukrainians,no
+ukrainian,,Ukrainians,no
 ukrainian children,,Ukrainians,no
+ukrainian children and civilians,,Ukrainians,no
 ukrainian nation,,Ukrainians,no
 ukrainian people,,Ukrainians,no
+ukrainian state and the ukrainian nation,,Ukrainians,no
 ukrainians,,Ukrainians,no
+ukrainians as a nation,,Ukrainians,no
+ukrainians in the occupied territories,,Ukrainians,no
+1 million victims,,Victims and survivors (unspecified),no
 "10,000 and more living victims of genocide",,Victims and survivors (unspecified),no
+2 million victims,,Victims and survivors (unspecified),no
+"2,000 victims",,Victims and survivors (unspecified),no
+a people victimized by the nazis,,Victims and survivors (unspecified),no
+all innocent victims and the survivors,,Victims and survivors (unspecified),no
+all of the survivors and victims of genocide and war crimes,,Victims and survivors (unspecified),no
 all the victims,,Victims and survivors (unspecified),no
+all those who died,,Victims and survivors (unspecified),no
+all victims,,Victims and survivors (unspecified),no
 all victims of the genocide,,Victims and survivors (unspecified),no
+already traumatized genocide survivor community,,Victims and survivors (unspecified),no
+child war survivors,,Victims and survivors (unspecified),no
 civilian victims,,Victims and survivors (unspecified),no
+"dead, the dying, the maimed, the endangered of gorazde",,Victims and survivors (unspecified),no
 descendants of those victims,,Victims and survivors (unspecified),no
+displaced victims,,Victims and survivors (unspecified),no
+families of victims,,Victims and survivors (unspecified),no
+"fellow children, adults and rape victims",,Victims and survivors (unspecified),no
 female survivors,,Victims and survivors (unspecified),no
 genocide survivor community,,Victims and survivors (unspecified),no
 genocide survivor groups,,Victims and survivors (unspecified),no
 genocide survivors,,Victims and survivors (unspecified),no
+genocide survivors who are prosecution witnesses,,Victims and survivors (unspecified),no
 "genocide survivors, particularly the orphans, widows and victims of sexual violence",,Victims and survivors (unspecified),no
 genocide victims,,Victims and survivors (unspecified),no
+genocide victims in the recent past,,Victims and survivors (unspecified),no
 genocide's 1 million victims,,Victims and survivors (unspecified),no
+hundreds of thousands of innocent victims,,Victims and survivors (unspecified),no
+hundreds of thousands of victims,,Victims and survivors (unspecified),no
+hundreds of victims,,Victims and survivors (unspecified),no
 its victims,,Victims and survivors (unspecified),no
+"local people, the victims and the survivors",,Victims and survivors (unspecified),no
+many of the survivors of the 1994 genocide,,Victims and survivors (unspecified),no
+many victims and survivors,,Victims and survivors (unspecified),no
 millions of victims,,Victims and survivors (unspecified),no
 more than 1 million victims,,Victims and survivors (unspecified),no
+more than 1 million victims of the genocide,,Victims and survivors (unspecified),no
+"most genocide survivors, particularly the orphans, widows and victims of sexual violence",,Victims and survivors (unspecified),no
+most survivors,,Victims and survivors (unspecified),no
 one million victims of the genocide,,Victims and survivors (unspecified),no
+orphans — the victims and survivors of genocide,,Victims and survivors (unspecified),no
 people who had been victimized,,Victims and survivors (unspecified),no
 rape victims,,Victims and survivors (unspecified),no
+real genocide victims,,Victims and survivors (unspecified),no
+remnants of a people victimized by the nazis,,Victims and survivors (unspecified),no
+rwanda orphans and the many children,,Victims and survivors (unspecified),no
+surviving witnesses,,Victims and survivors (unspecified),no
+surviving witnesses of the genocide,,Victims and survivors (unspecified),no
 survivors,,Victims and survivors (unspecified),no
+survivors and victims,,Victims and survivors (unspecified),no
 survivors and victims of genocide and war crimes,,Victims and survivors (unspecified),no
+survivors of genocide around the world,,Victims and survivors (unspecified),no
 survivors of the 1994 genocide,,Victims and survivors (unspecified),no
 survivors of the genocide,,Victims and survivors (unspecified),no
+survivors who returned to sinjar,,Victims and survivors (unspecified),no
+"survivors, both in the sudan and in the diaspora",,Victims and survivors (unspecified),no
 "survivors, returning refugees and other groups affected by the genocide",,Victims and survivors (unspecified),no
 these victims,,Victims and survivors (unspecified),no
+those who had been declared stateless,,Victims and survivors (unspecified),no
+those who lost their lives,,Victims and survivors (unspecified),no
+those who lost their lives during the genocide,,Victims and survivors (unspecified),no
 those who survive,,Victims and survivors (unspecified),no
 those who survived the genocide,,Victims and survivors (unspecified),no
+those who were killed while trying to save lives,,Victims and survivors (unspecified),no
+those who were rape victims,,Victims and survivors (unspecified),no
+those women and other survivors of the genocide,,Victims and survivors (unspecified),no
+those women and to other survivors of the genocide,,Victims and survivors (unspecified),no
+those women who were victims of rape,,Victims and survivors (unspecified),no
+thousands of survivors,,Victims and survivors (unspecified),no
 victim,,Victims and survivors (unspecified),no
 victims,,Victims and survivors (unspecified),no
 victims and survivors,,Victims and survivors (unspecified),no
 victims and survivors of genocide,,Victims and survivors (unspecified),no
+victims and survivors of that tragedy,,Victims and survivors (unspecified),no
 victims and survivors of the 1994 genocide,,Victims and survivors (unspecified),no
+victims and survivors of the genocide,,Victims and survivors (unspecified),no
 victims and the survivors,,Victims and survivors (unspecified),no
 victims and their families,,Victims and survivors (unspecified),no
+victims of all genocides,,Victims and survivors (unspecified),no
 victims of atrocity crimes,,Victims and survivors (unspecified),no
 victims of genocide,,Victims and survivors (unspecified),no
+victims of genocide and other serious violations of international law,,Victims and survivors (unspecified),no
 victims of genocide and their families,,Victims and survivors (unspecified),no
 "victims of genocide, including the bitterest, most desperate survivors",,Victims and survivors (unspecified),no
+victims of nazi genocide,,Victims and survivors (unspecified),no
+victims of that genocide,,Victims and survivors (unspecified),no
 victims of the 1994 genocide,,Victims and survivors (unspecified),no
+victims of the 1995 genocide,,Victims and survivors (unspecified),no
 victims of the genocide,,Victims and survivors (unspecified),no
 victims of violence and genocide,,Victims and survivors (unspecified),no
 "victims of war crimes, genocide and ethnic cleansing",,Victims and survivors (unspecified),no
 victims who survived the genocide,,Victims and survivors (unspecified),no
+"victims, among them many children",,Victims and survivors (unspecified),no
+"victims, genocide survivors",,Victims and survivors (unspecified),no
+"victims, survivors and the post-genocide generation",,Victims and survivors (unspecified),no
+"victims, survivors and their families",,Victims and survivors (unspecified),no
 women raped during the genocide,,Victims and survivors (unspecified),no
 women victims of rape,,Victims and survivors (unspecified),no
 "1,500 helpless civilians, mostly women and children",,"Women, children and men (unspecified)",no
 "1,601 children",,"Women, children and men (unspecified)",no
+"1,601 children during the siege of sarajevo",,"Women, children and men (unspecified)",no
+"2 million people, including 1 million children",,"Women, children and men (unspecified)",no
+"400,000 women citizens",,"Women, children and men (unspecified)",no
+"8,000 men and boys",,"Women, children and men (unspecified)",no
+a dispersed people and their children,,"Women, children and men (unspecified)",no
+"about 140,000 children",,"Women, children and men (unspecified)",no
 "african people, including schoolchildren and students",,"Women, children and men (unspecified)",no
+"all the mothers, sisters and daughters of the murdered 8,000 boys and men",,"Women, children and men (unspecified)",no
+"approximately 8,000 men and boys",,"Women, children and men (unspecified)",no
+"asylum-seeking women, refugees, returnees and internally displaced persons",,"Women, children and men (unspecified)",no
+at least 450 babies,,"Women, children and men (unspecified)",no
 babies,,"Women, children and men (unspecified)",no
+"babies, mothers, fathers and the elderly",,"Women, children and men (unspecified)",no
+"black babies* school children* men, women and children",,"Women, children and men (unspecified)",no
 "black babies, school children, men, women and children",,"Women, children and men (unspecified)",no
 children,,"Women, children and men (unspecified)",no
+"children from one national, ethnic, racial or religious group",,"Women, children and men (unspecified)",no
 children in armed conflict,,"Women, children and men (unspecified)",no
+children in armed conflicts,,"Women, children and men (unspecified)",no
+children under 10 years old,,"Women, children and men (unspecified)",no
 "children, men, women, aged and infants",,"Women, children and men (unspecified)",no
+"children, men, women, aged and infants alike",,"Women, children and men (unspecified)",no
 "children, women and elderly people",,"Women, children and men (unspecified)",no
 "civilians, including 106 women",,"Women, children and men (unspecified)",no
+"civilians, particularly women and children",,"Women, children and men (unspecified)",no
+"displaced people, children and women",,"Women, children and men (unspecified)",no
+dozens of little children,,"Women, children and men (unspecified)",no
+"elderly, women and children",,"Women, children and men (unspecified)",no
+"ethnic and religious minorities, women and children, internally displaced and refugee women and girls",,"Women, children and men (unspecified)",no
+girls and boys of less than 15 years of age,,"Women, children and men (unspecified)",no
+girls and women,,"Women, children and men (unspecified)",no
+"hundreds of civilians, including 106 women",,"Women, children and men (unspecified)",no
+"hundreds of innocent people, including women, children and the elderly",,"Women, children and men (unspecified)",no
+"hundreds of thousands of innocent men, women and children",,"Women, children and men (unspecified)",no
 "hundreds of thousands of men, women and children",,"Women, children and men (unspecified)",no
+"hundreds of women, children and the elderly in brotherly iraq",,"Women, children and men (unspecified)",no
+infants,,"Women, children and men (unspecified)",no
+"innocent civilians, including women and children",,"Women, children and men (unspecified)",no
 "innocent men, women and children",,"Women, children and men (unspecified)",no
+innocent women and children,,"Women, children and men (unspecified)",no
 "innocent women, children, academics and intellectuals",,"Women, children and men (unspecified)",no
+its babies,,"Women, children and men (unspecified)",no
+many women,,"Women, children and men (unspecified)",no
+men and boys,,"Women, children and men (unspecified)",no
+"men and boys and even infants, fleeing civilians, and women and girls of other ethnic groups",,"Women, children and men (unspecified)",no
+"men, boys, infants, women and girls of other ethnic groups",,"Women, children and men (unspecified)",no
 "men, women and children",,"Women, children and men (unspecified)",no
 "men, women and children from all ethnic and religious groups",,"Women, children and men (unspecified)",no
 "men, women and children in tripoli and benghazi",,"Women, children and men (unspecified)",no
+"more than 46,000 persons, mostly women and children",,"Women, children and men (unspecified)",no
+"more than 8,000 men and boys",,"Women, children and men (unspecified)",no
+"more than 8,000 people; more 25,000 women and girls",,"Women, children and men (unspecified)",no
+mostly women and children,,"Women, children and men (unspecified)",no
+"murdered 8,000 boys and men",,"Women, children and men (unspecified)",no
+"muslim and minority communities, particularly women and girls",,"Women, children and men (unspecified)",no
+"nearly 70,000 martyrs, most of them women and children",,"Women, children and men (unspecified)",no
 our children and all our civilians,,"Women, children and men (unspecified)",no
 our women,,"Women, children and men (unspecified)",no
+people from both muslim and minority communities — particularly women and girls,,"Women, children and men (unspecified)",no
+"people, mostly old men, women and children",,"Women, children and men (unspecified)",no
+"several hundred innocent men, women and children",,"Women, children and men (unspecified)",no
+their children,,"Women, children and men (unspecified)",no
+"those forced from their homes and left to die of thirst or starvation, women and girls, and those targeted on the basis of their ethnic identity",,"Women, children and men (unspecified)",no
+"thousands of men, women and children",,"Women, children and men (unspecified)",no
+"thousands of people, from babies to the elderly, and women and girls",,"Women, children and men (unspecified)",no
+"unarmed civilians, including women and children",,"Women, children and men (unspecified)",no
 women,,"Women, children and men (unspecified)",no
 women and children,,"Women, children and men (unspecified)",no
+women and children in refugee camps,,"Women, children and men (unspecified)",no
+women and girl children,,"Women, children and men (unspecified)",no
 women and girls,,"Women, children and men (unspecified)",no
+women and girls of other ethnic groups,,"Women, children and men (unspecified)",no
+women and of girls,,"Women, children and men (unspecified)",no
 women under foreign occupation,,"Women, children and men (unspecified)",no
+women who were raped,,"Women, children and men (unspecified)",no
+"women, children and the elderly",,"Women, children and men (unspecified)",no
+a 5-year-old yazidi girl and her mother,,Yazidis,no
 a yazidi victim,,Yazidis,no
 "ancient christian communities, the yazidis and other religious and ethnic minority groups in mesopotamia",,Yazidis,no
+"christian, yazidi and other religious and ethnic communities",,Yazidis,no
 "christian, yazidi and other religious and ethnic communities in iraq and syria",,Yazidis,no
+"christian, yazidi and other religious and ethnic communities in the middle east, especially in iraq and syria",,Yazidis,no
 "christians, yazidis and other communities",,Yazidis,no
 "christians, yazidis and other religious minorities",,Yazidis,no
 "christians, yazidis, kurds, turkmen, shabaks, sunnis, shiites and others",,Yazidis,no
+"christians, yazidis, shabaks, turkmen, and others",,Yazidis,no
+civilian populations in syria and iraq and young yazidi girls,,Yazidis,no
+"civilians and religious minorities, including christians and yazidis",,Yazidis,no
+"civilians, journalists and humanitarian workers and religious minorities, including christians and yazidis",,Yazidis,no
 iraq's yazidi community,,Yazidis,no
 "iraqi people, in particular the yazidi communities",,Yazidis,no
 "iraqi people, whether shiite, sunni, christian, turkmen, shabak or yazidi",,Yazidis,no
 "iraqis — muslims, yazidis and christians",,Yazidis,no
+"minority communities, including christians, yazidis, shabaks, turkmen, and others",,Yazidis,no
+"muslims, yazidis and christians",,Yazidis,no
+"religious minorities — most notably, but probably not exclusively against the yazidi people",,Yazidis,no
 "religious minorities, most notably the yazidi people",,Yazidis,no
+"women from minority groups, such as yazidis and christians",,Yazidis,no
 yazidi,,Yazidis,no
 yazidi communities,,Yazidis,no
 yazidi community,,Yazidis,no
@@ -662,11 +1336,16 @@ yazidi people,,Yazidis,no
 yazidi people in iraq,,Yazidis,no
 yazidi society,,Yazidis,no
 yazidi survivors,,Yazidis,no
+yazidi victim,,Yazidis,no
 yazidi women,,Yazidis,no
 yazidi women and girls,,Yazidis,no
+yazidi women and survivors,,Yazidis,no
+yazidi women and the yazidi community,,Yazidis,no
 yazidis,,Yazidis,no
 yazidis and christians,,Yazidis,no
 yazidis and the christians,,Yazidis,no
+yazidis in iraq,,Yazidis,no
+yazidis in syria,,Yazidis,no
 yazidis of sinjar,,Yazidis,no
 "yazidis, christians and other minorities",,Yazidis,no
 "yazidis, christians and shia muslims",,Yazidis,no
@@ -674,6 +1353,7 @@ yazidis of sinjar,,Yazidis,no
 "yazidis, christians, kurds, shia muslims and other minorities, as well as some sunni muslims",,Yazidis,no
 "yazidis, christians, shia and sunni muslims",,Yazidis,no
 "yazidis, christians, turkmen, kurds and shiites",,Yazidis,no
+"yazidis, christians, turkmen, kurds and shiites, among others",,Yazidis,no
 yezidi women,,Yazidis,no
 yezidis,,Yazidis,no
 young yazidi girls,,Yazidis,no

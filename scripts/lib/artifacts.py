@@ -324,25 +324,22 @@ def git_commit(root: Path) -> str:
 
     `-dirty` means the working tree carried uncommitted changes, so the sha
     locates the neighbourhood of the code that ran rather than the code itself.
+
+    `git status` rather than `diff-index`, because it compares contents: a
+    restored cache rewrites a tracked file with the same bytes and a new
+    timestamp, and `diff-index` reads the stale index as a change.
     """
     try:
         commit = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=root, text=True, stderr=subprocess.DEVNULL
         ).strip()
-        tracked = subprocess.run(
-            ["git", "diff-index", "--quiet", "HEAD", "--"],
-            cwd=root,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
-        untracked = subprocess.check_output(
-            ["git", "ls-files", "--others", "--exclude-standard"],
+        changed = subprocess.check_output(
+            ["git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal"],
             cwd=root,
             text=True,
             stderr=subprocess.DEVNULL,
         ).strip()
-        return f"{commit}-dirty" if tracked.returncode != 0 or untracked else commit
+        return f"{commit}-dirty" if changed else commit
     except (OSError, subprocess.CalledProcessError):
         pass
     with suppress(OSError):

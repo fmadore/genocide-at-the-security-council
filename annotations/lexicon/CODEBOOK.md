@@ -341,7 +341,7 @@ the one above: no row of `annotations/` is written, cleared or suggested by any 
 
 - **3, amended 9 October 2026.** The two-coder section described the third sampling frame as
   the `disagreement` frame over two model runs. Since 24 September 2026 the sample has used the
-  `model_strata` frame, cut from the published run alone, and the section now says so. No
+  `model_strata` frame, cut from one run alone, and the section now says so. No
   field, value or coding rule changes, so the codebook and annotation schema stay at 3.
 - **3 — 2 September 2026.** Annotation schema version 3, and the first field change since
   24 August. `stance` becomes two fields: `speaker_position` records what the speaker does

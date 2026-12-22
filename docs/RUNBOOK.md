@@ -116,7 +116,7 @@ Common refusals:
 | Step 01 | population totals | The corpus files are not the pinned ones. Check the pin and the download. |
 | Step 03 | counts differ from `config/lexicon.counts.json` | The lexicon changed without its committed counts. Follow "Changing the lexicon" in the pipeline guide. |
 | Step 03 | a pattern edited without its version bump | Run `python tools/lock_lexicon.py` after bumping the term's `pattern_since`, as the pipeline guide explains. |
-| Step 15 | a run that does not cover the population | Only the run named in `model_annotations/genocide/allow_partial_run.txt` may be partial; check `current_run.txt`. |
+| Step 15 | a run that does not cover the population | The default run, the first in `published_runs.txt`, may be partial only if `allow_partial_run.txt` names it (both in `model_annotations/genocide/`). |
 | Step 15 | an incompatible run (lexicon, referents, prompt) | The committed run no longer matches the corpus or the prompt archive. Do not edit the run; restore the input it was made against. |
 | `export_web.py` | the payload contract | A data file's shape changed without `tests/contract/payload.json` being updated in the same change. |
 
@@ -131,6 +131,12 @@ npm --prefix web run lint
 npm --prefix web run check
 npm --prefix web run build
 ```
+
+## Changing the model the Usage page opens on
+
+Edit `model_annotations/genocide/published_runs.txt`: the first run id is the
+default, and every id listed is offered to the reader. Then run `make payload` and
+commit the file. The human-coding sample does not follow it (`gold_run.txt`).
 
 ## Going back to the previous version
 

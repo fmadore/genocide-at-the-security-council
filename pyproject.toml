@@ -34,14 +34,16 @@ explicit_package_bases = true
 warn_unused_ignores = true
 warn_redundant_casts = true
 
-# The GPU and topic-model packages live in requirements-cluster.txt, not in the
-# lock CI installs, and lib imports them inside the functions that use them.
+# The GPU and topic-model packages live in requirements-cluster.txt and the
+# OpenAI client in requirements-llm.txt, not in the lock CI installs, and lib
+# imports them inside the functions that use them.
 [[tool.mypy.overrides]]
 module = [
     "huggingface_hub",
     "huggingface_hub.*",
     "matplotlib",
     "matplotlib.*",
+    "openai",
     "sentence_transformers",
     "sklearn.*",
     "spacy",

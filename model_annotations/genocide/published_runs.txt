@@ -1,0 +1,9 @@
+# The model runs the site shows, one run id a line. The FIRST is the default:
+# the one /usage/ opens on. Readers switch between all of them on the page.
+#
+# To change the default, move a line to the top. To add or withdraw a model,
+# add or remove a line. Then run `make payload` and commit the change.
+# No run here is an authority: the order says which opens first and nothing else.
+2026-12-18-mistral5-flash
+2026-11-03-gemma4
+2026-11-03-qwen-131k

@@ -10,7 +10,7 @@
 				"sha256": "fixture-input"
 			}
 		],
-		"run_id": "fixture-run",
+		"run_id": "2026-09-01-alder-v1",
 		"referents_version": 1
 	},
 	"placements": {
@@ -18,5 +18,61 @@
 		"SC07000-01-001#2": "rwanda_1994",
 		"SC07481-01-007#1": "bosnia_srebrenica",
 		"SC07481-01-007#2": "bosnia_srebrenica"
-	}
+	},
+	"runs": [
+		{
+			"run_id": "2026-09-01-alder-v1",
+			"model": "alder-1-2026-08-01",
+			"label": "Alder 1",
+			"default": true,
+			"path": "",
+			"hosted": true,
+			"run_date": "2026-09-01",
+			"reasoning_effort": "high",
+			"occurrences_annotated": 12,
+			"evidence_invalid": 1,
+			"abstention": {
+				"verdict_uncertain": 1,
+				"referent_unclear": 2,
+				"position_unclear": 1
+			},
+			"eligible": 10
+		},
+		{
+			"run_id": "2026-09-06-birch-v1",
+			"model": "birch-2-2026-07-15",
+			"label": "Birch 2",
+			"default": false,
+			"path": "runs/2026-09-06-birch-v1/",
+			"hosted": false,
+			"run_date": "2026-09-06",
+			"reasoning_effort": "medium",
+			"occurrences_annotated": 4,
+			"evidence_invalid": 0,
+			"abstention": {
+				"verdict_uncertain": 0,
+				"referent_unclear": 0,
+				"position_unclear": 0
+			},
+			"eligible": 4
+		},
+		{
+			"run_id": "2026-09-08-cedar-v1",
+			"model": "cedar-3-2026-08-20",
+			"label": "Cedar 3",
+			"default": false,
+			"path": "runs/2026-09-08-cedar-v1/",
+			"hosted": false,
+			"run_date": "2026-09-08",
+			"reasoning_effort": "high",
+			"occurrences_annotated": 4,
+			"evidence_invalid": 0,
+			"abstention": {
+				"verdict_uncertain": 0,
+				"referent_unclear": 0,
+				"position_unclear": 0
+			},
+			"eligible": 4
+		}
+	]
 }

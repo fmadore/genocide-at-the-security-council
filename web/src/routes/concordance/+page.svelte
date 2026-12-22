@@ -1,11 +1,11 @@
 <script lang="ts">
 	import ScrollRegion from '#lib/ScrollRegion.svelte';
 	import SearchSelect from '#lib/SearchSelect.svelte';
+	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { browser } from '$app/env';
 	import { page } from '$app/state';
 	import { urlState } from '#lib/url-state.svelte.js';
-	import { SvelteMap } from 'svelte/reactivity';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import Check from '@lucide/svelte/icons/check';
@@ -13,7 +13,7 @@
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import X from '@lucide/svelte/icons/x';
 	import { basket } from '#lib/basket.svelte.js';
-	import { occurrenceItem } from '#lib/basket.js';
+	import { occurrenceItem, stampsOf } from '#lib/basket.js';
 	import {
 		CONCORDANCE_DEFAULTS,
 		CORPUS_END_YEAR,
@@ -42,6 +42,7 @@
 	import { USAGE_TERM, runStatus } from '#lib/usage.js';
 	import ResultProfile from '#lib/ResultProfile.svelte';
 	import { Resource } from '#lib/resource.svelte.js';
+	import ModelSwitch from '#lib/usage/ModelSwitch.svelte';
 	import { kwic, meetingOf, usage, usageReferents } from '#lib/data.js';
 	import { filename, provenanceOf, saveCsv, toCsv } from '#lib/export.js';
 	import type { ExportRequest } from '#lib/export.js';
@@ -61,8 +62,16 @@
 	import { DEFAULT_SCOPE, reading, readScope, scopeOf, withScope } from '#lib/scope.js';
 	import { segments } from '#lib/highlight.js';
 	import { PAGE_METADATA } from '#lib/seo.js';
-	import type { KwicFile, KwicLine } from '#lib/types.js';
+	import type { KwicFile, KwicLine, UsageRun } from '#lib/types.js';
 	import type { PageData } from './$types';
+
+	/** One model's labels, as the referent filter uses them. */
+	interface Labels {
+		placed: Map<string, string>;
+		names: ReadonlyMap<string, string>;
+		runs: UsageRun[];
+		status: string | null;
+	}
 
 	let { data }: { data: PageData } = $props();
 
@@ -134,16 +143,17 @@
 	let agenda = $state('');
 	/** One meeting symbol, so the reader can come back the way it sent you. */
 	let spv = $state('');
-	/* The referent facet: model-derived, from the published run, and only for
-	   the term the run annotated. The two artefacts it needs are fetched once,
-	   when that term is chosen, and the control is not offered otherwise. */
+	/* The referent facet: model-derived, from the run `run` names (empty for the
+	   default), and only for the term the models read. The two artefacts it
+	   needs are fetched when that term or another model is chosen, and the
+	   control is not offered otherwise. */
 	let referent = $state('');
-	let referentOf = $state<Map<string, string> | null>(null);
-	const referentLabels = new SvelteMap<string, string>();
-	let referentsFailed = $state<string | null>(null);
-	/* What the payload says of the run those placements come from, for the file
-	   a referent-filtered list is downloaded as: `runStatus` in `#lib/usage`. */
-	let runLabel = $state<string | null>(null);
+	let run = $state('');
+	const labels = new Resource<Labels>();
+	const referentOf = $derived(labels.value?.placed ?? null);
+	const referentName = (id: string) => labels.value?.names.get(id) ?? termLabel(id);
+	/** A run the address asked for that did not load, once the default stands in. */
+	let missingRun = $state('');
 	let from = $state(CORPUS_START_YEAR);
 	let to = $state(CORPUS_END_YEAR);
 	/* A month of the year, orthogonal to the year bounds above: `month = 6` with
@@ -154,9 +164,11 @@
 	let sort = $state<ConcordanceSort>('date');
 	let regex = $state(false);
 	/* How many lines are on screen. Any change to the filter resets the
-	   window; "Show more" widens it until the next one. */
+	   window; "Show more" widens it until the next one. It depends on the whole
+	   state rather than on a list of it, which had left out the referent and
+	   the regular-expression switch. */
 	let shown = $derived.by(() => {
-		void [term, searched, group, country, participantType, agenda, spv, from, to, month, sort];
+		void currentState();
 		return PAGE;
 	});
 	let expanded = $state<string | null>(null);
@@ -190,6 +202,7 @@
 		agenda = state.agenda;
 		spv = state.spv;
 		referent = state.referent;
+		run = state.run;
 		from = state.from;
 		to = state.to;
 		month = state.month;
@@ -257,6 +270,7 @@
 		agenda,
 		spv,
 		referent,
+		run,
 		from,
 		to,
 		month,
@@ -326,22 +340,46 @@
 
 	const referentsOffered = $derived(term === USAGE_TERM);
 
-	/* The published run's referent per occurrence, and the controlled list's
-	   labels, loaded once the term the run annotated is on screen. A referent in
-	   the URL for any other term is dropped by the filter's own rule: without
-	   the map it keeps nothing, and the status line says so. */
+	/* One run's referent per occurrence, and the controlled list's labels, loaded
+	   once the term the models read is on screen. A referent in the URL for any
+	   other term is dropped by the filter's own rule: without the map it keeps
+	   nothing, and the status line says so. */
+	let asked: string | null = null;
 	$effect(() => {
-		if (!url.ready || !referentsOffered || referentOf) return;
-		Promise.all([usageReferents(), usage()])
-			.then(([referents, run]) => {
-				referentOf = referentMap(referents.placements);
-				for (const r of run.referents) referentLabels.set(r.id, r.label);
-				runLabel = runStatus(run);
-			})
-			.catch((error: Error) => {
-				referentsFailed = error.message;
-			});
+		if (!url.ready || !referentsOffered || asked === run) return;
+		const wanted = (asked = run);
+		untrack(() => {
+			void labels
+				.load(
+					async () => {
+						const [referents, one] = await Promise.all([
+							usageReferents(undefined, wanted),
+							usage(undefined, wanted)
+						]);
+						return {
+							placed: referentMap(referents.placements),
+							names: new Map(one.referents.map((r) => [r.id, r.label])),
+							runs: referents.runs,
+							/* What the payload says of the run, for the file a referent-filtered
+							   list is downloaded as. */
+							status: runStatus(one)
+						};
+					},
+					// One model's placements must not filter under another's name.
+					{ clear: true }
+				)
+				.then((loaded) => {
+					if (loaded || !wanted || run !== wanted) return;
+					missingRun = wanted;
+					run = '';
+				});
+		});
 	});
+
+	function pickRun(next: string) {
+		missingRun = '';
+		run = next;
+	}
 
 	/* Referents the loaded lines actually carry, with their counts, for the control. */
 	const referentOptions = $derived.by(() => {
@@ -352,7 +390,7 @@
 			if (id) counts[id] = (counts[id] ?? 0) + 1;
 		}
 		return Object.entries(counts)
-			.map(([id, count]) => ({ id, label: referentLabels.get(id) ?? termLabel(id), count }))
+			.map(([id, count]) => ({ id, label: referentName(id), count }))
 			.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 	});
 
@@ -386,13 +424,8 @@
 	   with the KWIC file's own provenance, so the basket can say later what
 	   version of the word list the occurrence was numbered under. */
 	function keep(line: KwicLine) {
-		const meta = file?.meta ?? data.index.meta;
-		basket.add(
-			occurrenceItem(line, term, new Date().toISOString(), {
-				lexiconVersion: Number.isFinite(meta.lexicon_version) ? Number(meta.lexicon_version) : null,
-				analysisHash: typeof meta.analysis_hash === 'string' ? meta.analysis_hash : null
-			})
-		);
+		const stamps = stampsOf(file?.meta ?? data.index.meta);
+		basket.add(occurrenceItem(line, term, new Date().toISOString(), stamps));
 	}
 
 	function reset() {
@@ -405,6 +438,7 @@
 		agenda = '';
 		spv = '';
 		referent = '';
+		run = missingRun = '';
 		from = CONCORDANCE_DEFAULTS.from;
 		to = CONCORDANCE_DEFAULTS.to;
 		month = null;
@@ -455,7 +489,7 @@
 			scope,
 			// The lines are the record's own, but under a referent filter which of
 			// them are in the file is the model's decision, and the file says so.
-			status: referentsOffered && referent && referentOf ? runLabel : null
+			status: referentsOffered && referent && labels.value ? labels.value.status : null
 		};
 	}
 
@@ -463,7 +497,7 @@
 	const inForce = $derived(
 		filtersInForce(currentState(), {
 			meeting: meetingLabel,
-			referent: (id) => referentLabels.get(id) ?? termLabel(id)
+			referent: referentName
 		})
 	);
 
@@ -475,7 +509,7 @@
 	const applied = () =>
 		exportFilters(currentState(), {
 			meeting: meetingLabel,
-			referent: (id) => referentLabels.get(id) ?? termLabel(id)
+			referent: referentName
 		});
 
 	function download() {
@@ -674,11 +708,19 @@
 						{/each}
 					</select>
 					<span class="model-derived">
-						{referentsFailed
-							? 'unavailable: the model run did not load'
+						{labels.failure
+							? "unavailable: the model's labels did not load"
 							: 'model-derived, experimental'}
 					</span>
 				</label>
+				{#if labels.value}
+					<ModelSwitch runs={labels.value.runs} {run} onpick={pickRun} label="Labels by" compact />
+				{/if}
+				{#if missingRun}
+					<span class="model-derived">
+						The run {missingRun} did not load, so the filter uses the default model.
+					</span>
+				{/if}
 			{/if}
 			<button class="ghost" onclick={reset}>Reset filters</button>
 		</div>
@@ -785,6 +827,7 @@
 						</button>
 
 						{#if expanded === line.id}
+							{@const held = basket.has({ kind: 'occurrence', term, id: line.id })}
 							<div class="detail">
 								<!-- Two layers, the same two as the line above: the node carries
 							     the wash, the reader's query carries the rule under the word.
@@ -807,7 +850,8 @@
 									<div>
 										<dt>Speaker</dt>
 										<dd>
-											{line.country}{#if line.iso3}<span class="iso"> {line.iso3}</span>{/if}
+											{line.country}
+											{#if line.iso3}<span class="iso">{line.iso3}</span>{/if}
 										</dd>
 									</div>
 									<div>
@@ -835,14 +879,9 @@
 									<a class="button" href={readerHref(line)}>
 										Read the whole speech<Icon icon={ArrowRight} />
 									</a>
-									<button
-										type="button"
-										class="ghost"
-										disabled={basket.has(line.id)}
-										onclick={() => keep(line)}
-									>
-										<Icon icon={basket.has(line.id) ? Check : Bookmark} />
-										{basket.has(line.id) ? 'In the basket' : 'Add to basket'}
+									<button type="button" class="ghost" disabled={held} onclick={() => keep(line)}>
+										<Icon icon={held ? Check : Bookmark} />
+										{held ? 'In the basket' : 'Add to basket'}
 									</button>
 									<code class="id">{line.id}</code>
 								</p>

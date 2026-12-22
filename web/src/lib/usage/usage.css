@@ -1,0 +1,138 @@
+/* What the parts of the usage page share: the quiet voice around a figure and
+   the tables inside one. Everything a single part draws stays in that part. */
+
+.usage :is(.disclosure, .refusal, .quiet, .error) {
+	max-width: var(--measure-notes);
+	font-family: var(--sans);
+	font-size: var(--step--1);
+	color: var(--ink-3);
+}
+
+.usage .disclosure {
+	margin: var(--sp-3) 0 0;
+}
+
+.usage .error {
+	color: var(--state-bad);
+}
+
+.usage .prose-block {
+	max-width: var(--measure-notes);
+	font-family: var(--sans);
+	font-size: var(--step--1);
+	line-height: 1.55;
+	color: var(--ink-2);
+	margin: 0 0 var(--sp-4);
+}
+
+.usage .prose-block strong {
+	color: var(--ink);
+}
+
+.usage h2 {
+	font-size: var(--step-2);
+	margin: 0 0 var(--sp-3);
+}
+
+.usage h3 {
+	font-family: var(--sans);
+	font-size: var(--step-0);
+	margin: var(--sp-5) 0 var(--sp-2);
+}
+
+/* The parts after the plates, each apart from the next by space alone. */
+.usage .part {
+	margin: 0 0 var(--sp-8);
+}
+
+/* The provenance square, before the words it marks as a model's. */
+.usage .marked {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-2);
+	color: var(--ink);
+}
+
+.usage .marked::before {
+	content: '';
+	width: 0.625rem;
+	height: 0.625rem;
+	flex: none;
+	background: var(--state-warn);
+}
+
+.usage .ghost {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4em;
+	background: var(--paper);
+	border: var(--hair) solid var(--ink);
+	padding: 0 var(--sp-3);
+	min-height: 2rem;
+	font-family: var(--sans);
+	font-size: var(--step--1);
+	color: var(--ink);
+	cursor: pointer;
+}
+
+.usage .ghost:hover {
+	background: var(--paper-sunk);
+}
+
+.usage table.plain {
+	width: 100%;
+	border-collapse: collapse;
+	font-family: var(--sans);
+	font-size: var(--step--1);
+}
+
+.usage table.plain thead th {
+	position: sticky;
+	top: 0;
+	background: var(--paper);
+	z-index: 1;
+}
+
+.usage table.plain tbody th {
+	font-weight: 400;
+	white-space: nowrap;
+	font-size: var(--step--1);
+	color: var(--ink);
+}
+
+/* A figure that is present but must not be ordered or quoted: set back rather
+   than hidden, because the count behind it is a fact and only the rate is not. */
+.usage table.plain :is(tr.withheld th[scope='row'], tr.withheld td, td.num.withheld) {
+	color: var(--ink-3);
+}
+
+/* A label's name carries its category as a rule under the word, in ink. */
+.usage .position-label {
+	font-weight: 600;
+	color: var(--ink);
+	padding-bottom: 0.15em;
+	box-shadow: inset 0 -2px 0 var(--ink-3);
+}
+
+.usage .position-label:is([data-position='asserts'], [data-position='rejects']) {
+	box-shadow: inset 0 -2px 0 var(--ink);
+}
+
+.usage .position-label[data-position='no_position'] {
+	box-shadow: inset 0 -2px 0 var(--rule-strong);
+}
+
+.usage .controls :is(label, .unit-note) {
+	font-family: var(--sans);
+	font-size: var(--step--1);
+	color: var(--ink-2);
+}
+
+.usage .sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
