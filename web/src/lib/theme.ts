@@ -279,6 +279,31 @@ export function categoricalDataStrokes(count: number, p = palette()): NeutralStr
 	}));
 }
 
+/**
+ * The fill and dash of each speaker group, by name: an index into
+ * `categoricalData`, and one into the dashes.
+ *
+ * Fixed here because two plates draw the same five groups. While each took the
+ * fills in the order its own file listed them, all five changed colour between
+ * the Chronology and the Actors page. These five are the subset of the eight
+ * whose closest pair is furthest apart in both themes, and they alternate dark
+ * and light in the order the membership bars stack them (`colours.test.ts`).
+ */
+const SPEAKER_GROUPS: Readonly<Record<string, { fill: number; dash: number }>> = {
+	P5: { fill: 0, dash: 0 },
+	E10: { fill: 7, dash: 1 },
+	'Non-member state': { fill: 2, dash: 2 },
+	UN: { fill: 5, dash: 0 },
+	'Non-state': { fill: 6, dash: 1 }
+};
+
+/** One speaker group's stroke, the same on every plate; faint ink for a group not listed. */
+export function speakerGroupStroke(group: string, p = palette()): NeutralStroke {
+	const fixed = SPEAKER_GROUPS[group];
+	if (!fixed) return { color: p.inkFaint, dash: 'solid' };
+	return { color: categoricalData(p)[fixed.fill]!, dash: REGISTER_DASHES[fixed.dash]! };
+}
+
 /** The dashes a register's strokes cycle through, in order. */
 const REGISTER_DASHES: readonly NeutralStroke['dash'][] = ['solid', 'dashed', 'dotted'];
 

@@ -34,7 +34,7 @@
 	import { EXPORT_COLUMNS, exemplar, exportRows, plan } from '#lib/standing.js';
 	import type { Category, Ordering, Segment } from '#lib/standing.js';
 	import type { Countries } from '#lib/types.js';
-	import { categoricalData, colours } from '#lib/theme.js';
+	import { colours, speakerGroupStroke } from '#lib/theme.js';
 
 	let { data }: { data: Countries } = $props();
 
@@ -52,16 +52,15 @@
 		{ id: 'all', label: 'Every speaker', hint: 'all three records at once' }
 	];
 
-	/* One fill per position: the eight fills DESIGN.md gives a categorical split
-	   that is not a register, alternating dark and light so neighbouring bands
+	/* One fill per position, the one that group has on every plate
+	   (`speakerGroupStroke`), alternating dark and light so neighbouring bands
 	   differ in lightness as well as hue in both themes. They were five weights
 	   of ink at 6–55% painted behind the whole row: the three lightest could not
 	   be told apart, the two lightest vanished in dark, and a count could sit on
 	   another column's band (review of 10 November 2026). */
-	const fills = $derived.by(() => {
-		const ramp = categoricalData($colours);
-		return new Map(result.groups.map((group, i) => [group, ramp[i % ramp.length]!]));
-	});
+	const fills = $derived(
+		new Map(result.groups.map((group) => [group, speakerGroupStroke(group, $colours).color]))
+	);
 
 	/* The gradient. One `linear-gradient` with hard stops rather than five nested
 	   elements: a band is a range of the bar, not a box inside it. */

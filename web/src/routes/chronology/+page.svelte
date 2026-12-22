@@ -86,6 +86,7 @@
 		legend,
 		neutral,
 		registerColour,
+		speakerGroupStroke,
 		textStyle,
 		tooltip,
 		type Palette
@@ -886,7 +887,11 @@
 		const block = splitBlock;
 		if (!block) return null;
 		const p = $colours;
-		const strokes = categoricalDataStrokes(block.categories.length, p);
+		// The speaker groups keep the colours the Actors page gives them.
+		const strokes =
+			split === 'speaker_group'
+				? block.categories.map((group) => speakerGroupStroke(group, p))
+				: categoricalDataStrokes(block.categories.length, p);
 		const years = [...new Set(block.rows.map((r) => String(r.period)))].sort();
 		const cell = (category: string, year: string) =>
 			block.rows.find(
