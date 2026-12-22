@@ -21,10 +21,10 @@
  * a reading.
  *
  * **Disagreement is counted on any compared label, not only on the case.** The
- * artefact's `contested` is an occurrence the comparison run labelled
- * differently in at least one field, so a cell's count never says that the
- * second model placed those occurrences in another case. Without a comparison
- * run the plan carries null rather than zeros: nothing compared is not
+ * artefact's `contested` is an occurrence another model labelled
+ * differently in at least one field, so a cell's count never says that
+ * the other model placed those occurrences in another case. With one model
+ * published the plan carries null rather than zeros: nothing compared is not
  * agreement.
  */
 
@@ -43,8 +43,8 @@ export interface TimelineSeries {
 	/** One count per year in `years`, zeros included. */
 	counts: number[];
 	/**
-	 * How many of each year's `counts` the comparison run labelled differently in
-	 * any field, or null where no comparison run was made.
+	 * How many of each year's `counts` another model labelled differently in
+	 * any field, or null where no other model is published.
 	 */
 	contested: number[] | null;
 	total: number;
@@ -52,7 +52,7 @@ export interface TimelineSeries {
 
 export interface TimelinePlan {
 	years: number[];
-	/** Whether a comparison run was made, so whether `contested` is there to show. */
+	/** Whether another model is published, so whether `contested` is there to show. */
 	compared: boolean;
 	/** The leading cases in order of total, then the pooled remainder last. */
 	series: TimelineSeries[];
@@ -74,7 +74,7 @@ export interface TimelinePlan {
 export function timelinePlan(data: Usage, leading = 7): TimelinePlan {
 	const minimum = data.minimum_occurrences;
 	const years = data.timeline.years.map((row) => row.year);
-	const compared = data.comparison.state === 'computed';
+	const compared = data.agreement.state === 'computed';
 	if (!years.length) {
 		return {
 			years,
@@ -165,12 +165,13 @@ export function timelinePlan(data: Usage, leading = 7): TimelinePlan {
 }
 
 /** The concordance, narrowed to one case in one year. Null for the pooled remainder. */
-export function timelineLink(referent: string, year: number): string | null {
+export function timelineLink(referent: string, year: number, run = ''): string | null {
 	if (referent === OTHER_CASES) return null;
 	return concordanceParams({
 		...CONCORDANCE_DEFAULTS,
 		term: 'genocide',
 		referent,
+		run,
 		from: year,
 		to: year
 	}).toString();

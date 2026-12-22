@@ -52,6 +52,9 @@ const SAMPLED: Record<string, (path: string) => boolean> = {
 	'speeches/*.json': (path) => path.startsWith('speeches/')
 };
 
+/** Another published run's files have the default run's shape, in a folder of their own. */
+const runless = (path: string) => path.replace(/^usage\/runs\/[^/]+\//, 'usage/');
+
 const resolve = (artefact: string): string | undefined => {
 	if (artefact in contract) return artefact;
 	const matches = SAMPLED[artefact];
@@ -269,7 +272,8 @@ const FIXTURES = import.meta.glob<unknown>('../../e2e/fixtures/data/**/*.json', 
 const fixtures = Object.entries(FIXTURES).map(([file, data]) => {
 	const path = file.replace('../../e2e/fixtures/data/', '');
 	const artefact = Object.keys(contract).find(
-		(name) => name === path || (SAMPLED['kwic/*.json']!(path) && SAMPLED['kwic/*.json']!(name))
+		(name) =>
+			name === runless(path) || (SAMPLED['kwic/*.json']!(path) && SAMPLED['kwic/*.json']!(name))
 	);
 	return { path, artefact, data };
 });

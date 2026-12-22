@@ -46,6 +46,7 @@ function found(extra: Partial<RateBreak> = {}): RateBreak {
 		before_ci95: [0.0052, 0.0067],
 		after: 0.0307,
 		after_ci95: [0.0298, 0.0316],
+		design_effect: [1.1, 1.9],
 		ratio: 5.19,
 		counts: [248, 4328],
 		exposure: [41850, 140834],
@@ -84,7 +85,8 @@ function breaks(series: Record<string, RateBreak | null>): ChangePoints {
 			correction: 'Bonferroni across 2 planned rate tests',
 			trials: 2000,
 			caveat: 'c',
-			series: { genocide: series }
+			series: { genocide: series },
+			sensitivity: { substantive: null }
 		}
 	};
 }

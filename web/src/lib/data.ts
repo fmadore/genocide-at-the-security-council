@@ -29,6 +29,7 @@ import type {
 	MonthlySeries,
 	Network,
 	NodeFrames,
+	PeriodSeries,
 	SlicedCollocates,
 	ScopeIndex,
 	SpeakerKeyness,
@@ -363,11 +364,8 @@ const validateNodeFrames: Validator = (record, path) => {
 /** The three states the gold sample may honestly be in. Nothing else is one. */
 const GOLD_STATES = new Set(['not_started', 'in_progress', 'complete']);
 
-/** The two states a second opinion may honestly be in. Nothing else is one. */
-const COMPARISON_STATES = new Set(['computed', 'none']);
-
 /**
- * The five fields a second opinion is compared on, in the order `lib/usage.py`
+ * The fields the models are compared on, in the order `lib/usage.py`
  * writes them into a row.
  *
  * Declared here rather than in `usage.ts` because it is the artefact's own
@@ -387,102 +385,84 @@ export const COMPARED_FIELDS = [
 const COMPARED = new Set<string>(COMPARED_FIELDS);
 
 /**
- * The second opinion, refused on the two ways its own claim can be false.
+ * The run list, which the model switch is drawn from.
  *
- * A whole section of the page appears under `computed` and nothing at all
- * appears under `none`, so a block that has the state wrong is not a wrong
- * number on screen — it is a section of the interface that either promises a
- * comparison it cannot show or hides one it has.
+ * Every link and every fetch for another model is built from it, so it has to
+ * name the run the file aggregates and exactly one default.
  */
-const validateComparisonBlock = (comparison: JsonRecord, atPath: string): void => {
-	if (typeof comparison.state !== 'string' || !COMPARISON_STATES.has(comparison.state)) {
+const validateRuns = (record: JsonRecord, path: string): ReadonlySet<string> => {
+	const ids = new Set<string>();
+	let defaults = 0;
+	for (const [index, run] of requireArray(record, 'runs', path).entries()) {
+		if (!isRecord(run) || typeof run.run_id !== 'string' || !run.run_id) {
+			throw new Error(`${path}.runs[${index}] must name its run.`);
+		}
+		if (typeof run.label !== 'string' || !run.label.trim()) {
+			throw new Error(`${path}.runs[${index}] (${run.run_id}) must name its model.`);
+		}
+		if (ids.has(run.run_id)) throw new Error(`${path}.runs lists ${run.run_id} twice.`);
+		ids.add(run.run_id);
+		if (run.default === true) defaults += 1;
+	}
+	if (defaults !== 1) throw new Error(`${path}.runs has ${defaults} default runs instead of one.`);
+	return ids;
+};
+
+/** The models against each other: every id a published run, every part within its whole. */
+const validateAgreement = (record: JsonRecord, path: string, runs: ReadonlySet<string>): void => {
+	const contested = recordAt(record, 'contested');
+	if (Number(contested.any) > Number(contested.compared)) {
 		throw new Error(
-			`${atPath}.state is ${JSON.stringify(comparison.state)}; it must be one of ` +
-				`${[...COMPARISON_STATES].join(', ')}, because the page draws a section under one of ` +
-				`them and nothing under the other.`
+			`${path}.contested contests ${contested.any} of ${contested.compared} compared occurrences.`
 		);
 	}
-	const compared = requireArray(comparison, 'fields', atPath);
-	if (comparison.state === 'none' && (compared.length > 0 || Number(comparison.overlap) > 0)) {
-		// A block saying no second opinion was run and reporting numbers anyway
-		// would be numbers no surface ever prints, because nothing is drawn here.
-		throw new Error(
-			`${atPath} says no second opinion was run and reports ${compared.length} ` +
-				`agreement rows over ${comparison.overlap} compared occurrences.`
-		);
-	}
-	if (comparison.state === 'computed' && !String(comparison.model ?? '').trim()) {
-		// The objection the published run already answers: a run nobody can
-		// identify is a run nobody can repeat or reject. The apparatus prints this
-		// identifier beside the published model's, as the thing it was compared to.
-		throw new Error(`${atPath} claims a second opinion and does not name the model.`);
-	}
-	if (Number(comparison.contested_any) > Number(comparison.overlap)) {
-		// A part larger than the whole, which is the objection the matrix's speaker_position
-		// bands answer: the contested occurrences are a subset of the compared ones
-		// and the page states the one as a share of the other.
-		throw new Error(
-			`${atPath} contests ${comparison.contested_any} of ${comparison.overlap} ` +
-				`compared occurrences.`
-		);
-	}
-	for (const [index, field] of compared.entries()) {
-		const at = `${atPath}.fields[${index}]`;
-		if (!isRecord(field)) throw new Error(`${at} must be an object.`);
-		if (Number(field.contested) > Number(field.n)) {
+	const agreement = recordAt(record, 'agreement');
+	const at = `${path}.agreement`;
+	const known = (id: unknown, where: string) => {
+		if (!runs.has(String(id))) throw new Error(`${where} names ${id}, which is not a listed run.`);
+	};
+	for (const [index, pair] of requireArray(agreement, 'pairs', at).entries()) {
+		const where = `${at}.pairs[${index}]`;
+		if (!isRecord(pair)) throw new Error(`${where} must be an object.`);
+		known(pair.left_run_id, where);
+		known(pair.right_run_id, where);
+		if (Number(pair.contested_any) > Number(pair.overlap)) {
 			throw new Error(
-				`${at} (${field.field}) contests ${field.contested} of ${field.n} compared occurrences.`
+				`${where} contests ${pair.contested_any} of ${pair.overlap} compared occurrences.`
 			);
+		}
+		for (const [row, field] of requireArray(pair, 'fields', where).entries()) {
+			if (!isRecord(field)) throw new Error(`${where}.fields[${row}] must be an object.`);
+			if (Number(field.contested) > Number(field.n)) {
+				throw new Error(
+					`${where}.fields[${row}] (${field.field}) contests ${field.contested} of ${field.n}.`
+				);
+			}
+		}
+	}
+	const consensus = requireRecord(agreement, 'consensus', at);
+	for (const id of requireArray(consensus, 'run_ids', `${at}.consensus`)) {
+		known(id, `${at}.consensus`);
+	}
+	for (const part of ['unanimous_all', 'contested_any']) {
+		if (Number(consensus[part]) > Number(consensus.overlap)) {
+			throw new Error(
+				`${at}.consensus.${part} is ${consensus[part]} out of ${consensus.overlap} occurrences.`
+			);
+		}
+	}
+	for (const [index, row] of requireArray(agreement, 'retest', at).entries()) {
+		const where = `${at}.retest[${index}]`;
+		if (!isRecord(row)) throw new Error(`${where} must be an object.`);
+		// Rates over a few dozen passages are what this flag exists to stop.
+		if (row.sufficient !== true && requireArray(row, 'fields', where).length) {
+			throw new Error(`${where} carries rates over too few passages asked twice.`);
 		}
 	}
 };
 
-const validateUsageComparison = (record: JsonRecord, path: string): void => {
-	validateComparisonBlock(recordAt(record, 'comparison'), `${path}.comparison`);
-	if (Array.isArray(record.comparisons)) {
-		for (const [index, entry] of record.comparisons.entries()) {
-			if (!isRecord(entry)) throw new Error(`${path}.comparisons[${index}] must be an object.`);
-			validateComparisonBlock(entry, `${path}.comparisons[${index}]`);
-		}
-	}
-	if (isRecord(record.consensus) && record.consensus.state === 'computed') {
-		const overlap = Number(record.consensus.overlap);
-		if (Number(record.consensus.unanimous_all) > overlap) {
-			throw new Error(
-				`${path}.consensus claims ${record.consensus.unanimous_all} unanimous occurrences out of ${overlap}.`
-			);
-		}
-		if (Number(record.consensus.contested_any) > overlap) {
-			throw new Error(
-				`${path}.consensus contests ${record.consensus.contested_any} of ${overlap} compared occurrences.`
-			);
-		}
-	}
-};
-
-/**
- * A self-hosted run is only reproducible when its optional runtime block is
- * complete. Historical hosted artefacts omit the block altogether and remain
- * valid; a half-written block, however, must not be presented as provenance.
- */
-const validateUsageRuntime = (model: JsonRecord, path: string): void => {
-	if (!('runtime' in model)) return;
-	const runtime = requireRecord(model, 'runtime', `${path}.model`);
-	for (const field of ['route', 'served_model', 'model_revision', 'quantization', 'vllm_version']) {
-		if (typeof runtime[field] !== 'string' || !runtime[field].trim()) {
-			throw new Error(`${path}.model.runtime.${field} must be a non-empty string.`);
-		}
-	}
-	if (!/^[0-9a-f]{40}$/i.test(runtime.model_revision as string)) {
-		throw new Error(`${path}.model.runtime.model_revision must be a 40-character commit SHA.`);
-	}
-	const environments = requireRecord(runtime, 'environments', `${path}.model.runtime`);
-	for (const field of ['annotator', 'server']) {
-		if (typeof environments[field] !== 'string' || !environments[field].trim()) {
-			throw new Error(`${path}.model.runtime.environments.${field} must be a non-empty string.`);
-		}
-	}
-
+/** The GPU and the server settings of a self-hosted run. */
+const validateServer = (runtime: JsonRecord, path: string): void => {
 	const hardware = requireRecord(runtime, 'hardware', `${path}.model.runtime`);
 	if (typeof hardware.gpu_model !== 'string' || !hardware.gpu_model.trim()) {
 		throw new Error(`${path}.model.runtime.hardware.gpu_model must name the GPU.`);
@@ -503,9 +483,44 @@ const validateUsageRuntime = (model: JsonRecord, path: string): void => {
 	if (typeof serving.prefix_caching !== 'boolean') {
 		throw new Error(`${path}.model.runtime.serving.prefix_caching must be a boolean.`);
 	}
+};
+
+/**
+ * How the model was served, refused where it is half-written.
+ *
+ * A self-hosted run is reproducible only with its weights, its server and its
+ * hardware, so all of them are required. A hosted run has none of those to
+ * give, and the page says so instead of printing a blank.
+ */
+const validateUsageRuntime = (model: JsonRecord, path: string): void => {
+	if (!('runtime' in model)) return;
+	const runtime = requireRecord(model, 'runtime', `${path}.model`);
+	const own = model.hosted !== true;
+	for (const field of [
+		'route',
+		'served_model',
+		...(own ? ['model_revision', 'quantization', 'vllm_version'] : [])
+	]) {
+		if (typeof runtime[field] !== 'string' || !runtime[field].trim()) {
+			throw new Error(`${path}.model.runtime.${field} must be a non-empty string.`);
+		}
+	}
+	if (own && !/^[0-9a-f]{40}$/i.test(runtime.model_revision as string)) {
+		throw new Error(`${path}.model.runtime.model_revision must be a 40-character commit SHA.`);
+	}
+	const environments = requireRecord(runtime, 'environments', `${path}.model.runtime`);
+	for (const field of ['annotator', 'server']) {
+		if (typeof environments[field] !== 'string' || !environments[field].trim()) {
+			throw new Error(`${path}.model.runtime.environments.${field} must be a non-empty string.`);
+		}
+	}
+
+	if (own) validateServer(runtime, path);
 
 	const reasoning = requireRecord(runtime, 'reasoning', `${path}.model.runtime`);
 	for (const field of ['parameter', 'value', 'location']) {
+		// Gemma's switch is on or off, where the others name a level.
+		if (typeof reasoning[field] === 'boolean') continue;
 		if (typeof reasoning[field] !== 'string' || !reasoning[field].trim()) {
 			throw new Error(`${path}.model.runtime.reasoning.${field} must be a non-empty string.`);
 		}
@@ -539,6 +554,10 @@ const validateUsage: Validator = (record, path) => {
 		throw new Error(`${path}.model must name the model it ran and the prompt it ran with.`);
 	}
 	validateUsageRuntime(model, path);
+	const runs = validateRuns(record, path);
+	if (!runs.has(String(model.run_id))) {
+		throw new Error(`${path} aggregates ${model.run_id}, which its own run list leaves out.`);
+	}
 
 	const gold = recordAt(record, 'gold');
 	if (typeof gold.state !== 'string' || !GOLD_STATES.has(gold.state)) {
@@ -703,7 +722,7 @@ const validateUsage: Validator = (record, path) => {
 		}
 	}
 
-	validateUsageComparison(record, path);
+	validateAgreement(record, path, runs);
 };
 
 /** The quotations behind the matrix, refused where they could not be quoted. */
@@ -723,11 +742,9 @@ const validateUsageOccurrences: Validator = (record, path) => {
 					`carries no quotation.`
 			);
 		}
-		// The second opinion, per row. The drill-down marks an occurrence with the
-		// fields it names here and prints the other reading of exactly those, so a
-		// name outside the five is a marking that reads back to nothing, and an
-		// `alt` out of step with `contested` is either a disagreement with no
-		// reading behind it or a reading no surface would ever show.
+		// The other readings, per row. The drill-down marks an occurrence with the
+		// fields it names here and prints who read each of them how, so a field no
+		// other model differs on is a disagreement with nothing behind it.
 		const contested = requireArray(occurrence, 'contested', `${path}.occurrences[${index}]`).map(
 			String
 		);
@@ -738,33 +755,31 @@ const validateUsageOccurrences: Validator = (record, path) => {
 					`which is not among the compared fields ${COMPARED_FIELDS.join(', ')}.`
 			);
 		}
-		const alt = occurrence.alt;
-		if (contested.length && !isRecord(alt)) {
+		const alts = Object.values(
+			requireRecord(occurrence, 'alts', `${path}.occurrences[${index}]`)
+		).filter(isRecord);
+		if (!contested.length && alts.length) {
 			throw new Error(
-				`${path}.occurrences[${index}] (${occurrence.id}) is contested on ${contested.join(', ')} ` +
-					`and carries no second reading.`
+				`${path}.occurrences[${index}] (${occurrence.id}) is contested on nothing and carries ` +
+					`${alts.length} other readings.`
 			);
 		}
-		if (!contested.length && alt !== null) {
+		const silent = contested.filter(
+			(field) =>
+				!alts.some((alt) => typeof alt[field] === 'string' && alt[field] !== occurrence[field])
+		);
+		if (silent.length) {
 			throw new Error(
-				`${path}.occurrences[${index}] (${occurrence.id}) is contested on nothing, so its second ` +
-					`reading must be null and is ${alt === undefined ? 'absent' : 'a reading'}.`
+				`${path}.occurrences[${index}] (${occurrence.id}) is contested on ${silent.join(', ')} ` +
+					`and no other model reads it differently there.`
 			);
-		}
-		if (isRecord(alt)) {
-			const silent = contested.filter((field) => typeof alt[field] !== 'string');
-			if (silent.length) {
-				throw new Error(
-					`${path}.occurrences[${index}] (${occurrence.id}) is contested on ${silent.join(', ')} ` +
-						`and its second reading says nothing there.`
-				);
-			}
 		}
 	}
 };
 
 /** The referent filter's map: a placement that names no referent would filter on nothing. */
 const validateUsageReferents: Validator = (record, path) => {
+	validateRuns(record, path);
 	for (const [id, referent] of Object.entries(recordAt(record, 'placements'))) {
 		if (typeof referent !== 'string' || !referent) {
 			throw new Error(`${path}.placements places ${id} on no referent.`);
@@ -773,7 +788,7 @@ const validateUsageReferents: Validator = (record, path) => {
 };
 
 /**
- * How many of the two by-name families a session may hold at once.
+ * How many of the families fetched by name a session may hold at once.
  *
  * The cache exists so a reader moving between views does not fetch and parse a
  * 10 MB concordance twice, and for the dozen or so artefacts a route needs to
@@ -789,7 +804,9 @@ const validateUsageReferents: Validator = (record, path) => {
  */
 const KEEP: { matches: (path: string) => boolean; keep: number }[] = [
 	{ matches: (path) => path.startsWith('kwic/') && path !== 'kwic/index.json', keep: 3 },
-	{ matches: (path) => path.startsWith('speeches/'), keep: 8 }
+	{ matches: (path) => path.startsWith('speeches/'), keep: 8 },
+	// Ten megabytes for each model a reader switches to.
+	{ matches: (path) => /^usage\/.*occurrences\.json$/.test(path), keep: 2 }
 ];
 
 /** Paths in the order they were last asked for, oldest first. Bounded families only. */
@@ -1037,7 +1054,12 @@ export const REQUIRED = {
 	'series/breakdowns.json': { meta: 'object', measures: 'object' },
 	'series/change_points.json': { meta: 'object', series: 'object', inference: 'object' },
 	'series/events.json': { meta: 'object', events: 'array' },
-	'series/decomposition.json': { meta: 'object', term: 'string', splits: 'object' },
+	'series/decomposition.json': {
+		meta: 'object',
+		term: 'string',
+		populations: 'array',
+		splits: 'object'
+	},
 	'lexical/collocates.json': { meta: 'object' },
 	'lexical/collocates_sliced.json': { meta: 'object' },
 	'lexical/keyness.json': {
@@ -1070,6 +1092,7 @@ export const REQUIRED = {
 	},
 	'usage/usage.json': {
 		meta: 'object',
+		runs: 'array',
 		model: 'object',
 		prompt: 'string',
 		referents: 'array',
@@ -1080,11 +1103,12 @@ export const REQUIRED = {
 		diffusion: 'object',
 		timeline: 'object',
 		victims: 'object',
-		comparison: 'object',
+		contested: 'object',
+		agreement: 'object',
 		gold: 'object'
 	},
 	'usage/occurrences.json': { meta: 'object', occurrences: 'array' },
-	'usage/referents.json': { meta: 'object', placements: 'object' },
+	'usage/referents.json': { meta: 'object', runs: 'array', placements: 'object' },
 	'frames/frames.json': {
 		meta: 'object',
 		codebook: 'array',
@@ -1117,7 +1141,7 @@ const at =
 		json<T>(path, f, REQUIRED[path], validate);
 
 export const annual = at<AnnualSeries>('series/annual.json', validateAnnual);
-export const quarterly = at<AnnualSeries>('series/quarterly.json', validateAnnual);
+export const quarterly = at<PeriodSeries>('series/quarterly.json', validateAnnual);
 export const monthly = at<MonthlySeries>('series/monthly.json', validateMonthly);
 export const breakdowns = at<Breakdowns>('series/breakdowns.json');
 export const changePoints = at<ChangePoints>('series/change_points.json', validateChangePoints);
@@ -1138,15 +1162,38 @@ export const speakerKeyness = at<SpeakerKeyness>(
    tens of kilobytes and every reader of the view needs it, while the annotated
    occurrences behind it are wanted only by a reader who opens a cell.
    The concordance splits its index from its lines for the same reason. */
-export const usage = at<Usage>('usage/usage.json', validateUsage);
-export const usageOccurrences = at<UsageOccurrences>(
-	'usage/occurrences.json',
-	validateUsageOccurrences
-);
+/**
+ * An accessor for one of the layer's three files, for one of the published runs.
+ *
+ * The default run's files are at the paths the layer has always had; another
+ * run's are beside them under `usage/runs/<run_id>/`, in the same shape.
+ */
+const ofRun =
+	<T>(name: 'usage' | 'occurrences' | 'referents', validate: Validator) =>
+	(f?: typeof fetch, run = '') =>
+		json<T>(
+			run ? `usage/runs/${encodeURIComponent(run)}/${name}.json` : `usage/${name}.json`,
+			f,
+			REQUIRED[`usage/${name}.json`],
+			validate
+		);
+
+const aggregates = ofRun<Usage>('usage', validateUsage);
+
+/** A run's aggregates, refused where the folder of one run holds another's. */
+export const usage = async (f?: typeof fetch, run = ''): Promise<Usage> => {
+	const data = await aggregates(f, run);
+	if (run && data.model.run_id !== run) {
+		throw new Error(`usage/runs/${run}/usage.json holds the run ${data.model.run_id}.`);
+	}
+	return data;
+};
+
+export const usageOccurrences = ofRun<UsageOccurrences>('occurrences', validateUsageOccurrences);
 /* The referent filter needs one field of those rows, so the concordance and
    the reader fetch it alone: a few hundred kilobytes rather than seven
    megabytes of labels, rationales and quotations. */
-export const usageReferents = at<UsageReferents>('usage/referents.json', validateUsageReferents);
+export const usageReferents = ofRun<UsageReferents>('referents', validateUsageReferents);
 
 /* 17's composition of the node's occurrences. The per-occurrence assignments are
    not in the payload: the figure is an aggregate, and a megabyte of rows nobody

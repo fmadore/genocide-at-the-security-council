@@ -43,13 +43,16 @@ const matrixOf = (page: Page) =>
 		has: page.getByRole('heading', { name: 'Which genocide each delegation means', level: 2 })
 	});
 
+/** The passages behind a cell. */
+const evidenceOf = (page: Page) => page.locator('section[aria-labelledby="evidence-heading"]');
+
 /** The diffusion figure, likewise. */
 const diffusionOf = (page: Page) =>
 	page.locator('figure.figure').filter({
 		has: page.getByRole('heading', { name: 'When each delegation first said it', level: 2 })
 	});
 
-/** The reading list of passages the two runs read differently. */
+/** The reading list of passages the models read differently. */
 const contestedOf = (page: Page) =>
 	page.locator('figure.figure').filter({
 		has: page.getByRole('heading', { name: 'The contested passages', level: 2 })
@@ -70,17 +73,25 @@ test(
 			page.getByRole('heading', { name: 'What the word was doing', level: 1 })
 		).toBeVisible();
 
-		// The standing apparatus block, above the first figure in the document.
-		const experiment = page.locator('section.experiment');
-		await expect(experiment).toContainText('Experimental — model-derived');
-		await expect(experiment).toContainText(
-			'Human coding provides a separate reference for evaluation'
-		);
-		await expect(experiment).toContainText('chatgpt-5.6-luna-2026-08-01');
-		await expect(experiment).toContainText('sha256:0f1e2d3c4b5a…');
-		await expect(experiment).toContainText('12 of 12 occurrences');
+		// The status, above the first figure in the document.
+		const status = page.locator('section.status');
+		await expect(status).toContainText('Experimental: labels written by language models');
+		await expect(status).toContainText('Alder 1, Birch 2 and Cedar 3 read the same mentions');
+		await expect(status).toContainText('None of them is the reference.');
+		await expect(status).toContainText('No person has checked the labels yet');
+		await expect(status).toContainText('Every figure and download on this page shows Alder 1');
+		const first = await matrixOf(page).boundingBox();
+		expect((await status.boundingBox())!.y).toBeLessThan(first!.y);
+
+		// How the run was made is at the end, where the status links to it.
+		const details = page.locator('#run-details');
+		await expect(details).toContainText('alder-1-2026-08-01');
+		await expect(details).toContainText('sha256:0f1e2d3c4b5a…');
+		await expect(details).toContainText('12 of 12 mentions');
 		// An untouched gold sample is reported as untouched, never as a zero score.
-		await expect(experiment).toContainText('not started — 0 of 200 coded');
+		await expect(page.locator('#human-reference')).toContainText(
+			'0 of 200 sampled entries are coded, so there is nothing to compare yet.'
+		);
 		await page.getByText('Show the controlled referent list (version 1, 5 identifiers)').click();
 		const codebook = page.locator('details.referent-codebook');
 		await expect(codebook).toContainText('rwanda_1994');
@@ -157,7 +168,7 @@ test(
 		await matrix.getByRole('button', { name: /^Rwanda × Rwanda \(1994\): 2 occurrences/ }).click();
 		await expect(page).toHaveURL(/\?actor=Rwanda&referent=rwanda_1994$/);
 
-		const evidence = page.locator('section.evidence');
+		const evidence = evidenceOf(page);
 		await expect(
 			page.getByRole('heading', { name: 'Rwanda on Rwanda (1994)', level: 2 })
 		).toBeVisible();
@@ -165,8 +176,8 @@ test(
 		await expect(evidence.locator('blockquote').first()).toHaveText(
 			'We warned that genocide could occur.'
 		);
-		await expect(evidence.locator('.speaker_position').first()).toHaveText('Conditional');
-		await expect(evidence.locator('.speaker_position').nth(1)).toHaveText('Rejects');
+		await expect(evidence.locator('.position-label').first()).toHaveText('Conditional');
+		await expect(evidence.locator('.position-label').nth(1)).toHaveText('Rejects');
 
 		// Annotation schema 3's six fields, shown where the run answered them and
 		// absent where it did not. The first occurrence in the fixture stands for a
@@ -236,7 +247,7 @@ test('a copied URL restores the same reading of the matrix', async ({ page }) =>
 		page.getByRole('heading', { name: 'France on Bosnia and Srebrenica', level: 2 })
 	).toBeVisible();
 
-	const evidence = page.locator('section.evidence');
+	const evidence = evidenceOf(page);
 	await expect(evidence.locator('ol.quotations li')).toHaveCount(2);
 	await expect(evidence.locator('blockquote').first()).toHaveText(
 		'The Council must call this genocide by its name.'
@@ -313,14 +324,15 @@ test(
 
 		await expect(table.locator('thead th')).toHaveText([
 			'Delegation',
-			'Eligible',
-			'Rejects',
+			'Eligible mentions',
+			'Speeches with a rejection',
+			'Mentions rejecting',
 			'Positions'
 		]);
 		// Rwanda has one rejection and France none, so Rwanda first; the European
 		// Union is under the minimum of three and has no band.
 		await expect(table.locator('tbody th[scope="row"]')).toHaveText(['Rwanda', 'France']);
-		await expect(table.locator('tbody tr').first().locator('td.num')).toHaveText(['5', '1']);
+		await expect(table.locator('tbody tr').first().locator('td.num')).toHaveText(['5', '1', '1']);
 		// The bar starts with the rejection, and every band resolves to a colour: a
 		// band named after a position the stylesheet does not declare is
 		// transparent, which is how this plate once drew no bars at all.
@@ -356,13 +368,15 @@ test(
 			.find((line) => !line.startsWith('#'))!;
 		expect(header.split(',')).not.toContain('share_rejects');
 		expect(header.split(',')).toContain('sufficient');
-		expect(csv).toContain('# on screen: ordered by: occurrences labelled rejects, then name');
+		expect(csv).toContain(
+			'# on screen: ordered by: speeches with an occurrence labelled rejects, then occurrences, then name'
+		);
 		// Under the title, the run's status as the payload states it: the fixture
 		// run reached all twelve occurrences, and nobody has coded the sample.
 		expect(csv).toContain(
 			'# figure: Who rejects the word\r\n' +
 				'# status: labels from an unvalidated model run awaiting human checking ' +
-				'(run 2026-09-01-luna-v1: all 12 occurrences annotated)\r\n'
+				'(Alder 1, run 2026-09-01-alder-v1: all 12 occurrences annotated)\r\n'
 		);
 
 		await expectNoAxeViolations(page);
@@ -381,19 +395,20 @@ test('the referent picker moves both figures, and the URL carries it', async ({ 
 		matrixOf(page).getByRole('button', { name: 'Bosnia and Srebrenica', exact: true })
 	).toHaveAttribute('aria-pressed', 'true');
 
-	// France's first placed use of the word here was already the assertion, so
-	// the envelope is the assertion curve drawn twice and is not drawn at all.
-	const rows = figure.locator('table.chronology tbody tr');
-	await expect(rows).toHaveCount(1);
-	await expect(rows.nth(0)).toContainText('France');
-	await expect(figure.locator('.key')).not.toContainText('Placed the word on it');
-
-	// The record symbol comes from the concordance file, and it is what makes the
-	// second link addressable at all.
-	await expect(rows.nth(0).getByRole('link', { name: 'concordance' })).toHaveAttribute(
-		'href',
-		`${base}/concordance?term=genocide&country=France&spv=S%2FPV.7481`
+	// Two of the three models place the case differently, so its first dates would
+	// be one model's rather than the record's. The figure says so instead.
+	await expect(figure.locator('p.refusal')).toContainText(
+		'First-mention dates are withheld for Bosnia and Srebrenica.'
 	);
+	await expect(figure.locator('p.refusal')).toContainText('an F1 of 0.67');
+	await expect(figure.locator('table.chronology')).toHaveCount(0);
+
+	// Rwanda they place alike. Its record symbol comes from the concordance file,
+	// and it is what makes the second link addressable at all.
+	await figure.getByRole('combobox', { name: 'Case or concept' }).selectOption('rwanda_1994');
+	await expect(
+		figure.locator('table.chronology tbody tr').first().getByRole('link', { name: 'concordance' })
+	).toHaveAttribute('href', `${base}/concordance?term=genocide&country=Rwanda&spv=S%2FPV.7000`);
 });
 
 test('the whole matrix is one tab stop, and the arrow keys move inside it', async ({ page }) => {
@@ -416,72 +431,147 @@ test('the whole matrix is one tab stop, and the arrow keys move inside it', asyn
 	await expect(page).toHaveURL(/referent=bosnia_srebrenica/);
 	// A pairing the matrix counts and the quotation file has nothing for says so
 	// rather than showing an empty list.
-	await expect(page.locator('section.evidence')).toContainText(
-		'No annotated occurrence in this build carries that pairing'
-	);
+	await expect(evidenceOf(page)).toContainText('No counted occurrence carries that pairing.');
 });
 
-/* ---- the second opinion --------------------------------------------------- *
- * A comparison run is a second model given the the same instructions and the
- * same occurrences. What these journeys hold is that the page never lets it be
- * read as a correction: both models are named, the sentence about what agreement
- * measures is on screen beside every number, and a contested passage carries
- * both readings rather than one replaced by the other.
+/* ---- several models ------------------------------------------------------- *
+ * The published models had the same instructions and the same occurrences. What
+ * these journeys hold is that the page lets none of them be read as the answer:
+ * the one on screen is named, another is one click away and in the address, and
+ * a contested passage carries every reading with the model that gave it.
  * --------------------------------------------------------------------------- */
 
 test(
-	'the apparatus names the second opinion and what agreement between two models is',
+	'another model is one click away, and the address carries it',
 	{ tag: '@a11y' },
 	async ({ page }) => {
 		await openUsage(page);
-		const second = page.locator('section.experiment .second-opinion');
-		await expect(page.getByRole('heading', { name: 'Second opinion', level: 2 })).toBeVisible();
+		const models = page.getByRole('group', { name: 'Show the labels of' });
+		await expect(models.getByRole('button')).toHaveText(['Alder 1', 'Birch 2', 'Cedar 3']);
+		await expect(models.getByRole('button', { name: 'Alder 1' })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
 
-		await expect(second).toContainText('gemini-3-pro-2026-07-15');
-		await expect(second).toContainText('2026-09-06-gemini-v1');
-		// The same question, asked the same way: 15 refuses to publish a comparison
-		// made from other instructions, and the page states that rather than assuming it.
-		await expect(second).toContainText('the same instructions');
-		await expect(second).toContainText('Agreement measures consistency between the models');
-		await expect(second).toContainText('4 carry a label from both runs');
+		await models.getByRole('button', { name: 'Birch 2' }).click();
+		await expect(page).toHaveURL(/\/usage\/\?run=2026-09-06-birch-v1$/);
+		await expect(page.locator('section.status')).toContainText(
+			'Every figure and download on this page shows Birch 2'
+		);
+		// The figures are Birch's: it read the French passage as law, not Bosnia.
+		await matrixOf(page)
+			.getByRole('button', { name: /^France × Genocide Convention.*: 1 occurrence/ })
+			.click();
+		const quotations = evidenceOf(page).locator('ol.quotations li');
+		await expect(quotations).toHaveCount(1);
+		await expect(quotations.locator('.position-label')).toHaveText('Rejects');
+		// The choice travels with the selection, so the address is one citation.
+		await expect(page).toHaveURL(/run=2026-09-06-birch-v1/);
+		await expect(page).toHaveURL(/actor=France/);
+		await expect(page.locator('#run-details')).toContainText('birch-2-2026-07-15');
+		await expectNoAxeViolations(page);
 
-		const rows = second.locator('table tbody tr');
-		await expect(rows).toHaveCount(4);
+		// The default is written as nothing, so a plain address follows it.
+		await models.getByRole('button', { name: 'Alder 1' }).click();
+		await expect(page).not.toHaveURL(/run=/);
+	}
+);
+
+test('a shared address opens on its model, and an unpublished one says so', async ({ page }) => {
+	await page.goto(`${usage}?run=2026-09-08-cedar-v1&actor=France&referent=bosnia_srebrenica`);
+	await expect(page.locator('section.status')).toContainText('shows Cedar 3');
+	await expect(evidenceOf(page).locator('ol.quotations li .position-label')).toHaveText([
+		'Rejects',
+		'Reports without a position'
+	]);
+
+	await page.goto(`${usage}?run=2025-01-01-elm-v1`);
+	await expect(page.locator('section.status')).toContainText(
+		'The address asks for the run 2025-01-01-elm-v1, which is not published here.'
+	);
+	await expect(page.locator('section.status')).toContainText('shows Alder 1');
+});
+
+test('a run that cannot be loaded says so and leaves the figures on their own model', async ({
+	page
+}) => {
+	await page.route('**/data/usage/runs/2026-09-06-birch-v1/usage.json', (route) =>
+		route.fulfill({ status: 404, body: '' })
+	);
+	await openUsage(page);
+	await page
+		.getByRole('group', { name: 'Show the labels of' })
+		.getByRole('button', { name: 'Birch 2' })
+		.click();
+	const status = page.locator('section.status');
+	await expect(status).toContainText('The labels of Birch 2 could not be loaded');
+	await expect(page.locator('#run-details')).toContainText('alder-1-2026-08-01');
+
+	await page.unroute('**/data/usage/runs/2026-09-06-birch-v1/usage.json');
+	await status.getByRole('button', { name: 'Try again' }).click();
+	await expect(status).toContainText('shows Birch 2');
+});
+
+test(
+	'the models are compared pair by pair, with what agreement does not show',
+	{ tag: '@a11y' },
+	async ({ page }) => {
+		await openUsage(page);
+		const compared = page.locator('#model-agreement');
+		await expect(compared).toContainText('It does not show that the label is right.');
+		await expect(compared.getByRole('heading', { level: 3 })).toHaveText([
+			'All 3 models',
+			'Alder 1 and Birch 2',
+			'Alder 1 and Cedar 3',
+			'Birch 2 and Cedar 3',
+			'Reading these tables',
+			'The same model, asked twice'
+		]);
+		await expect(compared).toContainText('agree on every field for 2');
+
+		const rows = compared
+			.getByRole('region', { name: 'Agreement between Alder 1 and Birch 2', exact: true })
+			.locator('tbody tr');
+		await expect(rows).toHaveCount(5);
 		await expect(rows.nth(0)).toContainText('verdict');
 		// With every row in one category there is no chance agreement to correct for,
-		// and a kappa of 0.00 would read as two runs agreeing by luck alone.
-		await expect(rows.nth(0).locator('td').nth(2)).toHaveText('—');
-		await expect(rows.nth(2)).toContainText('50.00%');
-		await expect(second).toContainText('0.88');
-		await expect(second).toContainText('2 of 4 compared occurrences');
-
+		// and a kappa of 0.00 would read as two models agreeing by luck alone.
+		await expect(rows.nth(0)).toContainText('—');
+		await expect(rows.nth(3)).toContainText('50.00%');
+		// Three passages asked twice are no measurement, and get no rate.
+		await expect(compared).toContainText(
+			'Birch 2 was asked again about only 3 mentions, below the 200 needed for a rate.'
+		);
 		await expectNoAxeViolations(page);
 	}
 );
 
-test('a contested quotation is marked, and carries the other reading in place', async ({
+test('a contested quotation carries every other reading, each under its model', async ({
 	page
 }) => {
-	await page.goto(`${usage}?actor=Rwanda&referent=rwanda_1994`);
-	const quotations = page.locator('section.evidence ol.quotations li');
+	await page.goto(`${usage}?actor=France&referent=bosnia_srebrenica`);
+	const quotations = evidenceOf(page).locator('ol.quotations li');
 	await expect(quotations).toHaveCount(2);
 
-	// The two runs agreed about the first occurrence and not about the second, so
-	// only the second is marked.
-	await expect(quotations.nth(0).locator('.contested')).toHaveCount(0);
-	await expect(quotations.nth(1).locator('.contested')).toHaveText('Contested: speaker position');
-
-	const reading = quotations.nth(1).locator('.second-reading');
-	await expect(reading).toContainText('The second model read');
-	await expect(reading).toContainText('Reports without a position');
-	// Both readings, side by side. Neither replaces the other.
-	await expect(reading).toContainText('— this run read Rejects');
-	await expect(quotations.nth(1).locator('.speaker_position')).toHaveText('Rejects');
+	// The models agreed about the second occurrence, so only the first is marked.
+	await expect(quotations.nth(1).locator('.disputed')).toHaveCount(0);
+	const disputed = quotations.nth(0).locator('.disputed');
+	await expect(disputed).toContainText('The models read this differently');
+	await expect(disputed.locator('dt')).toHaveText(['speaker position', 'function', 'referent']);
+	// Two models with one reading are one reading, held by both.
+	await expect(disputed.locator('dd').nth(0).locator('.reading')).toHaveText([
+		'Asserts Alder 1',
+		'Rejects Birch 2 and Cedar 3'
+	]);
+	await expect(disputed.locator('dd').nth(2).locator('.reading')).toHaveText([
+		'Bosnia and Srebrenica Alder 1',
+		'Genocide Convention and legal definition Birch 2'
+	]);
 });
 
 test('the contested filter narrows the quotations and the URL carries it', async ({ page }) => {
 	await page.goto(`${usage}?actor=Rwanda&referent=rwanda_1994`);
-	const evidence = page.locator('section.evidence');
+	const evidence = evidenceOf(page);
 	await expect(evidence.locator('ol.quotations li')).toHaveCount(2);
 
 	const filter = page.getByRole('checkbox', { name: /Model disagreements only/ });
@@ -490,9 +580,7 @@ test('the contested filter narrows the quotations and the URL carries it', async
 
 	await expect(page).toHaveURL(/\?actor=Rwanda&referent=rwanda_1994&contested=1$/);
 	await expect(evidence.locator('ol.quotations li')).toHaveCount(1);
-	await expect(evidence.locator('ol.quotations li .contested')).toHaveText(
-		'Contested: speaker position'
-	);
+	await expect(evidence.locator('ol.quotations li .disputed dt')).toHaveText('speaker position');
 	// The denominator travels with the filtered count, so a narrowed list never
 	// reads as the whole of what was behind the cell.
 	await expect(evidence).toContainText('1 occurrence, of 2 behind this pairing');
@@ -501,7 +589,9 @@ test('the contested filter narrows the quotations and the URL carries it', async
 test('a copied URL restores the contested filter', async ({ page }) => {
 	await page.goto(`${usage}?actor=Rwanda&referent=rwanda_1994&contested=1`);
 	await expect(page.getByRole('checkbox', { name: /Model disagreements only/ })).toBeChecked();
-	await expect(page.locator('section.evidence ol.quotations li')).toHaveCount(1);
+	await expect(
+		page.locator('section[aria-labelledby="evidence-heading"] ol.quotations li')
+	).toHaveCount(1);
 	await expect(page).toHaveURL(/\/usage\/\?actor=Rwanda&referent=rwanda_1994&contested=1$/);
 });
 
@@ -531,27 +621,22 @@ test(
 		const figure = contestedOf(page);
 		// The list's two files load when the reader reaches it, not on open.
 		await figure.scrollIntoViewIfNeeded();
-		const rows = figure.locator('table.contested-table tbody tr');
+		const rows = figure.locator('ol > li');
 		await expect(rows).toHaveCount(2);
 
 		// Three fields apart in 2015 above one field apart in 2014: the order is how
-		// much the two instruments disagree, not the date.
+		// much the models disagree, not the date.
 		await expect(rows.nth(0)).toContainText('France');
 		await expect(rows.nth(0)).toContainText('8 July 2015');
-		await expect(rows.nth(0).locator('.field')).toHaveText([
+		await expect(rows.nth(0).locator('dt')).toHaveText([
 			'speaker position',
 			'function',
 			'referent'
 		]);
-		await expect(rows.nth(0).locator('.reading.other')).toHaveText([
+		await expect(rows.nth(0).locator('.reading .other')).toHaveText([
 			'Rejects',
 			'accusation or qualification',
 			'Genocide Convention and legal definition'
-		]);
-		await expect(rows.nth(0).locator('.reading:not(.other)')).toHaveText([
-			'Asserts',
-			'accusation or qualification, accountability',
-			'Bosnia and Srebrenica'
 		]);
 		await expect(rows.nth(1)).toContainText('Rwanda');
 
@@ -566,22 +651,22 @@ test(
 		);
 
 		await expect(figure.locator('p.disclosure')).toContainText(
-			'2 of 2 contested occurrences are drawn here, out of 4'
+			'2 of 2 contested mentions are shown, out of 4 compared.'
 		);
-		await expect(figure).toContainText('Agreement can also conceal a shared mistake.');
+		await expect(figure).toContainText('the models can agree on the same mistake');
 
 		await expectNoAxeViolations(page);
 	}
 );
 
 test(
-	'cases over time says how many of each count the second model labelled differently',
+	'cases over time says how many of each count another model labelled differently',
 	{ tag: '@a11y' },
 	async ({ page }) => {
 		await openUsage(page);
 		const figure = timelineOf(page);
 		await figure.getByText('View the stacked counts as a table').click();
-		await expect(figure.locator('.table-note')).toContainText('gemini-3-pro-2026-07-15');
+		await expect(figure.locator('.table-note')).toContainText('Birch 2');
 
 		// The count keeps its link and its own accessible name; the disagreement is
 		// text beside it. A year without the case carries neither.
@@ -604,32 +689,41 @@ test(
 	}
 );
 
-test('a build with no second opinion shows none of it', { tag: '@a11y' }, async ({ page }) => {
+test('a build with one model shows no comparison', { tag: '@a11y' }, async ({ page }) => {
 	const body = await readFile(
 		new URL('../fixtures/data/usage/usage.json', import.meta.url),
 		'utf8'
 	);
-	const payload = JSON.parse(body) as { comparison: Record<string, unknown> };
-	// The artefact's own empty state, which is what the published payload carries
-	// until a comparison run is bought: same keys, no run, nothing computed.
-	payload.comparison = {
+	const payload = JSON.parse(body) as { runs: unknown[]; agreement: unknown; contested: unknown };
+	// The artefact's own shape for one published run: same keys, nothing compared.
+	payload.runs = payload.runs.slice(0, 1);
+	payload.contested = { compared: 0, any: 0, fields: {} };
+	payload.agreement = {
 		state: 'none',
-		run_id: '',
-		model: '',
-		run_date: '',
-		reasoning_effort: '',
-		prompt_sha256: '',
-		occurrences_annotated: 0,
-		overlap: 0,
-		evidence_invalid: 0,
-		abstention: { verdict_uncertain: 0, referent_unclear: 0, position_unclear: 0 },
-		fields: [],
-		function_jaccard: null,
-		function_contested: 0,
-		contested_any: 0
+		pairs: [],
+		consensus: {
+			state: 'none',
+			run_ids: [],
+			overlap: 0,
+			unanimous_all: 0,
+			contested_any: 0,
+			fields: [],
+			function_unanimous: 0,
+			function_unanimous_share: null
+		},
+		retest: []
 	};
 	await page.route('**/data/usage/usage.json', (route) =>
 		route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) })
+	);
+
+	const labels = JSON.parse(
+		await readFile(new URL('../fixtures/data/usage/occurrences.json', import.meta.url), 'utf8')
+	) as { occurrences: { contested: string[]; alts: object }[] };
+	for (const occurrence of labels.occurrences)
+		Object.assign(occurrence, { contested: [], alts: {} });
+	await page.route('**/data/usage/occurrences.json', (route) =>
+		route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(labels) })
 	);
 
 	// Interception sees browser requests, and the first load of a page is answered
@@ -647,24 +741,26 @@ test('a build with no second opinion shows none of it', { tag: '@a11y' }, async 
 		page.getByRole('heading', { name: 'What the word was doing', level: 1 })
 	).toBeVisible();
 
-	// The standing marking is untouched; everything the comparison added is gone.
-	await expect(page.locator('section.experiment')).toContainText('Experimental — model-derived');
-	await expect(page.locator('section.experiment .second-opinion')).toHaveCount(0);
-	await expect(page.getByRole('heading', { name: 'Second opinion' })).toHaveCount(0);
+	// The status is untouched; everything that needs a second model is gone.
+	await expect(page.locator('section.status')).toContainText('Alder 1 read the mentions.');
+	await expect(page.getByRole('group', { name: 'Show the labels of' })).toHaveCount(0);
+	await expect(page.locator('#model-agreement')).toHaveCount(0);
 	await expect(contestedOf(page)).toHaveCount(0);
 	await timelineOf(page).getByText('View the stacked counts as a table').click();
 	await expect(timelineOf(page).locator('table')).toBeVisible();
 	await expect(timelineOf(page).locator('.table-note, .differ')).toHaveCount(0);
-	await expect(timelineOf(page)).not.toContainText('second model');
+	await expect(timelineOf(page)).not.toContainText('another model');
 
 	// And the filter, even with a cell open: an empty shell is not the honest
 	// shape here, an absence is.
 	await matrixOf(page)
 		.getByRole('button', { name: /^Rwanda × Rwanda \(1994\): 2 occurrences/ })
 		.click();
-	await expect(page.locator('section.evidence ol.quotations li')).toHaveCount(2);
+	await expect(
+		page.locator('section[aria-labelledby="evidence-heading"] ol.quotations li')
+	).toHaveCount(2);
 	await expect(page.getByRole('checkbox', { name: /Model disagreements only/ })).toHaveCount(0);
-	await expect(page.locator('section.evidence .contested')).toHaveCount(0);
+	await expect(evidenceOf(page).locator('.disputed')).toHaveCount(0);
 
 	await expectNoAxeViolations(page);
 });
@@ -710,7 +806,7 @@ test(
 		]);
 		await expect(byDecade.locator('thead th').nth(1)).toHaveText('1990s');
 		await expect(byDecade).toContainText(
-			'The 650 rows of the grouping table were drafted by AI and none has yet been checked by a person.'
+			'The 1,328 rows of the grouping table were drafted by AI and none has yet been checked by a person.'
 		);
 
 		const naming = figureOf('Naming a people, or not');

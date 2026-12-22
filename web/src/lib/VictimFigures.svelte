@@ -15,6 +15,7 @@
 	import Icon from '#lib/Icon.svelte';
 	import VictimGrid from '#lib/VictimGrid.svelte';
 	import { provenanceOf } from '#lib/export.js';
+	import { runFile } from '#lib/usage.js';
 	import type { ExportRequest } from '#lib/export.js';
 	import { count, percent } from '#lib/format.js';
 	import { axisX, axisY, colours, sequential, textStyle, tooltip } from '#lib/theme.js';
@@ -45,7 +46,7 @@
 	const byActor = $derived(actorPlan(victims, name));
 	const naming = $derived(namingPlan(victims, data.minimum_occurrences));
 	const checked = $derived(tableStatus(victims));
-	const provenance = $derived(provenanceOf(data.meta, 'usage/usage.json'));
+	const provenance = $derived(provenanceOf(data.meta, runFile(data, 'usage')));
 	let chart = $state<Chart | null>(null);
 
 	const leader = $derived(victims.groups.find((g) => !g.unspecified));
@@ -150,9 +151,10 @@
 	title="Who is named as the victim"
 	question="Which peoples do speakers name as the victims of a genocide, decade by decade?"
 	source="15_usage.py → usage/usage.json"
-	note="Cells count occurrences whose victim group, as the model wrote it, falls in that group."
+	note="Cells count occurrences whose victim group, as {data.model
+		.label} wrote it, falls in that group."
 	download={{
-		name: ['unsc', 'usage', 'victims-by-decade'],
+		name: ['unsc', 'usage', 'victims-by-decade', data.model.run_id],
 		table: () =>
 			exportOf(
 				'Who is named as the victim',
@@ -165,9 +167,9 @@
 >
 	{#snippet reading()}
 		<p>
-			Each row is a people the model named as the victim, grouped across spellings: "the Jewish
-			people" and "Jews" count together. Rows are ranked over the whole period. Groups that name no
-			particular people, such as civilians, sit under the rule, in italics.
+			Each row is a people {data.model.label} named as the victim, grouped across spellings: "the Jewish
+			people" and "Jews" count together. Rows are ranked over the whole period. Groups that name no particular
+			people, such as civilians, sit under the rule, in italics.
 		</p>
 	{/snippet}
 	{#snippet caveat()}
@@ -189,7 +191,7 @@
 	{/snippet}
 
 	{#if byDecade.refusal}
-		<p class="refusal">The published run names no victim group to count.</p>
+		<p class="refusal">{data.model.label} names no victim group to count.</p>
 	{:else}
 		<VictimGrid
 			plan={byDecade}
@@ -210,7 +212,7 @@
 	source="15_usage.py → usage/usage.json"
 	note="Each bar divides a decade's eligible occurrences into four kinds; the shares sum to 100%."
 	download={{
-		name: ['unsc', 'usage', 'naming-a-people'],
+		name: ['unsc', 'usage', 'naming-a-people', data.model.run_id],
 		table: () =>
 			exportOf(
 				'Naming a people, or not',
@@ -244,7 +246,7 @@
 	{/snippet}
 
 	{#if !naming.length}
-		<p class="refusal">The published run carries no dated occurrences to divide.</p>
+		<p class="refusal">{data.model.label} carries no dated occurrences to divide.</p>
 	{:else}
 		<Chart
 			bind:this={chart}

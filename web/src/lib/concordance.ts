@@ -59,11 +59,13 @@ export interface ConcordanceState {
 	agenda: string;
 	spv: string;
 	/**
-	 * A referent from the published model run, or empty. Model-derived: the
+	 * A referent from one model's labels, or empty. Model-derived: the
 	 * concordance can narrow to "the occurrences the model placed on Rwanda",
 	 * and says so beside the control, but it is a reading and not a coding.
 	 */
 	referent: string;
+	/** Whose labels the referent filter reads: a published run's id, or empty for the default. */
+	run: string;
 	from: number;
 	to: number;
 	month: number | null;
@@ -80,6 +82,7 @@ export const CONCORDANCE_DEFAULTS: ConcordanceState = {
 	agenda: '',
 	spv: '',
 	referent: '',
+	run: '',
 	from: CORPUS_START_YEAR,
 	to: CORPUS_END_YEAR,
 	month: null,
@@ -107,6 +110,7 @@ export function readConcordanceState(params: ReadonlyURLSearchParams): Concordan
 		agenda: params.get('agenda') ?? '',
 		spv: params.get('spv') ?? '',
 		referent: params.get('referent') ?? '',
+		run: params.get('run') ?? '',
 		from: year(params.get('from'), CONCORDANCE_DEFAULTS.from),
 		to: year(params.get('to'), CONCORDANCE_DEFAULTS.to),
 		month: readMonth(params.get(MONTH_PARAM)),
@@ -126,6 +130,7 @@ export function concordanceParams(state: ConcordanceState): URLSearchParams {
 	if (state.agenda) params.set('agenda', state.agenda);
 	if (state.spv) params.set('spv', state.spv);
 	if (state.referent) params.set('referent', state.referent);
+	if (state.run) params.set('run', state.run);
 	if (state.from !== CONCORDANCE_DEFAULTS.from) params.set('from', String(state.from));
 	if (state.to !== CONCORDANCE_DEFAULTS.to) params.set('to', String(state.to));
 	if (state.month !== null) params.set(MONTH_PARAM, String(state.month));
@@ -250,7 +255,7 @@ const SORT_KEYS: Record<ConcordanceSort, (line: KwicLine) => string> = {
 };
 
 /**
- * The published run's referent for each occurrence it placed, as the referent
+ * One run's referent for each occurrence it placed, as the referent
  * filter reads it, from `usage/referents.json`. Occurrences the run left
  * unplaced are not in the map, so a referent filter never keeps them; an empty
  * placement is dropped for the same reason.

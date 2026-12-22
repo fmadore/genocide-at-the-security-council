@@ -9,88 +9,434 @@
 	"unit": "speech_rate",
 	"periods": "decade",
 	"method": "Fixture: a two-factor decomposition whose parts add exactly to each change.",
+	"populations": [
+		{
+			"id": "substantive",
+			"label": "Substantive turns",
+			"definition": "Fixture: without the turns by which the presidency runs the meeting.",
+			"speeches": 700
+		},
+		{
+			"id": "all",
+			"label": "All turns",
+			"definition": "Fixture: every speech.",
+			"speeches": 900
+		}
+	],
 	"splits": {
-		"agenda_item_manual": [
-			{
-				"from": 1990,
-				"to": 2000,
-				"rate_from": 0.02,
-				"rate_to": 0.035,
-				"change": 0.015,
-				"composition": 0.009,
-				"within": 0.006,
-				"largest": [
-					{ "group": "The situation concerning Rwanda", "contribution": 0.008 },
-					{ "group": "The situation in Bosnia and Herzegovina", "contribution": 0.004 }
-				],
-				"group_column": "agenda_item_manual"
-			},
-			{
-				"from": 2000,
-				"to": 2010,
-				"rate_from": 0.035,
-				"rate_to": 0.03,
-				"change": -0.005,
-				"composition": -0.007,
-				"within": 0.002,
-				"largest": [
-					{ "group": "Reports on the Sudan", "contribution": -0.003 },
-					{ "group": "Children and armed conflict", "contribution": 0.001 }
-				],
-				"group_column": "agenda_item_manual"
-			},
-			{
-				"from": 2010,
-				"to": 2020,
-				"rate_from": 0.03,
-				"rate_to": 0.036,
-				"change": 0.006,
-				"composition": 0.004,
-				"within": 0.002,
-				"largest": [{ "group": "The situation in the Middle East", "contribution": 0.005 }],
-				"group_column": "agenda_item_manual"
-			}
-		],
-		"speaker_group": [
-			{
-				"from": 1990,
-				"to": 2000,
-				"rate_from": 0.02,
-				"rate_to": 0.035,
-				"change": 0.015,
-				"composition": 0.002,
-				"within": 0.013,
-				"largest": [
-					{ "group": "P5", "contribution": 0.007 },
-					{ "group": "E10", "contribution": 0.005 }
-				],
-				"group_column": "speaker_group"
-			},
-			{
-				"from": 2000,
-				"to": 2010,
-				"rate_from": 0.035,
-				"rate_to": 0.03,
-				"change": -0.005,
-				"composition": -0.001,
-				"within": -0.004,
-				"largest": [{ "group": "Non-member state", "contribution": -0.003 }],
-				"group_column": "speaker_group"
-			},
-			{
-				"from": 2010,
-				"to": 2020,
-				"rate_from": 0.03,
-				"rate_to": 0.036,
-				"change": 0.006,
-				"composition": -0.001,
-				"within": 0.007,
-				"largest": [
-					{ "group": "Non-member state", "contribution": 0.006 },
-					{ "group": "Non-state", "contribution": 0.002 }
-				],
-				"group_column": "speaker_group"
-			}
-		]
+		"substantive": {
+			"agenda_item1": [
+				{
+					"from": 1990,
+					"to": 2000,
+					"rate_from": 0.02,
+					"rate_to": 0.035,
+					"change": 0.015,
+					"composition": 0.006,
+					"within": 0.009,
+					"largest": [
+						{
+							"group": "Africa",
+							"contribution": 0.009
+						},
+						{
+							"group": "Europe",
+							"contribution": 0.0045
+						}
+					],
+					"group_column": "agenda_item1",
+					"composition_ci95": [0.004, 0.008],
+					"within_ci95": [0.007, 0.011],
+					"common": [0.97, 0.95]
+				},
+				{
+					"from": 2000,
+					"to": 2010,
+					"rate_from": 0.035,
+					"rate_to": 0.03,
+					"change": -0.005,
+					"composition": -0.01,
+					"within": 0.005,
+					"largest": [
+						{
+							"group": "Africa",
+							"contribution": -0.003
+						},
+						{
+							"group": "Europe",
+							"contribution": -0.0015
+						}
+					],
+					"group_column": "agenda_item1",
+					"composition_ci95": [-0.012, -0.008],
+					"within_ci95": [0.003, 0.007],
+					"common": [0.97, 0.95]
+				},
+				{
+					"from": 2010,
+					"to": 2020,
+					"rate_from": 0.03,
+					"rate_to": 0.036,
+					"change": 0.006,
+					"composition": 0.001,
+					"within": 0.005,
+					"largest": [
+						{
+							"group": "Africa",
+							"contribution": 0.0036
+						},
+						{
+							"group": "Europe",
+							"contribution": 0.0018
+						}
+					],
+					"group_column": "agenda_item1",
+					"composition_ci95": [-0.001, 0.003],
+					"within_ci95": [0.003, 0.007],
+					"common": [0.97, 0.95]
+				}
+			],
+			"agenda_item_manual": [
+				{
+					"from": 1990,
+					"to": 2000,
+					"rate_from": 0.02,
+					"rate_to": 0.035,
+					"change": 0.015,
+					"composition": 0.009,
+					"within": 0.006,
+					"largest": [
+						{
+							"group": "The situation concerning Rwanda",
+							"contribution": 0.008
+						},
+						{
+							"group": "The situation in Bosnia and Herzegovina",
+							"contribution": 0.004
+						}
+					],
+					"group_column": "agenda_item_manual",
+					"composition_ci95": [0.007, 0.011],
+					"within_ci95": [0.004, 0.008],
+					"common": [0.47, 0.13]
+				},
+				{
+					"from": 2000,
+					"to": 2010,
+					"rate_from": 0.035,
+					"rate_to": 0.03,
+					"change": -0.005,
+					"composition": -0.007,
+					"within": 0.002,
+					"largest": [
+						{
+							"group": "Reports on the Sudan",
+							"contribution": -0.003
+						},
+						{
+							"group": "Children and armed conflict",
+							"contribution": 0.001
+						}
+					],
+					"group_column": "agenda_item_manual",
+					"composition_ci95": [-0.009, -0.005],
+					"within_ci95": [0.0, 0.004],
+					"common": [0.47, 0.13]
+				},
+				{
+					"from": 2010,
+					"to": 2020,
+					"rate_from": 0.03,
+					"rate_to": 0.036,
+					"change": 0.006,
+					"composition": 0.004,
+					"within": 0.002,
+					"largest": [
+						{
+							"group": "The situation in the Middle East",
+							"contribution": 0.005
+						}
+					],
+					"group_column": "agenda_item_manual",
+					"composition_ci95": [0.002, 0.006],
+					"within_ci95": [0.0, 0.004],
+					"common": [0.47, 0.13]
+				}
+			],
+			"speaker_group": [
+				{
+					"from": 1990,
+					"to": 2000,
+					"rate_from": 0.02,
+					"rate_to": 0.035,
+					"change": 0.015,
+					"composition": 0.002,
+					"within": 0.013,
+					"largest": [
+						{
+							"group": "P5",
+							"contribution": 0.007
+						},
+						{
+							"group": "E10",
+							"contribution": 0.005
+						}
+					],
+					"group_column": "speaker_group",
+					"composition_ci95": [0.0, 0.004],
+					"within_ci95": [0.011, 0.015],
+					"common": [1.0, 1.0]
+				},
+				{
+					"from": 2000,
+					"to": 2010,
+					"rate_from": 0.035,
+					"rate_to": 0.03,
+					"change": -0.005,
+					"composition": -0.001,
+					"within": -0.004,
+					"largest": [
+						{
+							"group": "Non-member state",
+							"contribution": -0.003
+						}
+					],
+					"group_column": "speaker_group",
+					"composition_ci95": [-0.003, 0.001],
+					"within_ci95": [-0.006, -0.002],
+					"common": [1.0, 1.0]
+				},
+				{
+					"from": 2010,
+					"to": 2020,
+					"rate_from": 0.03,
+					"rate_to": 0.036,
+					"change": 0.006,
+					"composition": -0.001,
+					"within": 0.007,
+					"largest": [
+						{
+							"group": "Non-member state",
+							"contribution": 0.006
+						},
+						{
+							"group": "Non-state",
+							"contribution": 0.002
+						}
+					],
+					"group_column": "speaker_group",
+					"composition_ci95": [-0.003, 0.001],
+					"within_ci95": [0.005, 0.009],
+					"common": [1.0, 1.0]
+				}
+			]
+		},
+		"all": {
+			"agenda_item1": [
+				{
+					"from": 1990,
+					"to": 2000,
+					"rate_from": 0.02,
+					"rate_to": 0.035,
+					"change": 0.015,
+					"composition": 0.007,
+					"within": 0.008,
+					"largest": [
+						{
+							"group": "Africa",
+							"contribution": 0.009
+						},
+						{
+							"group": "Europe",
+							"contribution": 0.0045
+						}
+					],
+					"group_column": "agenda_item1",
+					"composition_ci95": [0.005, 0.009],
+					"within_ci95": [0.006, 0.01],
+					"common": [0.97, 0.95]
+				},
+				{
+					"from": 2000,
+					"to": 2010,
+					"rate_from": 0.035,
+					"rate_to": 0.03,
+					"change": -0.005,
+					"composition": -0.009,
+					"within": 0.004,
+					"largest": [
+						{
+							"group": "Africa",
+							"contribution": -0.003
+						},
+						{
+							"group": "Europe",
+							"contribution": -0.0015
+						}
+					],
+					"group_column": "agenda_item1",
+					"composition_ci95": [-0.011, -0.007],
+					"within_ci95": [0.002, 0.006],
+					"common": [0.97, 0.95]
+				},
+				{
+					"from": 2010,
+					"to": 2020,
+					"rate_from": 0.03,
+					"rate_to": 0.036,
+					"change": 0.006,
+					"composition": 0.002,
+					"within": 0.004,
+					"largest": [
+						{
+							"group": "Africa",
+							"contribution": 0.0036
+						},
+						{
+							"group": "Europe",
+							"contribution": 0.0018
+						}
+					],
+					"group_column": "agenda_item1",
+					"composition_ci95": [0.0, 0.004],
+					"within_ci95": [0.002, 0.006],
+					"common": [0.97, 0.95]
+				}
+			],
+			"agenda_item_manual": [
+				{
+					"from": 1990,
+					"to": 2000,
+					"rate_from": 0.02,
+					"rate_to": 0.035,
+					"change": 0.015,
+					"composition": 0.01,
+					"within": 0.005,
+					"largest": [
+						{
+							"group": "The situation concerning Rwanda",
+							"contribution": 0.008
+						},
+						{
+							"group": "The situation in Bosnia and Herzegovina",
+							"contribution": 0.004
+						}
+					],
+					"group_column": "agenda_item_manual",
+					"composition_ci95": [0.008, 0.012],
+					"within_ci95": [0.003, 0.007],
+					"common": [0.47, 0.13]
+				},
+				{
+					"from": 2000,
+					"to": 2010,
+					"rate_from": 0.035,
+					"rate_to": 0.03,
+					"change": -0.005,
+					"composition": -0.006,
+					"within": 0.001,
+					"largest": [
+						{
+							"group": "Reports on the Sudan",
+							"contribution": -0.003
+						},
+						{
+							"group": "Children and armed conflict",
+							"contribution": 0.001
+						}
+					],
+					"group_column": "agenda_item_manual",
+					"composition_ci95": [-0.008, -0.004],
+					"within_ci95": [-0.001, 0.003],
+					"common": [0.47, 0.13]
+				},
+				{
+					"from": 2010,
+					"to": 2020,
+					"rate_from": 0.03,
+					"rate_to": 0.036,
+					"change": 0.006,
+					"composition": 0.005,
+					"within": 0.001,
+					"largest": [
+						{
+							"group": "The situation in the Middle East",
+							"contribution": 0.005
+						}
+					],
+					"group_column": "agenda_item_manual",
+					"composition_ci95": [0.003, 0.007],
+					"within_ci95": [-0.001, 0.003],
+					"common": [0.47, 0.13]
+				}
+			],
+			"speaker_group": [
+				{
+					"from": 1990,
+					"to": 2000,
+					"rate_from": 0.02,
+					"rate_to": 0.035,
+					"change": 0.015,
+					"composition": 0.003,
+					"within": 0.012,
+					"largest": [
+						{
+							"group": "P5",
+							"contribution": 0.007
+						},
+						{
+							"group": "E10",
+							"contribution": 0.005
+						}
+					],
+					"group_column": "speaker_group",
+					"composition_ci95": [0.001, 0.005],
+					"within_ci95": [0.01, 0.014],
+					"common": [1.0, 1.0]
+				},
+				{
+					"from": 2000,
+					"to": 2010,
+					"rate_from": 0.035,
+					"rate_to": 0.03,
+					"change": -0.005,
+					"composition": 0.0,
+					"within": -0.005,
+					"largest": [
+						{
+							"group": "Non-member state",
+							"contribution": -0.003
+						}
+					],
+					"group_column": "speaker_group",
+					"composition_ci95": [-0.002, 0.002],
+					"within_ci95": [-0.007, -0.003],
+					"common": [1.0, 1.0]
+				},
+				{
+					"from": 2010,
+					"to": 2020,
+					"rate_from": 0.03,
+					"rate_to": 0.036,
+					"change": 0.006,
+					"composition": 0.0,
+					"within": 0.006,
+					"largest": [
+						{
+							"group": "Non-member state",
+							"contribution": 0.006
+						},
+						{
+							"group": "Non-state",
+							"contribution": 0.002
+						}
+					],
+					"group_column": "speaker_group",
+					"composition_ci95": [-0.002, 0.002],
+					"within_ci95": [0.004, 0.008],
+					"common": [1.0, 1.0]
+				}
+			]
+		}
 	}
 }

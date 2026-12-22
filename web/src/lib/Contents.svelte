@@ -20,12 +20,14 @@
 	 * 375px and a disclosure would hide the position it exists to show; a running
 	 * head is what a long printed work uses, and it costs one line of height.
 	 */
+	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { figureId } from './figures';
 	import type { FigureEntry } from './figures';
 	import { currentFigure } from './contents';
 
-	let { figures }: { figures: FigureEntry[] } = $props();
+	/** `tools`: one control the whole page answers to, kept in reach beside the list. */
+	let { figures, tools }: { figures: FigureEntry[]; tools?: Snippet } = $props();
 
 	let band = $state.raw<HTMLElement>();
 	let strip = $state.raw<HTMLElement>();
@@ -145,6 +147,7 @@
 			</li>
 		{/each}
 	</ol>
+	{#if tools}<div class="tools">{@render tools()}</div>{/if}
 </nav>
 
 <style>
@@ -173,6 +176,11 @@
 		font-size: var(--step--1);
 		font-weight: 600;
 		color: var(--ink);
+	}
+
+	.tools {
+		flex: none;
+		margin-inline-start: auto;
 	}
 
 	/* On a narrow screen the label took two fifths of the line and said what the
@@ -242,6 +250,10 @@
 	}
 
 	@media print {
+		.tools {
+			display: none;
+		}
+
 		.contents {
 			position: static;
 			margin-inline: 0;

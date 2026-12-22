@@ -15,7 +15,7 @@ import {
 	timelineLink,
 	timelinePlan
 } from './timeline';
-import type { Usage, UsageComparison, UsageReferent, UsageTimeline } from './types';
+import type { Usage, UsageModelAgreement, UsageReferent, UsageTimeline } from './types';
 
 const referent = (id: string, kind = 'case'): UsageReferent => ({
 	id,
@@ -34,7 +34,7 @@ const referent = (id: string, kind = 'case'): UsageReferent => ({
 function corpus(
 	timeline: UsageTimeline,
 	minimum = 4,
-	state: UsageComparison['state'] = 'computed'
+	state: UsageModelAgreement['state'] = 'computed'
 ): Usage {
 	return {
 		referents: [
@@ -46,7 +46,7 @@ function corpus(
 			referent('other', 'reserved')
 		],
 		minimum_occurrences: minimum,
-		comparison: { state },
+		agreement: { state },
 		timeline
 	} as unknown as Usage;
 }
@@ -132,7 +132,7 @@ describe('the disagreement counts', () => {
 		expect(plan.series.at(-1)).toMatchObject({ counts: [1, 0, 2], contested: [1, 0, 2] });
 	});
 
-	it('are null without a comparison run, never zeros that read as agreement', () => {
+	it('are null where one model was published, never zeros that read as agreement', () => {
 		const plan = timelinePlan(corpus(DATA.timeline, 4, 'none'), 3);
 		expect(plan.compared).toBe(false);
 		expect(plan.series.map((s) => s.contested)).toEqual([null, null, null, null]);

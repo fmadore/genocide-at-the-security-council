@@ -9,9 +9,9 @@
 	 * scale on the same plot. A bar opens that case in that year in the
 	 * concordance.
 	 *
-	 * Where a comparison run was made, the tooltip and the table say how many of
-	 * a count it labelled differently. The bars do not: a mark on the stack would
-	 * read as a second model placing those occurrences in another case, and the
+	 * Where other models are published, the tooltip and the table say how many of
+	 * a count another model labelled differently. The bars do not: a mark on the stack would
+	 * read as another model placing those occurrences in another case, and the
 	 * count covers a difference in any label.
 	 */
 	import type { BarSeriesOption, EChartsOption, LineSeriesOption } from 'echarts';
@@ -41,16 +41,21 @@
 		timelineLink,
 		timelinePlan
 	} from '#lib/timeline.js';
-	import { comparisonInstruments } from '#lib/usage.js';
+	import { listOf, runFile } from '#lib/usage.js';
 	import type { Usage } from '#lib/types.js';
 
-	let { data, status }: { data: Usage; status: string | null } = $props();
+	/** `run`: the page's choice of model, for the links; empty for the default. */
+	let { data, status, run }: { data: Usage; status: string | null; run: string } = $props();
 
 	const plan = $derived(timelinePlan(data));
-	const comparisonModels = $derived(comparisonInstruments(data).map((entry) => entry.model));
+	const others = $derived(
+		listOf(
+			data.runs.filter((entry) => entry.run_id !== data.model.run_id).map((entry) => entry.label)
+		)
+	);
 	let chart = $state<Chart | null>(null);
 
-	/** "4 differ", or nothing where the two runs agree or only one was made. */
+	/** "4 differ", or nothing where the models agree or only one is published. */
 	const differing = (contested: number[] | null, at: number): string => {
 		const n = contested?.[at] ?? 0;
 		return n ? `${count(n)} ${n === 1 ? 'differs' : 'differ'}` : '';
@@ -97,7 +102,7 @@
 				// One box for the whole year, whichever panel is hovered: the named
 				// cases, what the pooled remainder holds, and the no-case share with
 				// the count it is a share of. Each count is followed by how many of it
-				// the second model labelled differently, and a last line says in what.
+				// another model labelled differently, and a last line says in what.
 				formatter: (params: unknown) => {
 					const [first] = params as { dataIndex: number }[];
 					const at = first?.dataIndex ?? 0;
@@ -113,7 +118,7 @@
 						});
 					const key = plan.series.some((s) => differing(s.contested, at))
 						? [
-								'<em>differ: the second model gave at least one different label, not always for the case</em>'
+								'<em>differ: another model gave at least one different label, not always for the case</em>'
 							]
 						: [];
 					const share = plan.noCaseShare[at];
@@ -179,7 +184,7 @@
 
 	/** A case in a year, in the concordance; the pooled remainder has no single page. */
 	const href = (id: string, year: number) => {
-		const query = timelineLink(id, year);
+		const query = timelineLink(id, year, run);
 		return query ? `${resolve('/concordance')}?${query}` : null;
 	};
 
@@ -187,7 +192,7 @@
 		const series = plan.series.find((s) => s.label === params.seriesName);
 		const year = Number(params.name);
 		if (!series || !Number.isInteger(year)) return;
-		const query = timelineLink(series.id, year);
+		const query = timelineLink(series.id, year, run);
 		if (query) void goto(`${resolve('/concordance')}?${query}`);
 	}
 
@@ -205,7 +210,7 @@
 			title: 'Cases over time',
 			columns: TIMELINE_COLUMNS,
 			rows: timelineExportRows(data),
-			provenance: provenanceOf(data.meta, 'usage/usage.json'),
+			provenance: provenanceOf(data.meta, runFile(data, 'usage')),
 			status,
 			filters: [
 				`stacked: the ${plan.series.length - 1} leading cases and the rest pooled`,
@@ -222,19 +227,20 @@
 	title="Cases over time"
 	question="Which situations is the word applied to in each year, and how often to none?"
 	source="15_usage.py → usage/usage.json"
-	note="Bars count occurrences the model applied to a case; the line below is a share of all of them."
+	note="Bars count occurrences {data.model
+		.label} applied to a case; the line below is a share of all of them."
 	download={{
-		name: ['unsc', 'usage', 'cases-over-time'],
+		name: ['unsc', 'usage', 'cases-over-time', data.model.run_id],
 		table,
 		chart: () => chart?.svg() ?? null
 	}}
 >
 	{#snippet reading()}
 		<p>
-			Each bar stacks one year's occurrences by the case the model assigned, leading cases in their
-			own colours, the rest pooled. The line below is the share applied to no case: the Convention,
+			Each bar stacks one year's occurrences by the case {data.model.label} assigned, leading cases in
+			their own colours, the rest pooled. The line below is the share applied to no case: the Convention,
 			a tribunal or office name, or a general formula. {#if plan.compared}The tooltip and table
-				count occurrences a second model labelled differently.{/if} Select a bar to read its passages.
+				count occurrences another model labelled differently.{/if} Select a bar to read its passages.
 		</p>
 	{/snippet}
 	{#snippet caveat()}
@@ -258,7 +264,7 @@
 	{/snippet}
 
 	{#if plan.refusal}
-		<p class="refusal">The published run carries no dated occurrences to lay on a timeline.</p>
+		<p class="refusal">{data.model.label} carries no dated occurrences to lay on a timeline.</p>
 	{:else}
 		<Chart
 			bind:this={chart}
@@ -274,15 +280,9 @@
 			<summary><Icon icon={ChevronRight} />View the stacked counts as a table</summary>
 			{#if plan.compared}
 				<p class="table-note">
-					<em>Differ</em> counts the occurrences to which
-					{#if comparisonModels.length > 1}
-						at least one comparison model ({#each comparisonModels as model, i (model)}{#if i > 0},
-							{/if}<code>{model}</code>{/each})
-					{:else}
-						the second model, <code>{data.comparison.model}</code>,
-					{/if}
-					gave at least one different label, not always for the case. Nothing is added where no difference
-					was recorded.
+					<em>Differ</em> counts the occurrences to which another model ({others}) gave at least one
+					different label, not always for the case. Nothing is added where no difference was
+					recorded.
 				</p>
 			{/if}
 			<ScrollRegion label="Cases over time table">

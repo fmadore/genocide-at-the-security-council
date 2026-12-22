@@ -6,7 +6,7 @@
 		"lexicon_version": 2,
 		"inputs": [
 			{
-				"path": "model_annotations/luna-v1.csv",
+				"path": "model_annotations/alder-v1.csv",
 				"sha256": "fixture-input"
 			}
 		],
@@ -15,7 +15,8 @@
 				"path": "annotations/lexicon/referents.csv",
 				"sha256": "fixture-config"
 			}
-		]
+		],
+		"run_id": "2026-09-01-alder-v1"
 	},
 	"occurrences": [
 		{
@@ -38,7 +39,6 @@
 			"evidence_quote": "We warned that genocide could occur.",
 			"evidence_valid": true,
 			"contested": [],
-			"alt": null,
 			"alts": {}
 		},
 		{
@@ -61,15 +61,8 @@
 			"evidence_quote": "We reject the claim of genocide.",
 			"evidence_valid": true,
 			"contested": ["speaker_position"],
-			"alt": {
-				"verdict": "true_positive",
-				"quotation": "attributed_or_reported",
-				"speaker_position": "reports_without_position",
-				"function": "accusation_or_qualification",
-				"referent": "rwanda_1994"
-			},
 			"alts": {
-				"2026-09-06-gemini-v1": {
+				"2026-09-06-birch-v1": {
 					"verdict": "true_positive",
 					"quotation": "attributed_or_reported",
 					"concrete_case": "yes",
@@ -99,21 +92,22 @@
 			"evidence_quote": "must call this genocide by its name",
 			"evidence_valid": true,
 			"contested": ["speaker_position", "function", "referent"],
-			"alt": {
-				"verdict": "true_positive",
-				"quotation": "not_quoted",
-				"speaker_position": "rejects",
-				"function": "accusation_or_qualification",
-				"referent": "genocide_convention_law"
-			},
 			"alts": {
-				"2026-09-06-gemini-v1": {
+				"2026-09-06-birch-v1": {
 					"verdict": "true_positive",
 					"quotation": "not_quoted",
 					"concrete_case": "yes",
 					"speaker_position": "rejects",
 					"function": "accusation_or_qualification",
 					"referent": "genocide_convention_law"
+				},
+				"2026-09-08-cedar-v1": {
+					"verdict": "true_positive",
+					"quotation": "not_quoted",
+					"concrete_case": "yes",
+					"speaker_position": "rejects",
+					"function": "accusation_or_qualification|accountability",
+					"referent": "bosnia_srebrenica"
 				}
 			}
 		},
@@ -137,7 +131,6 @@
 			"evidence_quote": "the word genocide remains contested",
 			"evidence_valid": true,
 			"contested": [],
-			"alt": null,
 			"alts": {}
 		}
 	]

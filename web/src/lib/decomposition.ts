@@ -27,8 +27,16 @@
  * through the 2020s; a decade the record does not cover whole says which years
  * it holds.
  *
- * **One scale for both splits.** Switching the grouping should change the
- * bars, not the axis, or the reader compares two drawings at two magnifications.
+ * **One scale for every split.** Switching the grouping or the speeches should
+ * change the bars, not the axis, or the reader compares two drawings at two
+ * magnifications.
+ *
+ * **The answer depends on the grouping, so the figure says how far to trust
+ * it.** A group that only one of two decades has counts entirely as
+ * composition. Over 813 detailed agenda items the 1980s and the 1990s share few
+ * groups, and the change reads as agenda; over the seven broad areas it reads
+ * as usage (review of 21 December 2026, B2). {@link PartsPair.common} is the
+ * share of each decade's speeches in groups that both have.
  */
 
 import type { ReadonlyURLSearchParams } from '$app/state';
@@ -36,14 +44,19 @@ import type { AnnualSeries, Decomposition, DecompositionRow } from './types';
 
 /** The groupings the figure offers, in the order the control lists them. */
 export const PARTS_SPLITS = [
-	{ id: 'agenda_item_manual', label: 'By agenda item' },
+	{ id: 'agenda_item1', label: 'By agenda area' },
+	{ id: 'agenda_item_manual', label: 'By detailed agenda item' },
 	{ id: 'speaker_group', label: 'By speaker group' }
 ] as const;
 
 export type PartsSplit = string;
 
-/** The URL parameter the grouping is stored in. */
+/** The URL parameters the grouping and the set of speeches are stored in. */
 export const PARTS_PARAM = 'parts';
+export const TURNS_PARAM = 'turns';
+
+/** A pair whose decades share less than this of their speeches is marked. */
+export const COMMON_ENOUGH = 0.8;
 
 /**
  * Speeches using the word below which a decade's share is called thin.
@@ -69,7 +82,9 @@ export interface DecadeBase {
 }
 
 /** The part of the annual series this figure reads; older payloads lack `record`. */
-export type AnnualBase = Pick<AnnualSeries, 'periods' | 'corpus' | 'terms' | 'record'>;
+export type AnnualBase = Pick<AnnualSeries, 'periods' | 'corpus' | 'terms' | 'record'> & {
+	substantive?: Pick<AnnualSeries['substantive'], 'speeches' | 'terms'>;
+};
 
 export interface PartsPair {
 	from: number;
@@ -79,6 +94,12 @@ export interface PartsPair {
 	change: number;
 	composition: number;
 	within: number;
+	compositionBounds: [number, number];
+	withinBounds: [number, number];
+	/** The share of each decade's speeches in groups that both decades have. */
+	common: [number, number];
+	/** Either share is under {@link COMMON_ENOUGH}: composition is overstated. */
+	mismatched: boolean;
 	/** `change − (composition + within)`; zero up to the payload's rounding. */
 	residual: number;
 	adds: boolean;
@@ -92,6 +113,7 @@ export interface PartsPair {
 export interface PartsPlan {
 	split: PartsSplit;
 	splits: { id: PartsSplit; label: string }[];
+	population: Decomposition['populations'][number] | null;
 	pairs: PartsPair[];
 	/** One domain for every split the payload holds, in proportions, zero included. */
 	domain: [number, number];
@@ -101,16 +123,26 @@ export interface PartsPlan {
 const decadeOf = (year: number) => Math.floor(year / 10) * 10;
 
 /** Every decade the annual series holds, with its speeches and its years. */
-export function decadeBases(annual: AnnualBase | null, term: string): Map<number, DecadeBase> {
+export function decadeBases(
+	annual: AnnualBase | null,
+	term: string,
+	population = 'all'
+): Map<number, DecadeBase> {
 	const out = new Map<number, DecadeBase>();
 	if (!annual) return out;
-	const using = annual.terms[term]?.speeches;
-	if (!using) return out;
+	const source =
+		population === 'all'
+			? { speeches: annual.corpus.speeches, terms: annual.terms }
+			: population === 'substantive'
+				? annual.substantive
+				: undefined;
+	const using = source?.terms[term]?.speeches;
+	if (!source || !using) return out;
 	annual.periods.forEach((period, index) => {
 		const year = Number(period);
 		if (!Number.isInteger(year)) return;
 		const decade = decadeOf(year);
-		const held = annual.corpus.speeches[index] ?? 0;
+		const held = source.speeches[index] ?? 0;
 		const found = out.get(decade);
 		if (found) {
 			found.speeches += held;
@@ -149,7 +181,10 @@ export function splitLabel(id: string): string {
 /** The splits the payload holds, known ones first in the control's order. */
 export function availableSplits(data: Decomposition | null): PartsSplit[] {
 	if (!data) return [];
-	const held = Object.keys(data.splits).filter((id) => (data.splits[id]?.length ?? 0) > 0);
+	const all = Object.values(data.splits);
+	const held = [...new Set(all.flatMap((splits) => Object.keys(splits)))].filter((id) =>
+		all.some((splits) => (splits[id]?.length ?? 0) > 0)
+	);
 	const known = PARTS_SPLITS.map((split) => split.id as string).filter((id) => held.includes(id));
 	return [...known, ...held.filter((id) => !known.includes(id)).sort()];
 }
@@ -180,6 +215,27 @@ export function writePartsSplit(
 	return params;
 }
 
+/** The set of speeches the address asks for; the payload lists the default first. */
+export function readTurns(
+	params: URLSearchParams | ReadonlyURLSearchParams,
+	data: Decomposition | null
+): string {
+	const held = data?.populations.map((entry) => entry.id) ?? [];
+	const asked = params.get(TURNS_PARAM);
+	return asked && held.includes(asked) ? asked : (held[0] ?? '');
+}
+
+export function writeTurns(
+	params: URLSearchParams,
+	population: string,
+	data: Decomposition | null
+): URLSearchParams {
+	params.delete(TURNS_PARAM);
+	const held = data?.populations.map((entry) => entry.id) ?? [];
+	if (population !== held[0] && held.includes(population)) params.set(TURNS_PARAM, population);
+	return params;
+}
+
 export function residual(row: Pick<DecompositionRow, 'change' | 'composition' | 'within'>) {
 	return row.change - (row.composition + row.within);
 }
@@ -204,6 +260,10 @@ function pair(row: DecompositionRow, bases: Map<number, DecadeBase>): PartsPair 
 		change: row.change,
 		composition: row.composition,
 		within: row.within,
+		compositionBounds: row.composition_ci95,
+		withinBounds: row.within_ci95,
+		common: row.common,
+		mismatched: Math.min(...row.common) < COMMON_ENOUGH,
 		residual: gap,
 		adds: Math.abs(gap) <= ADDITIVITY_TOLERANCE,
 		largest: row.largest ?? [],
@@ -213,13 +273,19 @@ function pair(row: DecompositionRow, bases: Map<number, DecadeBase>): PartsPair 
 	};
 }
 
-/** The smallest and largest of every bar and every net change, with zero. */
+/** The smallest and largest of every bar, interval and net change, with zero. */
 export function sharedDomain(data: Decomposition): [number, number] {
 	let low = 0;
 	let high = 0;
-	for (const rows of Object.values(data.splits)) {
-		for (const row of rows ?? []) {
-			for (const value of [row.change, row.composition, row.within]) {
+	for (const splits of Object.values(data.splits)) {
+		for (const row of Object.values(splits).flat()) {
+			for (const value of [
+				row.change,
+				...row.composition_ci95,
+				...row.within_ci95,
+				row.composition,
+				row.within
+			]) {
 				low = Math.min(low, value);
 				high = Math.max(high, value);
 			}
@@ -253,25 +319,31 @@ export function ticks([low, high]: [number, number], most = 8): number[] {
 export function plan({
 	data,
 	split,
+	turns,
 	annual
 }: {
 	data: Decomposition | null;
 	split: PartsSplit;
+	/** A population's id; one the payload lacks reads as its first. */
+	turns?: string;
 	annual: AnnualBase | null;
 }): PartsPlan {
 	const available = availableSplits(data);
 	const splits = available.map((id) => ({ id, label: splitLabel(id) }));
 	if (!data || !available.length) {
-		return { split, splits, pairs: [], domain: [0, 0], refusal: 'no-splits' };
+		return { split, splits, population: null, pairs: [], domain: [0, 0], refusal: 'no-splits' };
 	}
 	const chosen = available.includes(split) ? split : defaultSplit(available);
-	const bases = decadeBases(annual, data.term);
-	const pairs = [...(data.splits[chosen] ?? [])]
+	const population =
+		data.populations.find((entry) => entry.id === turns) ?? data.populations[0] ?? null;
+	const bases = decadeBases(annual, data.term, population?.id);
+	const pairs = [...(data.splits[population?.id ?? '']?.[chosen] ?? [])]
 		.sort((a, b) => a.from - b.from)
 		.map((row) => pair(row, bases));
 	return {
 		split: chosen,
 		splits,
+		population,
 		pairs,
 		domain: sharedDomain(data),
 		refusal: pairs.length ? null : 'empty'
@@ -338,8 +410,9 @@ export function equation(row: Pick<PartsPair, 'change' | 'composition' | 'within
 	return `${pp(row.change)} = ${sum(row)}`;
 }
 
-/** Every row of every split, in proportions as the artefact writes them. */
+/** Every row of every split of every population, in proportions as the artefact writes them. */
 export const EXPORT_COLUMNS = [
+	'population',
 	'split',
 	'decade_from',
 	'decade_to',
@@ -347,7 +420,13 @@ export const EXPORT_COLUMNS = [
 	'rate_to',
 	'change',
 	'composition',
+	'composition_low',
+	'composition_high',
 	'within',
+	'within_low',
+	'within_high',
+	'common_from',
+	'common_to',
 	'residual',
 	'speeches_from',
 	'speeches_to',
@@ -363,31 +442,39 @@ export function exportRows(
 	data: Decomposition,
 	annual: AnnualBase | null
 ): (string | number | boolean | null)[][] {
-	const bases = decadeBases(annual, data.term);
 	const years = (base: DecadeBase | null) => (base ? `${base.first}-${base.last}` : null);
 	const out: (string | number | boolean | null)[][] = [];
-	for (const split of availableSplits(data)) {
-		for (const row of [...(data.splits[split] ?? [])].sort((a, b) => a.from - b.from)) {
-			const p = pair(row, bases);
-			out.push([
-				split,
-				row.from,
-				row.to,
-				row.rate_from,
-				row.rate_to,
-				row.change,
-				row.composition,
-				row.within,
-				Number(p.residual.toFixed(6)),
-				p.baseFrom?.speeches ?? null,
-				p.baseTo?.speeches ?? null,
-				p.baseFrom?.using ?? null,
-				p.baseTo?.using ?? null,
-				years(p.baseFrom),
-				years(p.baseTo),
-				p.thin,
-				p.largest.map((item) => `${item.group}: ${item.contribution}`).join(' | ')
-			]);
+	for (const { id: population } of data.populations) {
+		const bases = decadeBases(annual, data.term, population);
+		for (const split of availableSplits(data)) {
+			for (const row of [...(data.splits[population]?.[split] ?? [])].sort(
+				(a, b) => a.from - b.from
+			)) {
+				const p = pair(row, bases);
+				out.push([
+					population,
+					split,
+					row.from,
+					row.to,
+					row.rate_from,
+					row.rate_to,
+					row.change,
+					row.composition,
+					...row.composition_ci95,
+					row.within,
+					...row.within_ci95,
+					...row.common,
+					Number(p.residual.toFixed(6)),
+					p.baseFrom?.speeches ?? null,
+					p.baseTo?.speeches ?? null,
+					p.baseFrom?.using ?? null,
+					p.baseTo?.using ?? null,
+					years(p.baseFrom),
+					years(p.baseTo),
+					p.thin,
+					p.largest.map((item) => `${item.group}: ${item.contribution}`).join(' | ')
+				]);
+			}
 		}
 	}
 	return out;

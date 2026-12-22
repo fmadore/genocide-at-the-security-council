@@ -1,0 +1,145 @@
+{
+	"meta": {
+		"script": "14_llm_annotate.py",
+		"generated": "2026-09-01T00:00:00Z",
+		"git_commit": "fixture",
+		"lexicon_version": 2,
+		"inputs": [
+			{
+				"path": "model_annotations/alder-v1.csv",
+				"sha256": "fixture-input"
+			}
+		],
+		"configs": [
+			{
+				"path": "annotations/lexicon/referents.csv",
+				"sha256": "fixture-config"
+			}
+		],
+		"run_id": "2026-09-06-birch-v1"
+	},
+	"occurrences": [
+		{
+			"id": "SC07000-01-001#1",
+			"occurrence_id": "1111111111111111111111111111111111111111111111111111111111111111",
+			"verdict": "true_positive",
+			"quotation": "not_quoted",
+			"concrete_case": "yes",
+			"speaker_position": "conditional",
+			"function": "warning_or_prevention",
+			"referent": "rwanda_1994",
+			"proposed_referent": "",
+			"referent_source": "passage",
+			"accused_actor": "the Government named in the passage",
+			"victim_group": "the Tutsi in Rwanda",
+			"victim_group_grouped": "Tutsi",
+			"own_state_accused": "no",
+			"salience": "substantive",
+			"rationale": "The passage applies the word to the case in the speaker's own voice.",
+			"evidence_quote": "We warned that genocide could occur.",
+			"evidence_valid": true,
+			"contested": [],
+			"alts": {}
+		},
+		{
+			"id": "SC07000-01-001#2",
+			"occurrence_id": "2222222222222222222222222222222222222222222222222222222222222222",
+			"verdict": "true_positive",
+			"quotation": "attributed_or_reported",
+			"concrete_case": "yes",
+			"speaker_position": "reports_without_position",
+			"function": "accusation_or_qualification",
+			"referent": "rwanda_1994",
+			"proposed_referent": "",
+			"referent_source": "",
+			"accused_actor": "",
+			"victim_group": "",
+			"victim_group_grouped": "",
+			"own_state_accused": "",
+			"salience": "",
+			"rationale": "",
+			"evidence_quote": "We reject the claim of genocide.",
+			"evidence_valid": true,
+			"contested": ["speaker_position"],
+			"alts": {
+				"2026-09-01-alder-v1": {
+					"verdict": "true_positive",
+					"quotation": "attributed_or_reported",
+					"concrete_case": "yes",
+					"speaker_position": "rejects",
+					"function": "accusation_or_qualification",
+					"referent": "rwanda_1994"
+				},
+				"2026-09-08-cedar-v1": {
+					"verdict": "true_positive",
+					"quotation": "attributed_or_reported",
+					"concrete_case": "yes",
+					"speaker_position": "rejects",
+					"function": "accusation_or_qualification",
+					"referent": "rwanda_1994"
+				}
+			}
+		},
+		{
+			"id": "SC07481-01-007#1",
+			"occurrence_id": "3333333333333333333333333333333333333333333333333333333333333333",
+			"verdict": "true_positive",
+			"quotation": "not_quoted",
+			"concrete_case": "yes",
+			"speaker_position": "rejects",
+			"function": "accusation_or_qualification",
+			"referent": "genocide_convention_law",
+			"proposed_referent": "",
+			"referent_source": "",
+			"accused_actor": "",
+			"victim_group": "",
+			"victim_group_grouped": "",
+			"own_state_accused": "",
+			"salience": "",
+			"rationale": "",
+			"evidence_quote": "must call this genocide by its name",
+			"evidence_valid": true,
+			"contested": ["speaker_position", "function", "referent"],
+			"alts": {
+				"2026-09-01-alder-v1": {
+					"verdict": "true_positive",
+					"quotation": "not_quoted",
+					"concrete_case": "yes",
+					"speaker_position": "asserts",
+					"function": "accusation_or_qualification|accountability",
+					"referent": "bosnia_srebrenica"
+				},
+				"2026-09-08-cedar-v1": {
+					"verdict": "true_positive",
+					"quotation": "not_quoted",
+					"concrete_case": "yes",
+					"speaker_position": "rejects",
+					"function": "accusation_or_qualification|accountability",
+					"referent": "bosnia_srebrenica"
+				}
+			}
+		},
+		{
+			"id": "SC07481-01-007#2",
+			"occurrence_id": "4444444444444444444444444444444444444444444444444444444444444444",
+			"verdict": "true_positive",
+			"quotation": "attributed_or_reported",
+			"concrete_case": "yes",
+			"speaker_position": "reports_without_position",
+			"function": "commemoration",
+			"referent": "bosnia_srebrenica",
+			"proposed_referent": "",
+			"referent_source": "",
+			"accused_actor": "",
+			"victim_group": "",
+			"victim_group_grouped": "",
+			"own_state_accused": "",
+			"salience": "",
+			"rationale": "",
+			"evidence_quote": "the word genocide remains contested",
+			"evidence_valid": true,
+			"contested": [],
+			"alts": {}
+		}
+	]
+}

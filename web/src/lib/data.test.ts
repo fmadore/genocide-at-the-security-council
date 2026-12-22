@@ -226,7 +226,7 @@ describe('an artefact a page can draw without', () => {
 		// refusal for the page to show, not an absence for it to draw around.
 		const malformed = responder({ meta, term: 'genocide' });
 		await expect(optional(decomposition(malformed.fetcher))).rejects.toThrow(
-			/series\/decomposition\.json is missing required field\(s\): splits/
+			/series\/decomposition\.json is missing required field\(s\): populations, splits/
 		);
 	});
 
@@ -352,13 +352,22 @@ describe('the validators that are about the research rather than the types', () 
 		await expect(keyness(fetcher)).rejects.toThrow(/coverage must be a finite number/);
 	});
 
+	const agreement = (extra: Record<string, unknown> = {}) => ({
+		state: 'none',
+		pairs: [],
+		consensus: { state: 'none', run_ids: [], overlap: 0, unanimous_all: 0, contested_any: 0 },
+		retest: [],
+		...extra
+	});
+
 	/**
 	 * The smallest usage payload the boundary accepts, so that each refusal below
 	 * fails for the one reason it is about rather than for a missing key.
 	 */
 	const usagePayload = (overrides: Record<string, unknown> = {}) => ({
 		meta,
-		model: { id: 'chatgpt-5.6-luna-2026-08-01', prompt_sha256: 'a'.repeat(64) },
+		runs: [{ run_id: 'run-a', label: 'Alder 1', default: true }],
+		model: { id: 'alder-1-0', run_id: 'run-a', prompt_sha256: 'a'.repeat(64) },
 		prompt: 'Read the occurrence and say what it refers to.',
 		referents: [{ id: 'rwanda_1994' }],
 		actors: [{ country_org: 'Rwanda' }],
@@ -374,13 +383,16 @@ describe('the validators that are about the research rather than the types', () 
 			cells: [],
 			by_actor: []
 		},
-		comparison: { state: 'none', model: '', overlap: 0, contested_any: 0, fields: [] },
+		contested: { compared: 0, any: 0, fields: {} },
+		agreement: agreement(),
 		gold: { state: 'not_started' },
 		...overrides
 	});
 
 	const selfHostedModel = () => ({
 		id: 'Qwen/Qwen3.8-27B',
+		run_id: 'run-a',
+		hosted: false,
 		prompt_sha256: 'a'.repeat(64),
 		runtime: {
 			route: 'openai-compatible-responses',
@@ -416,30 +428,56 @@ describe('the validators that are about the research rather than the types', () 
 				evidence_valid: false,
 				evidence_quote: '',
 				contested: [],
-				alt: null,
+				alts: {},
 				...extra
 			}
 		]
 	});
 
-	it('refuses a second opinion that says it was not made and reports numbers anyway', async () => {
+	it('refuses a list of runs without exactly one default, or without the run it aggregates', async () => {
 		const { usage } = await fresh();
-		// A whole section of the page appears under `computed` and nothing at all
-		// under `none`, so numbers carried here would be numbers nobody ever sees.
-		const { fetcher } = responder(
+		const two = responder(
 			usagePayload({
-				comparison: {
-					state: 'none',
-					model: '',
-					overlap: 12,
-					contested_any: 0,
-					fields: [{ field: 'speaker_position', n: 12, observed: 1, kappa: null, contested: 0 }]
-				}
+				runs: [
+					{ run_id: 'run-a', label: 'Alder 1', default: true },
+					{ run_id: 'run-b', label: 'Birch 2', default: true }
+				]
 			})
 		);
-		await expect(usage(fetcher)).rejects.toThrow(
-			/comparison says no second opinion was run and reports 1 agreement rows over 12/
+		await expect(usage(two.fetcher)).rejects.toThrow(/has 2 default runs instead of one/);
+
+		const { usage: second } = await fresh();
+		const stray = responder(
+			usagePayload({ runs: [{ run_id: 'run-b', label: 'Birch 2', default: true }] })
 		);
+		await expect(second(stray.fetcher)).rejects.toThrow(
+			/aggregates run-a, which its own run list leaves out/
+		);
+	});
+
+	it('fetches another run from its own folder, and refuses a file that holds a different one', async () => {
+		const { usage } = await fresh();
+		const { fetcher } = responder(
+			usagePayload({
+				runs: [
+					{ run_id: 'run-a', label: 'Alder 1', default: true },
+					{ run_id: 'run-b', label: 'Birch 2', default: false }
+				],
+				model: { id: 'birch-2', run_id: 'run-b', prompt_sha256: 'a'.repeat(64) }
+			})
+		);
+		await expect(usage(fetcher, 'run-b')).resolves.toMatchObject({ model: { run_id: 'run-b' } });
+		const asked: string[] = [];
+		const named = ((url: string) => {
+			asked.push(url);
+			return fetcher(url);
+		}) as typeof fetch;
+		const { usage: second } = await fresh();
+		await second(named, 'run-b');
+		expect(asked).toEqual([expect.stringMatching(/data\/usage\/runs\/run-b\/usage\.json$/)]);
+
+		const { usage: third } = await fresh();
+		await expect(third(fetcher, 'run-c')).rejects.toThrow(/run-c\/usage\.json holds the run run-b/);
 	});
 
 	it('refuses a timeline year whose case answers do not add up, and a cell off the list', async () => {
@@ -512,76 +550,82 @@ describe('the validators that are about the research rather than the types', () 
 		);
 	});
 
-	it('refuses a second opinion that does not name the model it was, and one that contests more than it compared', async () => {
-		const { usage } = await fresh();
-		const nameless = responder(
-			usagePayload({
-				comparison: { state: 'computed', model: '  ', overlap: 4, contested_any: 1, fields: [] }
-			})
+	it('refuses an agreement with a run that is not published, a part over its whole, and a rate over too few', async () => {
+		const refuses = async (extra: Record<string, unknown>, message: RegExp) => {
+			const { usage } = await fresh();
+			const { fetcher } = responder(usagePayload({ agreement: agreement(extra) }));
+			await expect(usage(fetcher)).rejects.toThrow(message);
+		};
+		const pair = {
+			left_run_id: 'run-a',
+			right_run_id: 'run-a',
+			overlap: 4,
+			contested_any: 1,
+			fields: []
+		};
+		await refuses(
+			{ pairs: [{ ...pair, right_run_id: 'run-z' }] },
+			/names run-z, which is not a listed run/
 		);
-		await expect(usage(nameless.fetcher)).rejects.toThrow(
-			/claims a second opinion and does not name the model/
-		);
-
-		const { usage: second } = await fresh();
-		const impossible = responder(
-			usagePayload({
-				comparison: {
-					state: 'computed',
-					model: 'gemini-3-pro-2026-07-15',
-					overlap: 4,
-					contested_any: 9,
-					fields: []
-				}
-			})
-		);
-		// A part larger than the whole: the page states the one as a share of the other.
-		await expect(second(impossible.fetcher)).rejects.toThrow(
+		await refuses(
+			{ pairs: [{ ...pair, contested_any: 9 }] },
 			/contests 9 of 4 compared occurrences/
+		);
+		await refuses(
+			{ retest: [{ run_id: 'run-a', sufficient: false, fields: [{ field: 'referent' }] }] },
+			/carries rates over too few passages asked twice/
 		);
 	});
 
 	it('refuses an occurrence contested on a field that reads back to nothing', async () => {
 		const { usageOccurrences } = await fresh();
 		const { fetcher } = responder(
-			occurrence({ contested: ['tone'], alt: { tone: 'sharper than the published run' } })
+			occurrence({ contested: ['tone'], alts: { 'run-b': { tone: 'sharper' } } })
 		);
 		await expect(usageOccurrences(fetcher)).rejects.toThrow(
 			/is contested on tone, which is not among the compared fields/
 		);
 	});
 
-	it('refuses a disagreement with no second reading, and a second reading with no disagreement', async () => {
+	it('refuses a disagreement no reading shows, and a reading with no disagreement', async () => {
 		const { usageOccurrences } = await fresh();
-		const silent = responder(occurrence({ contested: ['speaker_position'], alt: null }));
+		const silent = responder(
+			occurrence({
+				speaker_position: 'asserts',
+				contested: ['speaker_position'],
+				alts: { 'run-b': { speaker_position: 'asserts' } }
+			})
+		);
 		await expect(usageOccurrences(silent.fetcher)).rejects.toThrow(
-			/is contested on speaker_position and carries no second reading/
+			/is contested on speaker_position/
 		);
 
 		const { usageOccurrences: second } = await fresh();
-		const unasked = responder(occurrence({ contested: [], alt: { speaker_position: 'asserts' } }));
+		const unasked = responder(
+			occurrence({ contested: [], alts: { 'run-b': { speaker_position: 'asserts' } } })
+		);
 		await expect(second(unasked.fetcher)).rejects.toThrow(
-			/is contested on nothing, so its second reading must be null and is a reading/
-		);
-
-		const { usageOccurrences: third } = await fresh();
-		const partial = responder(
-			occurrence({ contested: ['speaker_position'], alt: { referent: 'bosnia' } })
-		);
-		await expect(third(partial.fetcher)).rejects.toThrow(
-			/is contested on speaker_position and its second reading says nothing there/
+			/is contested on nothing and carries 1 other readings/
 		);
 	});
 
 	it('reads the referent map, and refuses a placement on no referent', async () => {
 		const { usageReferents } = await fresh();
-		const placed = responder({ meta, placements: { 'SC07000-01-001#1': 'rwanda_1994' } });
+		const placed = responder({
+			meta,
+			runs: [{ run_id: 'run-a', label: 'Alder 1', default: true }],
+			placements: { 'SC07000-01-001#1': 'rwanda_1994' }
+		});
 		await expect(usageReferents(placed.fetcher)).resolves.toMatchObject({
 			placements: { 'SC07000-01-001#1': 'rwanda_1994' }
 		});
 
 		const { usageReferents: second } = await fresh();
-		const empty = responder({ meta, placements: { 'SC07000-01-001#1': '' } });
+		const empty = responder({
+			meta,
+			runs: [{ run_id: 'run-a', label: 'Alder 1', default: true }],
+			placements: { 'SC07000-01-001#1': '' }
+		});
 		await expect(second(empty.fetcher)).rejects.toThrow(/places SC07000-01-001#1 on no referent/);
 	});
 

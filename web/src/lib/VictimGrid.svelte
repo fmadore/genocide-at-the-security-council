@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * A count grid for the victim figures: rows down the side, columns across,
-	 * each cell tinted on the amber ramp the usage matrix uses.
+	 * each cell shaded on the paper-to-ink ramp the usage matrix uses.
 	 *
 	 * A table rather than a chart, as the matrix is: the numbers are the figure,
 	 * a screen reader reads it as the table it is, and every cell keeps its count
@@ -29,7 +29,7 @@
 	let { plan, rowName, unit, description, upright = false }: Props = $props();
 
 	const fill = (value: number) =>
-		plan.high > 0 && value > 0 ? `${(tone(value / plan.high) * 32).toFixed(1)}%` : '0%';
+		plan.high > 0 && value > 0 ? `${(tone(value / plan.high) * 42).toFixed(1)}%` : '0%';
 </script>
 
 <ScrollRegion label={description} tall>
@@ -52,7 +52,9 @@
 						<td
 							class:drawn={value > 0}
 							style:--fill={fill(value)}
-							title="{row.label}, {plan.columns[c]!.label}: {count(value)} {unit}"
+							title={value > 0
+								? `${row.label}, ${plan.columns[c]!.label}: ${count(value)} ${unit}`
+								: undefined}
 						>
 							{value > 0 ? count(value) : ''}
 						</td>
@@ -73,6 +75,11 @@
 		font-family: var(--sans);
 		font-size: var(--step--2);
 		font-variant-numeric: tabular-nums lining-nums;
+	}
+
+	/* No stripe: the site's zebra row would add its own grey under the shading. */
+	tbody tr:nth-child(even) {
+		background: none;
 	}
 
 	th,
@@ -143,7 +150,7 @@
 	}
 
 	td.drawn {
-		background: color-mix(in oklab, var(--reg-accountability) var(--fill), transparent);
+		background: color-mix(in oklab, var(--ink) var(--fill), var(--paper));
 	}
 
 	td.total,
