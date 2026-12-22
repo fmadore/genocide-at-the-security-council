@@ -224,8 +224,8 @@
 >
 	{#snippet reading()}
 		<p>
-			Each bar is one decade of uses of the word. The fullest ink is the share that names a
-			particular people; two fainter tones name a generic group or carry a label not yet grouped,
+			Each bar is one decade of uses of the word. The strongest shade is the share that names a
+			particular people; two weaker shades name a generic group or carry a label not yet grouped,
 			and the open box names no victim at all, as when a speaker cites the Convention or a tribunal.
 		</p>
 	{/snippet}
