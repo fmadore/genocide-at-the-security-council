@@ -1853,10 +1853,11 @@
 		flex: 1 1 auto;
 		min-width: var(--sp-8);
 		height: var(--sp-3);
+		/* The mark of every other bar in a table. The sunk paper it was drawn in
+		   is 1.1:1 on the dark page. */
 		background-image: linear-gradient(
 			to right,
-			var(--paper-sunk) 0 calc(var(--w, 0%) - 1px),
-			var(--ink) calc(var(--w, 0%) - 1px) var(--w, 0%),
+			var(--ink-3) 0 var(--w, 0%),
 			transparent var(--w, 0%)
 		);
 	}
