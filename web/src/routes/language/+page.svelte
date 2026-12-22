@@ -1442,7 +1442,7 @@
 
 		{#snippet reading()}
 			<p>
-				Each cell compares two terms. More ink means a stronger association within speeches,
+				Each cell compares two terms. Stronger shading means a closer association within speeches,
 				measured by nPMI relative to their individual frequencies; the key under the grid reads a
 				shade back as a score. Hatched cells have fewer than {data.network.min_speeches} shared speeches.
 				Crossed cells mark overlapping search patterns, such as a word within a longer phrase. Hover for
