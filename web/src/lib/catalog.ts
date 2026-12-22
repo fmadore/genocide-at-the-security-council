@@ -407,7 +407,7 @@ export const DATA_CATALOG = {
 		coverage: { start: '1946-01-17', end: '2026-06-23' },
 		speeches: 182684,
 		meetings_with_speeches: 9919,
-		analytical_words: 92547139,
+		analytical_words: 92547091,
 		genocide_lexicon_version: 8,
 		genocide_speeches: 4576,
 		genocide_occurrences: 8611

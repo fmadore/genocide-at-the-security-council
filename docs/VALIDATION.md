@@ -317,6 +317,14 @@ below. Closed.
 
 ## Dated records on the current corpus
 
+### 22 December 2026 — the Turkish `İ` in the word count
+
+Lower-casing `İ` gives two characters in Python, an `i` and a combining dot, so
+"İstanbul" was counted as two words and every later offset in the speech moved by one.
+`lib.lexical.fold` now keeps it one character. It occurs 48 times, in 38 speeches, so the
+analytical word count is 92,547,091 (from 92,547,139). The speeches are unchanged, and so
+are the lexicon counts: 4,576 speeches and 8,611 occurrences of `genocide`.
+
 ### 2 November 2026 — Sakamoto–Matsuoka v6.0
 
 **The release.** v6.0 (DOI 10.7910/DVN/CKPTRB, released 31 October 2026) runs from S/PV.1
