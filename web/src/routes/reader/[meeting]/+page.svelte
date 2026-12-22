@@ -23,7 +23,7 @@
 	import { registerTally, visible } from '#lib/reader.js';
 	import { Resource } from '#lib/resource.svelte.js';
 	import { readScope, speechInScope } from '#lib/scope.js';
-	import { occurrenceItem, speechItem } from '#lib/basket.js';
+	import { occurrenceItem, speechItem, stampsOf } from '#lib/basket.js';
 	import { basket } from '#lib/basket.svelte.js';
 	import { citationOf, occurrenceQuotation, toBibtex, toCslJson, toRis } from '#lib/citation.js';
 	import { filename, save } from '#lib/export.js';
@@ -138,6 +138,13 @@
 	// the select below.
 	let filterTerm = $derived(wantedTerm);
 
+	/** Whether the basket holds the selected passage, under its own term. */
+	const selectedHeld = $derived(
+		selectedLine !== null &&
+			wantedTerm !== null &&
+			basket.has({ kind: 'occurrence', term: wantedTerm, id: selectedLine.id })
+	);
+
 	/* The occurrence the URL names, which `#lib/reader` marks as the exact one. */
 	const selection = $derived({ occurrence: wantedOccurrence, term: wantedTerm });
 
@@ -195,22 +202,12 @@
 	 */
 	function keepOccurrence() {
 		const line = selectedLine;
-		if (!line || !record) return;
+		if (!line || !wantedTerm || !record) return;
 		const speech = record.speeches.find((entry) => entry.id === speechOf(line.id));
-		const meta = record.meta;
 		basket.add(
-			occurrenceItem(
-				line,
-				filterTerm ?? termsHere[0] ?? '',
-				new Date().toISOString(),
-				{
-					lexiconVersion: Number.isFinite(meta.lexicon_version)
-						? Number(meta.lexicon_version)
-						: null,
-					analysisHash: typeof meta.analysis_hash === 'string' ? meta.analysis_hash : null
-				},
-				speech
-			)
+			// The passage's own term, which its number is counted under. The
+			// Highlight menu only chooses what is marked in the record.
+			occurrenceItem(line, wantedTerm, new Date().toISOString(), stampsOf(record.meta), speech)
 		);
 	}
 
@@ -242,13 +239,7 @@
 	/** Keep a whole speech, for the argument that is not one sentence long. */
 	function keepSpeech(speech: Speech) {
 		if (!record) return;
-		const meta = record.meta;
-		basket.add(
-			speechItem(record, speech, new Date().toISOString(), {
-				lexiconVersion: Number.isFinite(meta.lexicon_version) ? Number(meta.lexicon_version) : null,
-				analysisHash: typeof meta.analysis_hash === 'string' ? meta.analysis_hash : null
-			})
-		);
+		basket.add(speechItem(record, speech, new Date().toISOString(), stampsOf(record.meta)));
 	}
 
 	function occurrenceHref(id: string): string {
@@ -519,8 +510,8 @@
 							? 'Could not copy quotation'
 							: 'Copy quotation + citation'}
 				</button>
-				<button class="ghost" disabled={basket.has(selectedLine.id)} onclick={keepOccurrence}>
-					{basket.has(selectedLine.id) ? 'In the basket' : 'Add to basket'}
+				<button class="ghost" disabled={selectedHeld} onclick={keepOccurrence}>
+					{selectedHeld ? 'In the basket' : 'Add to basket'}
 				</button>
 				<span class="cites">
 					<span class="label">Export citation</span>
@@ -608,10 +599,12 @@
 							<button
 								type="button"
 								class="ghost keep"
-								disabled={basket.has(speech.id)}
+								disabled={basket.has({ kind: 'speech', id: speech.id })}
 								onclick={() => keepSpeech(speech)}
 							>
-								{basket.has(speech.id) ? 'In the basket' : 'Add this speech to the basket'}
+								{basket.has({ kind: 'speech', id: speech.id })
+									? 'In the basket'
+									: 'Add this speech to the basket'}
 							</button>
 						</p>
 					{:else}

@@ -279,6 +279,31 @@ export function categoricalDataStrokes(count: number, p = palette()): NeutralStr
 	}));
 }
 
+/**
+ * The fill and dash of each speaker group, by name: an index into
+ * `categoricalData`, and one into the dashes.
+ *
+ * Fixed here because two plates draw the same five groups. While each took the
+ * fills in the order its own file listed them, all five changed colour between
+ * the Chronology and the Actors page. These five are the subset of the eight
+ * whose closest pair is furthest apart in both themes, and they alternate dark
+ * and light in the order the membership bars stack them (`colours.test.ts`).
+ */
+const SPEAKER_GROUPS: Readonly<Record<string, { fill: number; dash: number }>> = {
+	P5: { fill: 0, dash: 0 },
+	E10: { fill: 7, dash: 1 },
+	'Non-member state': { fill: 2, dash: 2 },
+	UN: { fill: 5, dash: 0 },
+	'Non-state': { fill: 6, dash: 1 }
+};
+
+/** One speaker group's stroke, the same on every plate; faint ink for a group not listed. */
+export function speakerGroupStroke(group: string, p = palette()): NeutralStroke {
+	const fixed = SPEAKER_GROUPS[group];
+	if (!fixed) return { color: p.inkFaint, dash: 'solid' };
+	return { color: categoricalData(p)[fixed.fill]!, dash: REGISTER_DASHES[fixed.dash]! };
+}
+
 /** The dashes a register's strokes cycle through, in order. */
 const REGISTER_DASHES: readonly NeutralStroke['dash'][] = ['solid', 'dashed', 'dotted'];
 
@@ -475,6 +500,32 @@ export const grid = (labelled = true) => ({
 	bottom: 4,
 	outerBoundsMode: 'same' as const,
 	outerBoundsContain: 'axisLabel' as const
+});
+
+/** Room for a y axis's labels, with their 8px margin: up to "10,000". */
+export const AXIS_ROOM = 48;
+
+/** Room under a plot for one line of x-axis labels, with their margin. */
+export const AXIS_FOOT = 22;
+
+/**
+ * Two grids that share one x axis, at the same fixed left and right edges.
+ *
+ * `grid` lets ECharts find the left edge from the labels it measures, which is
+ * right for a grid on its own. A second grid whose axis is hidden has no labels
+ * to measure, so it starts further left and every year in it is drawn under an
+ * earlier one: on the Chronology the reference dates stood 43px, about 17 years
+ * on a phone, before their own year. Here the room is reserved rather than
+ * measured, so the two edges cannot differ.
+ *
+ * `bottom` is the foot of the plot itself, so the caller adds `AXIS_FOOT` under
+ * a grid that draws its x labels. Pass a wider `room` for an axis with a name
+ * beside its labels.
+ */
+export const alignedGrid = (labelled = true, room = AXIS_ROOM) => ({
+	left: room,
+	right: labelled ? 96 : 16,
+	outerBoundsMode: 'none' as const
 });
 
 /**

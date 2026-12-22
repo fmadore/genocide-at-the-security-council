@@ -83,3 +83,17 @@ test('every table on the page leaves as a CSV with its provenance', async ({ pag
 	}
 	await expect(page.locator('.download .problem')).toHaveCount(0);
 });
+
+test('a word read in a slice opens the lines of that slice', async ({ page }) => {
+	await page.goto(`${base}/language/?cloud=by_period&cloud-member=2010-2019&slice=by_country`);
+	await hydrated(page);
+	const dot = plate(page, 'The profile of a term').locator('svg a').first();
+	await expect(dot).toHaveAttribute('href', /term=genocide&q=\w+&from=2010&to=2019$/);
+
+	const mouths = plate(page, 'The same word in two mouths');
+	const left = mouths.locator('.side').first().getByRole('link').first();
+	await expect(left).toHaveAttribute('href', /term=genocide&q=\w+&country=Rwanda$/);
+	await left.click();
+	await expect(page).toHaveURL(/\/concordance\/\?.*country=Rwanda/);
+	await expect(page.getByRole('combobox', { name: 'Speaker', exact: true })).toHaveValue('Rwanda');
+});

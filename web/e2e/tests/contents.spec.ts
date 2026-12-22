@@ -90,3 +90,19 @@ test(
 		expect(violations).toEqual([]);
 	}
 );
+
+test('the contents goes back to its first entry with the reader', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 900 });
+	await page.goto(`${base}/chronology/`);
+	const band = contents(page);
+	const scrolled = () => band.locator('ol').evaluate((strip) => strip.scrollLeft);
+
+	await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+	await expect(band.locator('a[aria-current="location"]')).toHaveCount(1);
+	await expect.poll(scrolled).toBeGreaterThan(100);
+
+	// Above the first figure nothing is marked, and the strip used to stay put.
+	await page.evaluate(() => window.scrollTo(0, 0));
+	await expect(band.locator('a[aria-current="location"]')).toHaveCount(0);
+	await expect.poll(scrolled).toBe(0);
+});

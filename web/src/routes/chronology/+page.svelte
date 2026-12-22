@@ -16,7 +16,6 @@
 		readPartsSplit,
 		writePartsSplit
 	} from '#lib/decomposition.js';
-	import { RATE_EXPORT_COLUMNS, rateExportRows } from '#lib/ratesplit.js';
 	import Icon from '#lib/Icon.svelte';
 	import { figureId } from '#lib/figures.js';
 	import PageMeta from '#lib/PageMeta.svelte';
@@ -43,17 +42,19 @@
 		type TermStroke
 	} from '#lib/chronology.js';
 	import { evidenceTerm } from '#lib/concordance.js';
-	import { provenanceOf } from '#lib/export.js';
-	import { DEFAULT_SCOPE, SCOPE_IDS, reading, readScope, scopeOf, withScope } from '#lib/scope.js';
-	import type { ExportRequest } from '#lib/export.js';
 	import {
-		CALENDAR_COLUMNS,
-		GRID_COLUMNS,
+		breaksExport,
+		calendarExport,
+		monthExport,
+		readingSetExport,
+		seriesExport,
+		splitsExport
+	} from '#lib/chronology-exports.js';
+	import { DEFAULT_SCOPE, reading, readScope, scopeOf, withScope } from '#lib/scope.js';
+	import {
 		calendar,
-		calendarRows,
 		evidence,
 		grid as monthGrid,
-		gridRows,
 		measures as monthlyMeasures,
 		pooledEvidence,
 		termsOf,
@@ -71,7 +72,9 @@
 	} from '#lib/format.js';
 	import { PAGE_METADATA } from '#lib/seo.js';
 	import {
+		AXIS_FOOT,
 		REGISTER_ORDER,
+		alignedGrid,
 		axisX,
 		axisY,
 		categoricalNeutral,
@@ -84,6 +87,7 @@
 		legend,
 		neutral,
 		registerColour,
+		speakerGroupStroke,
 		textStyle,
 		tooltip,
 		type Palette
@@ -117,6 +121,7 @@
 	];
 
 	let unit = $state<Unit>('speech_rate');
+	const unitLabel = $derived(UNITS.find((u) => u.id === unit)?.label ?? unit);
 	let grain = $state<'year' | 'quarter'>('year');
 	let selected = $state<string[]>([
 		'genocide',
@@ -199,21 +204,6 @@
 			]
 		};
 	});
-
-	function scopeTable(): ExportRequest {
-		return {
-			title: 'The reading set, year by year',
-			columns: ['year', 'speeches_held', ...SCOPE_IDS.map((id) => `speeches_${id}`)],
-			rows: data.scopeIndex.years.map((year) => [
-				year.year,
-				year.held,
-				...SCOPE_IDS.map((id) => year.scopes[id])
-			]),
-			provenance: provenanceOf(data.scopeIndex.meta, 'scopes.json'),
-			filters: [`drawn: ${chosenScope.label}`],
-			scope: 'all three reading sets for every year, whichever one the figure was drawing'
-		};
-	}
 
 	/* Live chart handles, for the image half of the export. */
 	let seriesFigure = $state<Chart | null>(null);
@@ -301,177 +291,8 @@
 		plate?.querySelector<HTMLElement>('h2 a')?.focus({ preventScroll: true });
 	}
 
-	/** Every measure and every month, including the 53 that carry no rate. */
-	function monthTable(): ExportRequest {
-		return {
-			title: "The vocabulary's calendar",
-			columns: GRID_COLUMNS,
-			rows: gridRows(byMonth),
-			provenance: provenanceOf(byMonth.meta, 'series/monthly.json'),
-			filters: [
-				`drawn: ${measureLabel(gridMeasure)}`,
-				`unit: ${unitName}`,
-				`minimum: ${byMonth.minimum_speeches} speeches per month`
-			],
-			scope:
-				`all ${byMonth.periods.length} months for every measure the artefact holds, ` +
-				`including the ${heat.withheld} below the ${byMonth.minimum_speeches}-speech ` +
-				`minimum whose rates are null`
-		};
-	}
-
-	/** The pooled months, one row per agenda item so the confound travels too. */
-	function calendarTable(): ExportRequest {
-		return {
-			title: 'The same twelve months, pooled',
-			columns: CALENDAR_COLUMNS,
-			rows: calendarRows(byMonth),
-			provenance: provenanceOf(byMonth.meta, 'series/monthly.json'),
-			filters: [
-				`drawn: ${measureLabel(gridMeasure)}`,
-				`unit: ${unitName}`,
-				`control reading excludes: ${column.excludedYears.join(', ')}`
-			],
-			scope:
-				'every calendar month for every measure, with the agenda items behind each ' +
-				'one — a calendar table without them is the misleading half of this figure'
-		};
-	}
-
-	/**
-	 * The series download: every measure and all four units, long-form.
-	 *
-	 * Not the selected terms and not the chosen unit. A reader who picked one
-	 * line out of thirty and downloaded it would have a file that agrees with
-	 * their screen and with nothing else, and could not check the normalisation
-	 * argument this figure exists to make without going back for the rest. The
-	 * filter line records what was drawn; the file carries the artefact.
-	 */
-	function seriesTable(): ExportRequest {
-		const rows: (string | number | null)[][] = [];
-		for (const [name, measure] of Object.entries(allMeasures)) {
-			periods.forEach((period, index) => {
-				rows.push([
-					period,
-					name,
-					measure.kind,
-					measure.register ?? null,
-					source.corpus.speeches[index]!,
-					source.corpus.words[index]!,
-					measure.speeches[index] ?? null,
-					measure.speech_rate[index] ?? null,
-					measure.speech_rate_low[index] ?? null,
-					measure.speech_rate_high[index] ?? null,
-					measure.speech_rate_cluster_low?.[index] ?? null,
-					measure.speech_rate_cluster_high?.[index] ?? null,
-					measure.occurrences?.[index] ?? null,
-					measure.token_rate?.[index] ?? null
-				]);
-			});
-		}
-		return {
-			title: 'The word list over time',
-			columns: [
-				'period',
-				'measure',
-				'kind',
-				'register',
-				'corpus_speeches',
-				// Words, by this study's own tokenizer: what every per-100,000 figure divides by.
-				'corpus_words',
-				'speeches',
-				'speech_rate',
-				'speech_rate_wilson95_low',
-				'speech_rate_wilson95_high',
-				'speech_rate_meeting95_low',
-				'speech_rate_meeting95_high',
-				'occurrences',
-				'token_rate_per_100k'
-			],
-			rows,
-			provenance: provenanceOf(
-				source.meta,
-				grain === 'year' ? 'series/annual.json' : 'series/quarterly.json'
-			),
-			filters: [
-				`drawn: ${selected.map(measureLabel).join(', ')}`,
-				`unit: ${UNITS.find((u) => u.id === unit)?.label ?? unit}`,
-				`grain: ${grain}`,
-				`events overlay: ${showEvents ? 'on' : 'off'}`
-			],
-			scope: `every measure in the artefact at ${grain} grain, in all four units`
-		};
-	}
-
 	/** The drawn two-rate split, for the plate's image downloads. */
 	let rateSplit = $state<RateSplit | null>(null);
-
-	/**
-	 * The two-rate test the plate draws, every measure and unit, then the
-	 * exploratory method's candidates; `#lib/ratesplit` builds the rows.
-	 */
-	function breaksTable(): ExportRequest {
-		return {
-			title: 'Testing for a change in the rate',
-			columns: RATE_EXPORT_COLUMNS,
-			rows: rateExportRows(data.breaks),
-			provenance: provenanceOf(data.breaks.meta, 'series/change_points.json'),
-			filters: [
-				`threshold: ${percent(data.breaks.inference.per_test_alpha)} after ${data.breaks.inference.correction}`,
-				`simulations: ${data.breaks.inference.trials}`,
-				`null: ${data.breaks.inference.null}`,
-				`minimum segment: ${data.breaks.parameters.min_size} periods`
-			],
-			scope:
-				'method two_rate_test: the best split for every measure and unit, accepted or not, with ' +
-				'rates as the artefact writes them (a share of speeches, or occurrences per word); ' +
-				'method exploratory: every candidate of the second method'
-		};
-	}
-
-	/** Every split the artefact holds, not the one on screen. */
-	function splitsTable(): ExportRequest {
-		const rows: (string | number | null)[][] = [];
-		for (const [measure, splits] of Object.entries(data.splits.measures)) {
-			for (const [splitName, block] of Object.entries(splits)) {
-				for (const row of block.rows) {
-					rows.push([
-						measure,
-						splitName,
-						row.period,
-						row.category,
-						row.held,
-						row.speeches,
-						row.speech_rate,
-						row.speech_rate_low,
-						row.speech_rate_high,
-						row.occurrences ?? null,
-						row.token_rate ?? null
-					]);
-				}
-			}
-		}
-		return {
-			title: 'Who says it, and in what debate',
-			columns: [
-				'measure',
-				'split',
-				'period',
-				'category',
-				'held',
-				'speeches',
-				'speech_rate',
-				'speech_rate_wilson95_low',
-				'speech_rate_wilson95_high',
-				'occurrences',
-				'token_rate_per_100k'
-			],
-			rows,
-			provenance: provenanceOf(data.splits.meta, 'series/breakdowns.json'),
-			filters: [`split by: ${split}`, `unit: ${UNITS.find((u) => u.id === unit)?.label ?? unit}`],
-			scope: 'every split and every measure the artefact holds'
-		};
-	}
 
 	const allMeasures = $derived<Record<string, Measure & { kind: string }>>(
 		Object.fromEntries(Object.entries(source.terms).map(([k, v]) => [k, { ...v, kind: 'term' }]))
@@ -641,15 +462,15 @@
 			// Two grids: the plot, and under its axis a rail for the reference dates.
 			// A tick on a rail is an annotation; the full-height rules this replaced
 			// were a fence (review of 1 September 2026, §5.2), 35 of them over 32
-			// years. The rail shares the x axis through the zoom, so a tick always
-			// sits under its year.
+			// years. The rail shares the x axis through the zoom and the plot's own
+			// edges through `alignedGrid`, so a tick always sits under its year.
 			grid: [
 				{
-					...grid(named),
+					...alignedGrid(named),
 					top: named ? 12 : 34,
-					bottom: railShown ? 52 : 30
+					bottom: (railShown ? 52 : 30) + AXIS_FOOT
 				},
-				{ ...grid(named), top: undefined, height: 14, bottom: 28 }
+				{ ...alignedGrid(named), height: 14, bottom: 28 }
 			],
 			axisPointer: { link: [{ xAxisIndex: 'all' }] },
 			tooltip: {
@@ -884,7 +705,11 @@
 		const block = splitBlock;
 		if (!block) return null;
 		const p = $colours;
-		const strokes = categoricalDataStrokes(block.categories.length, p);
+		// The speaker groups keep the colours the Actors page gives them.
+		const strokes =
+			split === 'speaker_group'
+				? block.categories.map((group) => speakerGroupStroke(group, p))
+				: categoricalDataStrokes(block.categories.length, p);
 		const years = [...new Set(block.rows.map((r) => String(r.period)))].sort();
 		const cell = (category: string, year: string) =>
 			block.rows.find(
@@ -1073,7 +898,7 @@
 		note="The line is the reading set as a share of the speeches the Council held that year."
 		download={{
 			name: ['unsc', 'reading-set', scope],
-			table: scopeTable,
+			table: () => readingSetExport(data.scopeIndex, chosenScope.label),
 			chart: () => scopeChart?.svg() ?? null
 		}}
 	>
@@ -1124,7 +949,7 @@
 		source="04_series.py → series/annual.json, series/quarterly.json, series/events.json"
 		download={{
 			name: ['unsc', 'lexicon-over-time', grain],
-			table: seriesTable,
+			table: () => seriesExport(source, { grain, selected, unit: unitLabel, events: showEvents }),
 			chart: () => seriesFigure?.svg() ?? null
 		}}
 	>
@@ -1338,7 +1163,7 @@
 		source="04_series.py → series/change_points.json"
 		download={{
 			name: ['unsc', 'rate-change'],
-			table: breaksTable,
+			table: () => breaksExport(data.breaks),
 			chart: () => rateSplit?.svg() ?? null
 		}}
 	>
@@ -1435,10 +1260,11 @@
 		title="The vocabulary's calendar"
 		question="Month by month, are there times of year when the Council reaches for this vocabulary more than others?"
 		source="04_series.py → series/monthly.json"
-		note="Shading always carries a rate, never a count. Twice as dark is not twice the rate — read the key. A hatched square has no rate; it is not a zero."
+		note="Shading always carries a rate, never a count. Twice as strong is not twice the rate — read the key. A hatched square has no rate; it is not a zero."
 		download={{
 			name: ['unsc', 'month-grid', gridMeasure],
-			table: monthTable,
+			table: () =>
+				monthExport(byMonth, { measure: gridMeasure, unit: unitName, withheld: heat.withheld }),
 			chart: () => gridFigure?.svg() ?? null
 		}}
 	>
@@ -1466,7 +1292,7 @@
 
 		{#snippet reading()}
 			<p>
-				Each square is one month in one year. Darker shading means a higher {gridUnit ===
+				Each square is one month in one year. Stronger shading means a higher {gridUnit ===
 				'speech_rate'
 					? 'share of speeches'
 					: 'number of occurrences per 100,000 words'}, up to {showRate(heat.high)}. The square-root
@@ -1490,8 +1316,9 @@
 			</p>
 			<p>
 				The scale begins at zero and includes the highest rate. Its square-root transformation
-				spreads out lower values so they remain visible. A square twice as dark does not mean twice
-				the rate. The {count(heat.withheld)} months below the minimum retain their counts in the download.
+				spreads out lower values so they remain visible. A square twice as strong does not mean
+				twice the rate. The {count(heat.withheld)} months below the minimum retain their counts in the
+				download.
 			</p>
 		{/snippet}
 
@@ -1577,7 +1404,15 @@
 		question="Which calendar months have the highest rates when all years are combined?"
 		source="04_series.py → series/monthly.json"
 		note="These rows are measured against a different total from any square in the grid above, so the two figures do not share a scale."
-		download={{ name: ['unsc', 'month-of-year', gridMeasure], table: calendarTable }}
+		download={{
+			name: ['unsc', 'month-of-year', gridMeasure],
+			table: () =>
+				calendarExport(byMonth, {
+					measure: gridMeasure,
+					unit: unitName,
+					excludedYears: column.excludedYears
+				})
+		}}
 	>
 		{#snippet reading()}
 			<p>
@@ -1657,7 +1492,7 @@
 		source="04_series.py → series/breakdowns.json"
 		download={{
 			name: ['unsc', 'breakdowns', split],
-			table: splitsTable,
+			table: () => splitsExport(data.splits, { split, unit: unitLabel }),
 			chart: () => splitFigure?.svg() ?? null
 		}}
 	>
@@ -1751,7 +1586,8 @@
 						<tr>
 							<td class="date">{isoDate(e.date)}</td>
 							<td>
-								{e.label}{#if e.note}<span class="note"> — {e.note}</span>{/if}
+								{e.label}
+								{#if e.note}<span class="note">— {e.note}</span>{/if}
 							</td>
 							<td><span class="kind" style:--chip={kindStroke(e.kind)}>{e.kind}</span></td>
 							<td><a href={e.source_url}>{e.source}</a></td>
@@ -2017,10 +1853,11 @@
 		flex: 1 1 auto;
 		min-width: var(--sp-8);
 		height: var(--sp-3);
+		/* The mark of every other bar in a table. The sunk paper it was drawn in
+		   is 1.1:1 on the dark page. */
 		background-image: linear-gradient(
 			to right,
-			var(--paper-sunk) 0 calc(var(--w, 0%) - 1px),
-			var(--ink) calc(var(--w, 0%) - 1px) var(--w, 0%),
+			var(--ink-3) 0 var(--w, 0%),
 			transparent var(--w, 0%)
 		);
 	}
@@ -2084,6 +1921,48 @@
 
 	.note {
 		color: var(--ink-3);
+	}
+
+	/* Four columns left the event about 90px on a phone, and 59 rows ran to
+	   11,000px. Each row stacks instead: its date and kind on one line, then the
+	   event and its source at the full width. The column names go out of sight
+	   and stay for a screen reader. */
+	@media (max-width: 40rem) {
+		.events table,
+		.events tbody {
+			display: block;
+		}
+
+		.events thead {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+
+		.events tbody tr {
+			display: grid;
+			grid-template-columns: 1fr auto;
+			gap: var(--sp-1) var(--sp-3);
+			padding: var(--sp-2) 0;
+			border-bottom: var(--hair) solid var(--rule);
+		}
+
+		.events td {
+			grid-column: 1 / -1;
+			padding: 0;
+			border: 0;
+		}
+
+		.events .date {
+			grid-column: 1;
+			font-weight: 600;
+		}
+
+		.events td:has(.kind) {
+			grid-area: 1 / 2;
+		}
 	}
 
 	/* The kind, keyed by the same square the chips carry, so the rail's filter

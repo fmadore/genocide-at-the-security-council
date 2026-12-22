@@ -13,7 +13,7 @@
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import X from '@lucide/svelte/icons/x';
 	import { basket } from '#lib/basket.svelte.js';
-	import { occurrenceItem } from '#lib/basket.js';
+	import { occurrenceItem, stampsOf } from '#lib/basket.js';
 	import {
 		CONCORDANCE_DEFAULTS,
 		CORPUS_END_YEAR,
@@ -154,9 +154,11 @@
 	let sort = $state<ConcordanceSort>('date');
 	let regex = $state(false);
 	/* How many lines are on screen. Any change to the filter resets the
-	   window; "Show more" widens it until the next one. */
+	   window; "Show more" widens it until the next one. It depends on the whole
+	   state rather than on a list of it, which had left out the referent and
+	   the regular-expression switch. */
 	let shown = $derived.by(() => {
-		void [term, searched, group, country, participantType, agenda, spv, from, to, month, sort];
+		void currentState();
 		return PAGE;
 	});
 	let expanded = $state<string | null>(null);
@@ -386,13 +388,8 @@
 	   with the KWIC file's own provenance, so the basket can say later what
 	   version of the word list the occurrence was numbered under. */
 	function keep(line: KwicLine) {
-		const meta = file?.meta ?? data.index.meta;
-		basket.add(
-			occurrenceItem(line, term, new Date().toISOString(), {
-				lexiconVersion: Number.isFinite(meta.lexicon_version) ? Number(meta.lexicon_version) : null,
-				analysisHash: typeof meta.analysis_hash === 'string' ? meta.analysis_hash : null
-			})
-		);
+		const stamps = stampsOf(file?.meta ?? data.index.meta);
+		basket.add(occurrenceItem(line, term, new Date().toISOString(), stamps));
 	}
 
 	function reset() {
@@ -785,6 +782,7 @@
 						</button>
 
 						{#if expanded === line.id}
+							{@const held = basket.has({ kind: 'occurrence', term, id: line.id })}
 							<div class="detail">
 								<!-- Two layers, the same two as the line above: the node carries
 							     the wash, the reader's query carries the rule under the word.
@@ -807,7 +805,8 @@
 									<div>
 										<dt>Speaker</dt>
 										<dd>
-											{line.country}{#if line.iso3}<span class="iso"> {line.iso3}</span>{/if}
+											{line.country}
+											{#if line.iso3}<span class="iso">{line.iso3}</span>{/if}
 										</dd>
 									</div>
 									<div>
@@ -835,14 +834,9 @@
 									<a class="button" href={readerHref(line)}>
 										Read the whole speech<Icon icon={ArrowRight} />
 									</a>
-									<button
-										type="button"
-										class="ghost"
-										disabled={basket.has(line.id)}
-										onclick={() => keep(line)}
-									>
-										<Icon icon={basket.has(line.id) ? Check : Bookmark} />
-										{basket.has(line.id) ? 'In the basket' : 'Add to basket'}
+									<button type="button" class="ghost" disabled={held} onclick={() => keep(line)}>
+										<Icon icon={held ? Check : Bookmark} />
+										{held ? 'In the basket' : 'Add to basket'}
 									</button>
 									<code class="id">{line.id}</code>
 								</p>

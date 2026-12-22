@@ -359,10 +359,9 @@
 			<li>
 				<strong>{count(refused.length)} were paired and then held back.</strong> Select one to see
 				its matching coverage and the reason its table is withheld:
-				{#each refused as row, index (row.country_org)}{shortCountry(row.country_org)} ({percent(
-						row.coverage
-					)}){#if index < refused.length - 1},
-					{/if}{/each}.
+				{refused
+					.map((row) => `${shortCountry(row.country_org)} (${percent(row.coverage)})`)
+					.join(', ')}.
 			</li>
 		{/if}
 		<li>

@@ -371,9 +371,10 @@
 			compared with {count(genocide.occurrences?.[index1994] ?? 0)} in 1994. Annual speech numbers also
 			changed: {years[final.complete]}, the last year the record covers whole, has {decimal(
 				corpus.speeches[final.complete]! / corpus.speeches[0]!
-			)} times the first year's total.{#if final.partial !== null && final.ends}
-				The record ends on {isoDate(final.ends)}, so {years[final.partial]} is a part-year: its counts
-				are drawn as an outline and are not comparable with a full year's; its share of speeches is.{/if}
+			)} times the first year's total. {#if final.partial !== null && final.ends}The record ends on {isoDate(
+					final.ends
+				)}, so {years[final.partial]} is a part-year: its counts are drawn as an outline and are not comparable
+				with a full year's; its share of speeches is.{/if}
 			Compare counts with the share of speeches using the term to distinguish repeated mentions from wider
 			use across speeches.
 		</p>
@@ -384,7 +385,7 @@
 		onfullscreenchange={() => contrastFigure?.resize()}
 		title={FIGURES[0]!.title}
 		question="Did the Council come to talk about genocide more, or only to talk more?"
-		source="04_series.py → series/annual.json, series/change_points.json"
+		source="04_series.py → series/annual.json"
 		download={{
 			name: ['unsc', 'occurrences-and-share'],
 			table: () =>
@@ -399,18 +400,9 @@
 				Bars count occurrences (left axis); the line shows the percentage of speeches using the term
 				(right axis). Select a year to read matching passages.
 			</p>
-			<p>
-				{#if rateInference?.accepted}The test identifies a split at {rateInference.label}; the later
-					share is {decimal(rateInference.ratio ?? 0)} times the earlier share.{:else}The test finds
-					insufficient evidence for a split into two rates.{/if}
-			</p>
 		{/snippet}
 		{#snippet caveat()}
-			<p>
-				A speech counts once in the share, however often it repeats the word. A statistical split
-				does not identify a historical cause.
-				<a href="{resolve('/methods')}#change-points">How the test works</a>.
-			</p>
+			<p>A speech counts once in the share, however often it repeats the word.</p>
 		{/snippet}
 		<Chart
 			bind:this={contrastFigure}
@@ -449,6 +441,7 @@
 				earlier share.{:else}The test for <em>{measureLabel(headline)}</em> does not support a split into
 				two rates.{/if} This comparison summarises two periods. It neither dates a historical turning
 			point nor explains why usage changed.
+			<a href="{resolve('/methods')}#change-points">How the test works</a>.
 		</p>
 	</section>
 

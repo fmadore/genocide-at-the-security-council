@@ -31,7 +31,7 @@
  */
 
 import { csvField, filename } from './export';
-import type { KwicLine, Meeting, Speech } from './types';
+import type { BaseMeta, KwicLine, Meeting, Speech } from './types';
 
 /** The only envelope version this module will read. */
 export const BASKET_VERSION = 1;
@@ -251,13 +251,29 @@ export interface BasketChange {
 
 const unchanged = (basket: Basket, refused: string): BasketChange => ({ basket, refused });
 
+/** What names one item: a held item is its own reference. */
+export type BasketRef =
+	Pick<OccurrenceItem, 'kind' | 'term' | 'id'> | Pick<SpeechItem, 'kind' | 'id'>;
+
+/**
+ * An item's identity: its kind, its term and its number.
+ *
+ * The number alone names nothing, because occurrences are numbered per term:
+ * `SC00211-01-007#1` is one passage under `genocide` and another under
+ * `war crimes`. Keyed on it alone, the second was refused as a duplicate.
+ */
+export const basketKey = (ref: BasketRef): string =>
+	`${ref.kind}:${ref.kind === 'occurrence' ? ref.term : ''}:${ref.id}`;
+
 /** Whether this exact occurrence or speech is already held. */
-export const holds = (basket: Basket, id: string): boolean =>
-	basket.items.some((item) => item.id === id);
+export const holds = (basket: Basket, ref: BasketRef): boolean => {
+	const key = basketKey(ref);
+	return basket.items.some((item) => basketKey(item) === key);
+};
 
 /** Add an item, refusing a duplicate or an overfull basket in words. */
 export function addItem(basket: Basket, item: BasketItem): BasketChange {
-	if (holds(basket, item.id)) {
+	if (holds(basket, item)) {
 		return unchanged(basket, 'That is already in the basket.');
 	}
 	if (basket.items.length >= MAX_ITEMS) {
@@ -273,15 +289,17 @@ export function addItem(basket: Basket, item: BasketItem): BasketChange {
 	return { basket: { ...basket, items: [...basket.items, item] }, refused: null };
 }
 
-export function removeItem(basket: Basket, id: string): BasketChange {
+export function removeItem(basket: Basket, ref: BasketRef): BasketChange {
+	const key = basketKey(ref);
 	return {
-		basket: { ...basket, items: basket.items.filter((item) => item.id !== id) },
+		basket: { ...basket, items: basket.items.filter((item) => basketKey(item) !== key) },
 		refused: null
 	};
 }
 
 /** Write a note, refusing over-long text rather than cutting it off mid-word. */
-export function setNote(basket: Basket, id: string, note: string): BasketChange {
+export function setNote(basket: Basket, ref: BasketRef, note: string): BasketChange {
+	const key = basketKey(ref);
 	if (note.length > MAX_NOTE) {
 		return unchanged(
 			basket,
@@ -291,7 +309,7 @@ export function setNote(basket: Basket, id: string, note: string): BasketChange 
 	return {
 		basket: {
 			...basket,
-			items: basket.items.map((item) => (item.id === id ? { ...item, note } : item))
+			items: basket.items.map((item) => (basketKey(item) === key ? { ...item, note } : item))
 		},
 		refused: null
 	};
@@ -301,12 +319,24 @@ export const clearBasket = (): Basket => emptyBasket();
 
 /* --- Building items from what a view already holds ------------------------ */
 
+/** What an artefact says of its own version, as every item records it. */
+export interface Stamps {
+	lexiconVersion: number | null;
+	analysisHash: string | null;
+}
+
+/** An artefact's version stamps, null where it does not carry one. */
+export const stampsOf = (meta: BaseMeta): Stamps => ({
+	lexiconVersion: versionOf(meta.lexicon_version),
+	analysisHash: typeof meta.analysis_hash === 'string' ? meta.analysis_hash : null
+});
+
 /** Snapshot a concordance line. `added` is passed in so this stays pure. */
 export function occurrenceItem(
 	line: KwicLine,
 	term: string,
 	added: string,
-	stamps: { lexiconVersion: number | null; analysisHash: string | null },
+	stamps: Stamps,
 	speech?: Speech
 ): OccurrenceItem {
 	return {
@@ -338,7 +368,7 @@ export function speechItem(
 	meeting: Meeting,
 	speech: Speech,
 	added: string,
-	stamps: { lexiconVersion: number | null; analysisHash: string | null }
+	stamps: Stamps
 ): SpeechItem {
 	return {
 		kind: 'speech',
