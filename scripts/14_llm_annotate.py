@@ -271,7 +271,7 @@ def _run(args: argparse.Namespace) -> None:
                 for speech in remaining
             ]
             console.step(f"Submitting {len(lines):,} speeches to Mistral Batch API (50% off)")
-            file_id = api.responses.upload_batch_file(lines)
+            file_id = api.responses.upload_batch_file(annotation_transport.batch_payload(lines))
             job = api.responses.create_batch_job(
                 file_id,
                 model=args.model,

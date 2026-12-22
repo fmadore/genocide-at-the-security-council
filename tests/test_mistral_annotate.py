@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 from lib import annotation_runner, annotation_runtime, annotation_transport, llm
 
+pytestmark = pytest.mark.usefixtures("loopback_only")
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -149,7 +151,11 @@ def test_mistral_client_sync_and_batch_http_calls(monkeypatch: pytest.MonkeyPatc
     )
     assert annotation_transport.output_text(res.model_dump(mode="json")) == "{}"
 
-    fid = api.responses.upload_batch_file([{"custom_id": "s1", "body": {"model": "mistral-5-0-flash"}}])
+    fid = api.responses.upload_batch_file(
+        annotation_transport.batch_payload(
+            [{"custom_id": "s1", "body": {"model": "mistral-5-0-flash"}}]
+        )
+    )
     assert fid == "file_abc"
     job = api.responses.create_batch_job(fid, model="mistral-5-0-flash")
     assert job["id"] == "job_xyz"
@@ -233,3 +239,43 @@ def test_run_mistral_dry_run_and_strips_other_backends(
     assert "VLLM_BASE_URL" not in launched[0][1]
     assert "OLLAMA_BASE_URL" not in launched[0][1]
     assert launched[0][1]["MISTRAL_BASE_URL"] == "https://api.mistral.ai"
+
+
+@pytest.mark.parametrize(
+    "text,key",
+    [
+        ("MISTRAL_API_KEY=abc", "abc"),
+        ("export MISTRAL_API_KEY=abc", "abc"),
+        ('MISTRAL_API_KEY="abc"', "abc"),
+        ("MISTRAL_API_KEY='abc' # mine", "abc"),
+        ("MISTRAL_API_KEY=abc # mine", "abc"),
+        ("MISTRAL_API_KEY=ab#c", "ab#c"),
+        ('MISTRAL_API_KEY="ab #c"', "ab #c"),
+        ("OTHER=x\r\nMISTRAL_API_KEY=abc\r\nMORE=y\r\n", "abc"),
+        ("\ufeffMISTRAL_API_KEY=abc", "abc"),
+        ("MISTRAL_API_KEY=old\nMISTRAL_API_KEY=abc", "abc"),
+        ("# MISTRAL_API_KEY=abc", None),
+        ("MISTRAL_API_KEY=", None),
+        ("MISTRAL_API_KEY= # to fill in", None),
+        ("MISTRAL_API_KEY_OLD=abc", None),
+    ],
+)
+def test_the_key_is_read_from_dotenv_as_a_shell_reads_it(tmp_path, text, key) -> None:
+    path = tmp_path / ".env"
+    path.write_bytes(text.encode("utf-8"))
+    assert run_mistral.load_dotenv_key(path, "MISTRAL_API_KEY") == key
+
+
+@pytest.mark.parametrize(
+    "flags,reason",
+    [
+        (["--base-url", "http://api.mistral.ai"], "https"),
+    ],
+)
+def test_the_runner_refuses_before_the_paid_probe(monkeypatch, capsys, flags, reason) -> None:
+    launched: list[object] = []
+    monkeypatch.setattr(annotation_runner.subprocess, "call", lambda *a, **k: launched.append(a))
+    with pytest.raises(SystemExit):
+        run_mistral.main(["--run-id", "x", *flags])
+    assert reason in capsys.readouterr().err
+    assert not launched

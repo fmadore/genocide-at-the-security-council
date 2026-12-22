@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -41,11 +42,14 @@ SCRIPTS = ROOT / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
-from lib import annotation_runner  # noqa: E402
+from lib import annotation_runner, annotation_transport  # noqa: E402
 from lib.paths import SPEECHES_NORM  # noqa: E402
 from preflight_annotation import check_corpus  # noqa: E402
 
 DEFAULT_BASE_URL = "https://api.mistral.ai"
+
+_ASSIGNMENT = re.compile(r"\s*(?:export\s+)?(?P<name>\w+)\s*=\s*(?P<value>.*)")
+_QUOTED = re.compile(r"""(?P<quote>["'])(?P<text>.*?)(?P=quote)\s*(?:#.*)?$""")
 
 
 @dataclass(frozen=True)
@@ -66,17 +70,22 @@ PROFILES: dict[str, Profile] = {
 
 
 def load_dotenv_key(env_path: Path, name: str) -> str | None:
-    """Read one KEY=VALUE from `.env` if present, without clobbering the environment."""
+    """One variable of `.env`, which `scripts/cluster/env.sh` sources as shell.
+
+    `export` is optional, quotes are not part of the value, a `#` starts a
+    comment only after a space and outside quotes, and the last assignment wins.
+    """
     if not env_path.is_file():
         return None
-    for raw in env_path.read_text(encoding="utf-8").splitlines():
-        line = raw.split("#", 1)[0].strip()
-        if "=" not in line:
+    value = None
+    for line in env_path.read_text(encoding="utf-8-sig").splitlines():
+        match = _ASSIGNMENT.match(line)
+        if match is None or match["name"] != name:
             continue
-        key, val = line.split("=", 1)
-        if key.strip() == name:
-            return val.strip().strip('"').strip("'")
-    return None
+        quoted = _QUOTED.match(match["value"])
+        value = quoted["text"] if quoted else re.split(r"(?:^|\s)#", match["value"], maxsplit=1)[0]
+        value = value.strip()
+    return value or None
 
 
 def resolve_settings(args: argparse.Namespace) -> dict[str, object]:
@@ -175,7 +184,11 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = parser().parse_args(argv)
+    cli = parser()
+    args = cli.parse_args(argv)
+    # Refused here as well as by the client, before anything is launched.
+    if problem := annotation_transport.hosted_url_problem(args.base_url):
+        cli.error(f"--base-url is refused: {problem}")
     settings = resolve_settings(args)
     probe_cmd, annotate_cmd = build_commands(sys.executable, args, settings)
 

@@ -15,14 +15,19 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from http.client import HTTPException
+from ipaddress import ip_address
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, TypeVar
+from urllib.parse import quote, urlsplit
 
 from . import annotate, console, llm, model_runs
 from .annotate import Builder, Outcome, Speech
@@ -215,44 +220,217 @@ def mistral_to_responses(chat_body: Mapping[str, Any]) -> dict[str, object]:
     return result
 
 
+# --- Mistral over HTTP --------------------------------------------------------
+
+#: How often an answer the server could not give now is asked for, in all, and
+#: the wait before the second, third, ... attempt: about a minute altogether.
+ATTEMPTS: Final = 7
+BACKOFF_SECONDS: Final = (1.0, 2.0, 4.0, 8.0, 16.0, 32.0)
+#: A `Retry-After` longer than this ends the command instead of holding it: the
+#: job is on record, and polling again later costs nothing.
+LONGEST_WAIT_SECONDS: Final = 900.0
+
+#: Socket timeouts. A chat completion can think for the better part of an hour;
+#: a status check that is silent for two minutes is a dead connection.
+STATUS_TIMEOUT: Final = 120.0
+FILE_TIMEOUT: Final = 600.0
+
+T = TypeVar("T")
+
+
+class HostedError(RuntimeError):
+    """A hosted request that brought back nothing usable.
+
+    `status` is None when no complete answer arrived at all, which leaves open
+    whether the server acted on the request.
+    """
+
+    def __init__(
+        self, message: str, *, status: int | None = None, retry_after: float | None = None
+    ) -> None:
+        super().__init__(message)
+        self.status = status
+        self.retry_after = retry_after
+
+    @property
+    def transient(self) -> bool:
+        """Whether the same request may succeed later."""
+        return self.status is None or self.status in (408, 429) or self.status >= 500
+
+    @property
+    def refused(self) -> bool:
+        """Whether the server read the request and turned it down, doing nothing."""
+        return self.status is not None and 400 <= self.status < 500 and self.status != 408
+
+
+class UnconfirmedJob(HostedError):
+    """A job was asked for, and nothing says whether the server created it."""
+
+
+def retry_after_seconds(value: str | None, now: datetime | None = None) -> float | None:
+    """A `Retry-After` header as seconds from now: a number, or an HTTP date."""
+    text = (value or "").strip()
+    if text.isascii() and text.isdigit():
+        return float(text)
+    try:
+        when = parsedate_to_datetime(text)
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return max(0.0, (when - (now or datetime.now(UTC))).total_seconds())
+
+
+def hosted_url_problem(url: str) -> str:
+    """Why a base URL must not be sent an API key, or the empty string.
+
+    Plain HTTP would put the key and the corpus on the wire in clear, so it is
+    accepted only for this machine, where the tests' server listens. The URL is
+    also written into the run's manifest, so it cannot carry a password.
+    """
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError:
+        return "it is not a URL"
+    if not host or parts.scheme not in ("http", "https"):
+        return "it is not an http(s) URL"
+    if parts.username is not None or parts.password is not None:
+        return "it carries credentials, and the manifest records it"
+    if parts.scheme == "http" and not _is_loopback(host):
+        return "plain http would send the API key in clear; use https"
+    return ""
+
+
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _document(payload: bytes) -> dict[str, Any]:
+    document = json.loads(payload)
+    if not isinstance(document, dict):
+        raise ValueError("not a JSON object")
+    return document
+
+
+def _identified(payload: bytes) -> dict[str, Any]:
+    document = _document(payload)
+    if not document.get("id"):
+        raise ValueError("no id")
+    return document
+
+
+def _json_lines(payload: bytes) -> list[dict[str, Any]]:
+    """The rows of a JSONL file.
+
+    Split on newlines only: `str.splitlines` also breaks at U+2028 and U+0085,
+    which JSON leaves unescaped inside a string.
+    """
+    return [_document(line) for line in payload.split(b"\n") if line.strip()]
+
+
+def batch_payload(lines: Sequence[dict[str, object]]) -> bytes:
+    """The JSONL file one batch job is made of, byte for byte."""
+    return ("\n".join(json.dumps(line, ensure_ascii=False) for line in lines) + "\n").encode("utf-8")
+
+
 class _MistralResponses:
     def __init__(self, base_url: str, api_key: str, timeout: float) -> None:
         self._root = re.sub(r"/v1/?$", "", base_url.rstrip("/"))
         self._api_key = api_key
         self._timeout = timeout
 
-    def _headers(self, content_type: str | None = "application/json") -> dict[str, str]:
-        h = {"Authorization": f"Bearer {self._api_key}"}
-        if content_type:
-            h["Content-Type"] = content_type
-        return h
+    def _send(
+        self,
+        method: str,
+        path: str,
+        read: Callable[[bytes], T],
+        *,
+        data: bytes | None,
+        content_type: str,
+        timeout: float,
+    ) -> T:
+        url = f"{self._root}{path}"
+        request = urllib.request.Request(url, data=data, method=method)
+        # Unredirected, so that a download handed over to a storage host does
+        # not take the key there.
+        request.add_unredirected_header("Authorization", f"Bearer {self._api_key}")
+        if data is not None:
+            request.add_header("Content-Type", content_type)
+        try:
+            with urllib.request.urlopen(request, timeout=min(timeout, self._timeout)) as response:
+                payload = response.read()
+        except urllib.error.HTTPError as error:
+            try:
+                detail = error.read().decode("utf-8", errors="replace")
+            except (OSError, HTTPException):
+                detail = ""
+            detail = detail.replace(self._api_key, "[key]")[:400]
+            raise HostedError(
+                f"HTTP {error.code} from {url}: {detail}",
+                status=error.code,
+                retry_after=retry_after_seconds(error.headers.get("Retry-After")),
+            ) from error
+        except (OSError, HTTPException) as error:
+            reason = getattr(error, "reason", None) or error
+            raise HostedError(
+                f"no answer from {url}: {type(error).__name__}: {reason}"
+            ) from error
+        try:
+            return read(payload)
+        except ValueError as error:
+            raise HostedError(f"unreadable answer from {url}: {error}") from error
+
+    def _patiently(
+        self,
+        method: str,
+        path: str,
+        read: Callable[[bytes], T],
+        *,
+        data: bytes | None = None,
+        content_type: str = "application/json",
+        timeout: float = FILE_TIMEOUT,
+    ) -> T:
+        """A request that costs nothing to repeat, repeated while the server is busy."""
+        for backoff in (*BACKOFF_SECONDS, None):
+            try:
+                return self._send(
+                    method, path, read, data=data, content_type=content_type, timeout=timeout
+                )
+            except HostedError as error:
+                if backoff is None or not error.transient:
+                    raise
+                wait = error.retry_after or backoff
+                if wait > LONGEST_WAIT_SECONDS:
+                    raise
+                console.warn(f"{error}; trying again in {wait:.0f} s")
+                time.sleep(wait)
+        raise AssertionError("unreachable")  # pragma: no cover
 
     def create(self, **kwargs: object) -> _JsonResponse:
+        """One paid completion. Never repeated here: a failure is recorded as one."""
         body = dict(kwargs)
         extra = body.pop("extra_body", None)
         if isinstance(extra, dict):
             body.update(extra)
-        chat_payload = mistral_chat_body(body)
-        url = f"{self._root}/v1/chat/completions"
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(chat_payload).encode("utf-8"),
-            headers=self._headers(),
-            method="POST",
+        answer = self._send(
+            "POST",
+            "/v1/chat/completions",
+            _document,
+            data=json.dumps(mistral_chat_body(body)).encode("utf-8"),
+            content_type="application/json",
+            timeout=self._timeout,
         )
-        try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as response:
-                return _JsonResponse(mistral_to_responses(json.load(response)))
-        except urllib.error.HTTPError as error:
-            detail = error.read().decode("utf-8", errors="replace")[:400]
-            raise RuntimeError(f"HTTP {error.code} from {url}: {detail}") from error
+        return _JsonResponse(mistral_to_responses(answer))
 
-    def upload_batch_file(self, lines: Sequence[dict[str, object]]) -> str:
+    def upload_batch_file(self, payload: bytes) -> str:
         """Upload a JSONL batch file to `/v1/files` (`purpose=batch`) via stdlib multipart."""
         boundary = f"----unscbatch{uuid.uuid4().hex}"
-        jsonl = ("\n".join(json.dumps(line, ensure_ascii=False) for line in lines) + "\n").encode(
-            "utf-8"
-        )
         parts = [
             f"--{boundary}\r\nContent-Disposition: form-data; name=\"purpose\"\r\n\r\nbatch\r\n".encode(),
             (
@@ -260,27 +438,28 @@ class _MistralResponses:
                 'Content-Disposition: form-data; name="file"; filename="requests.jsonl"\r\n'
                 "Content-Type: application/jsonl\r\n\r\n"
             ).encode()
-            + jsonl
+            + payload
             + b"\r\n",
             f"--{boundary}--\r\n".encode(),
         ]
-        url = f"{self._root}/v1/files"
-        req = urllib.request.Request(
-            url,
+        document = self._patiently(
+            "POST",
+            "/v1/files",
+            _identified,
             data=b"".join(parts),
-            headers=self._headers(f"multipart/form-data; boundary={boundary}"),
-            method="POST",
+            content_type=f"multipart/form-data; boundary={boundary}",
         )
-        try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as response:
-                return str(json.load(response)["id"])
-        except urllib.error.HTTPError as error:
-            detail = error.read().decode("utf-8", errors="replace")[:400]
-            raise RuntimeError(f"HTTP {error.code} from {url}: {detail}") from error
+        return str(document["id"])
 
     def create_batch_job(
         self, file_id: str, *, model: str, metadata: dict[str, str] | None = None
-    ) -> dict[str, object]:
+    ) -> dict[str, Any]:
+        """Create a paid job, asking exactly once.
+
+        An answer that never arrived may still have created the job, and asking
+        again would pay for a second one, so that case is raised as
+        :class:`UnconfirmedJob` for the caller to look up.
+        """
         payload: dict[str, object] = {
             "input_files": [file_id],
             "model": model,
@@ -288,40 +467,38 @@ class _MistralResponses:
         }
         if metadata:
             payload["metadata"] = metadata
-        url = f"{self._root}/v1/batch/jobs"
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers=self._headers(),
-            method="POST",
-        )
         try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as response:
-                return json.load(response)
-        except urllib.error.HTTPError as error:
-            detail = error.read().decode("utf-8", errors="replace")[:400]
-            raise RuntimeError(f"HTTP {error.code} from {url}: {detail}") from error
+            return self._send(
+                "POST",
+                "/v1/batch/jobs",
+                _identified,
+                data=json.dumps(payload).encode("utf-8"),
+                content_type="application/json",
+                timeout=FILE_TIMEOUT,
+            )
+        except HostedError as error:
+            if error.refused:
+                raise
+            raise UnconfirmedJob(str(error), status=error.status) from error
 
-    def get_batch_job(self, job_id: str) -> dict[str, object]:
-        url = f"{self._root}/v1/batch/jobs/{job_id}"
-        req = urllib.request.Request(url, headers=self._headers(None), method="GET")
-        try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as response:
-                return json.load(response)
-        except urllib.error.HTTPError as error:
-            detail = error.read().decode("utf-8", errors="replace")[:400]
-            raise RuntimeError(f"HTTP {error.code} from {url}: {detail}") from error
+    def get_batch_job(self, job_id: str) -> dict[str, Any]:
+        path = f"/v1/batch/jobs/{quote(job_id, safe='')}"
+        return self._patiently("GET", path, _document, timeout=STATUS_TIMEOUT)
 
-    def download_file_jsonl(self, file_id: str) -> list[dict[str, object]]:
-        url = f"{self._root}/v1/files/{file_id}/content"
-        req = urllib.request.Request(url, headers=self._headers(None), method="GET")
-        try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as response:
-                text = response.read().decode("utf-8")
-        except urllib.error.HTTPError as error:
-            detail = error.read().decode("utf-8", errors="replace")[:400]
-            raise RuntimeError(f"HTTP {error.code} from {url}: {detail}") from error
-        return [json.loads(line) for line in text.splitlines() if line.strip()]
+    def find_batch_job(self, file_id: str) -> dict[str, Any] | None:
+        """The job made from one uploaded file, if the server lists any."""
+        for page in range(1_000):
+            path = f"/v1/batch/jobs?page={page}&page_size=100"
+            jobs = self._patiently("GET", path, _document, timeout=STATUS_TIMEOUT).get("data")
+            if not jobs:
+                break
+            for job in jobs:
+                if file_id in (job.get("input_files") or []):
+                    return job
+        return None
+
+    def download_file_jsonl(self, file_id: str) -> list[dict[str, Any]]:
+        return self._patiently("GET", f"/v1/files/{quote(file_id, safe='')}/content", _json_lines)
 
 
 class MistralClient:
@@ -374,7 +551,13 @@ def client(timeout: float = 3600.0) -> Any:
         api_key = os.environ.get("MISTRAL_API_KEY", "").strip()
         if not api_key:
             console.fail("MISTRAL_API_KEY is not set", ["set MISTRAL_API_KEY in .env or environment"])
-        return MistralClient(os.environ["MISTRAL_BASE_URL"], api_key, timeout=timeout)
+        # `http.client` quotes a header it cannot send in its error, and with it the key.
+        if not api_key.isascii() or not api_key.isprintable() or " " in api_key:
+            console.fail("MISTRAL_API_KEY holds a character no API key has; check how it is quoted")
+        base_url = os.environ["MISTRAL_BASE_URL"]
+        if problem := hosted_url_problem(base_url):
+            console.fail("MISTRAL_BASE_URL is refused", [problem])
+        return MistralClient(base_url, api_key, timeout=timeout)
     from openai import OpenAI
 
     return OpenAI(base_url=os.environ["VLLM_BASE_URL"], api_key="not-used", timeout=timeout)
