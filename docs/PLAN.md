@@ -40,6 +40,7 @@ figure resting on model labels is validated.
 | 7 | R12 / R13 / R15: editorial decisions | The purpose of disputed figures decided; Joël's signed epistemological text and approved attribution obtained. The government overlay stays unadopted. |
 | 8 | S1 / S5: read the robustness results | Fragile speaker keywords and stopword leaks inspected before any strong interpretation (§6). |
 | 9 | M1–M3: measured maintenance | Initial concordance transfer and startup; physical-device measurements remain open (§7). |
+| 10 | Decide whether hosted models are an accepted method ([#96](https://github.com/fmadore/genocide-at-the-security-council/issues/96)); before any new hosted run | FM has chosen an option, it is recorded with its date under "Hosted models" below, and the Mistral run meets it or is replaced as the default. |
 
 ## Research contract
 
@@ -55,9 +56,28 @@ Keep the numbered Python pipeline, plain artefact files, static SvelteKit hostin
 and lazy evidence loading. No backend, accounts, orchestration framework or model
 registry is currently justified. Open weights on university hardware are the
 chosen inference path because weights and runtime can be recorded and pinned. The
-Mistral run departs from this: it is hosted, with no pinned revision. FM made it
-the site's default on 22 December 2026; whether hosted runs become an accepted
-path, or stay one exception, is still to be decided.
+Mistral run departs from this; see "Hosted models" below.
+
+### Hosted models (open, [#96](https://github.com/fmadore/genocide-at-the-security-council/issues/96))
+
+FM made the hosted run `2026-12-18-mistral5-flash` the site's default on
+22 December 2026. Whether hosted runs are an accepted method, or this one stays an
+exception, is not decided. What is known (checked 22 December 2026):
+
+- Mistral 5 Flash has open weights, but the service does not say which revision
+  answered, and the weights are too large for a Festus node (the model card asks
+  for 8 H100s; a node has 4).
+- It is a Public Preview: Mistral may update it silently, or retire it with one
+  month's notice. The run sampled at temperature 1.0 and has had no repeat test.
+
+**Proposed, not decided:** accept a hosted run when (1) the exact model name, the
+settings and the model name returned with each answer are recorded; (2) its
+validated labels are committed; (3) about 200 random passages are sent again and
+the agreement is published; (4) a run on pinned weights with the same prompt is
+published beside it; and (5) the site and `CITATION.cff` say it was hosted and cannot
+be repeated exactly. General Availability models are preferred to previews. The
+Mistral run does not yet meet (3), and did not keep the returned name in (1). The
+alternatives, a single exception or pinned weights only, are set out in the issue.
 
 ### Decisions from the preliminary Qwen review (10 September 2026)
 
