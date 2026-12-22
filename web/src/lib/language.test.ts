@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	COMPARED_WORDS,
 	alignedRows,
+	collocateQuery,
 	compareTop,
 	languageParams,
 	matrixEdges,
@@ -12,6 +13,7 @@ import {
 	type LanguageState,
 	profilePlan
 } from './language';
+import { CONCORDANCE_DEFAULTS, readConcordanceState } from './concordance';
 import type { CollocateBlock, Network, Word } from './types';
 
 const choices: LanguageChoices = {
@@ -252,5 +254,30 @@ describe('the co-occurrence matrix', () => {
 		expect(matrixEdges(network, 'whole')).toBe(network.edges);
 		expect(matrixEdges(network, '1992–2001')).toHaveLength(1);
 		expect(matrixEdges(network, '2012–2021')).toEqual([]);
+	});
+});
+
+describe('the Concordance query behind a collocate', () => {
+	const read = (query: string) => readConcordanceState(new URLSearchParams(query));
+
+	it('opens the slice the word was read from', () => {
+		const country = 'United States of America';
+		expect(
+			read(collocateQuery('genocide', 'crimes', { kind: 'by_country', member: country }))
+		).toEqual({ ...CONCORDANCE_DEFAULTS, query: 'crimes', country });
+		expect(
+			read(collocateQuery('genocide', 'crimes', { kind: 'by_speaker_group', member: 'E10' }))
+		).toEqual({ ...CONCORDANCE_DEFAULTS, query: 'crimes', group: 'E10' });
+		expect(
+			read(collocateQuery('genocide', 'crimes', { kind: 'by_period', member: '1990-1999' }))
+		).toEqual({ ...CONCORDANCE_DEFAULTS, query: 'crimes', from: 1990, to: 1999 });
+	});
+
+	it('opens the whole corpus for the whole corpus', () => {
+		expect(collocateQuery('war_crimes', 'crimes')).toBe('term=war_crimes&q=crimes');
+		expect(collocateQuery('war_crimes')).toBe('term=war_crimes');
+		expect(collocateQuery('genocide', 'crimes', { kind: 'whole', member: 'Rwanda' })).toBe(
+			'term=genocide&q=crimes'
+		);
 	});
 });

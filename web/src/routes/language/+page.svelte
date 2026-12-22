@@ -23,6 +23,7 @@
 	} from '#lib/nodeframes.js';
 	import {
 		alignedRows,
+		collocateQuery,
 		compareTop,
 		languageParams,
 		matrixEdges,
@@ -61,7 +62,6 @@
 	import type { EChartsOption } from 'echarts';
 	import { untrack } from 'svelte';
 	import { urlState } from '#lib/url-state.svelte.js';
-	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -372,10 +372,26 @@
 		value == null ? '0%' : `${Math.max(1.5, (value / scaleTop) * 100)}%`;
 
 	const sliceLabel = (name: string) => memberLabel(sliceKind, name);
-	const concordanceHref = (term: string, query = '') => {
-		const params = new SvelteURLSearchParams({ term });
-		if (query) params.set('q', query);
-		return `${resolve('/concordance')}?${params}`;
+	const concordanceHref = (...from: Parameters<typeof collocateQuery>) =>
+		`${resolve('/concordance')}?${collocateQuery(...from)}`;
+	const profileHref = (word: string) =>
+		concordanceHref(profileTerm, word, { kind: profileFacet, member: profileMember });
+	const sliceHref = (word: string, member: string) =>
+		concordanceHref(data.sliced.term, word, { kind: sliceKind, member });
+
+	/* A word both sides hold belongs to two slices, and the Concordance opens
+	   one: it goes to the whole corpus, and the link's title says so. */
+	const sharedLink = (row: (typeof aligned)[number]) => {
+		const only = row.a && row.b && sliceA !== sliceB ? null : row.a ? sliceA : sliceB;
+		return only === null
+			? {
+					href: concordanceHref(data.sliced.term, row.word),
+					title: 'Open its lines in the whole corpus'
+				}
+			: {
+					href: sliceHref(row.word, only),
+					title: `Open its lines in ${sliceLabel(only)}`
+				};
 	};
 	const openCollocate = (params: { value?: unknown }) => {
 		const value = params.value as [number, number, string] | undefined;
@@ -756,7 +772,7 @@
 				bind:this={dotFigure}
 				rows={profileSelection.rows}
 				term={termLabel(profileTerm)}
-				href={(word) => concordanceHref(profileTerm, word.word)}
+				href={(word) => profileHref(word.word)}
 				description="Dot plot of the words that sit near the term: position by log ratio, area by frequency, a spread mark per word; each word links to its lines in the concordance."
 			/>
 			<p class="stated">
@@ -798,7 +814,7 @@
 					<tbody>
 						{#each profileSelection.rows as word (word.word)}
 							<tr>
-								<td><a href={concordanceHref(profileTerm, word.word)}>{word.word}</a></td>
+								<td><a href={profileHref(word.word)}>{word.word}</a></td>
 								<td class="num">{count(word.target)}</td>
 								<td class="num">{count(Math.round(word.g2))}</td>
 								<td class="num">{signed(word.log_ratio)}</td>
@@ -918,7 +934,7 @@
 							<ol class="profile">
 								{#each topWords(side.b) as w (w.word)}
 									<li>
-										<a href={concordanceHref('genocide', w.word)}>{w.word}</a>
+										<a href={sliceHref(w.word, side.key)}>{w.word}</a>
 										<span
 											class="bar"
 											style:width={barWidth(w.log_ratio)}
@@ -961,7 +977,7 @@
 								></span>
 							{/if}
 						</span>
-						<a class="word" href={concordanceHref('genocide', row.word)}>{row.word}</a>
+						<a class="word" {...sharedLink(row)}>{row.word}</a>
 						<span class="track">
 							{#if row.b}
 								<span

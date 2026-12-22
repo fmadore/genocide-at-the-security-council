@@ -365,3 +365,29 @@ export function matrixTerms(network: Network, period: string): MatrixTerm[] {
 export function matrixEdges(network: Network, period: string): Network['edges'] {
 	return period === 'whole' ? network.edges : (network.by_period[period]?.edges ?? []);
 }
+
+/**
+ * The Concordance query behind one collocate: the term, the word beside it, and
+ * the slice it was read from.
+ *
+ * A word read in Rwanda's profile used to open the whole corpus, so the lines
+ * did not answer for the bar. Each slice is one the Concordance can state: a
+ * country, a speaker group, or a period as its first and last year. A member
+ * that is none of these adds no filter.
+ */
+export function collocateQuery(
+	term: string,
+	word = '',
+	slice: { kind: ProfileFacet; member: string } | null = null
+): string {
+	const params = new URLSearchParams({ term });
+	if (word) params.set('q', word);
+	if (slice?.kind === 'by_country') params.set('country', slice.member);
+	if (slice?.kind === 'by_speaker_group') params.set('group', slice.member);
+	const years = slice?.kind === 'by_period' ? /^(\d{4})\D(\d{4})$/.exec(slice.member) : null;
+	if (years) {
+		params.set('from', years[1]!);
+		params.set('to', years[2]!);
+	}
+	return params.toString();
+}
