@@ -477,6 +477,32 @@ export const grid = (labelled = true) => ({
 	outerBoundsContain: 'axisLabel' as const
 });
 
+/** Room for a y axis's labels, with their 8px margin: up to "10,000". */
+export const AXIS_ROOM = 48;
+
+/** Room under a plot for one line of x-axis labels, with their margin. */
+export const AXIS_FOOT = 22;
+
+/**
+ * Two grids that share one x axis, at the same fixed left and right edges.
+ *
+ * `grid` lets ECharts find the left edge from the labels it measures, which is
+ * right for a grid on its own. A second grid whose axis is hidden has no labels
+ * to measure, so it starts further left and every year in it is drawn under an
+ * earlier one: on the Chronology the reference dates stood 43px, about 17 years
+ * on a phone, before their own year. Here the room is reserved rather than
+ * measured, so the two edges cannot differ.
+ *
+ * `bottom` is the foot of the plot itself, so the caller adds `AXIS_FOOT` under
+ * a grid that draws its x labels. Pass a wider `room` for an axis with a name
+ * beside its labels.
+ */
+export const alignedGrid = (labelled = true, room = AXIS_ROOM) => ({
+	left: room,
+	right: labelled ? 96 : 16,
+	outerBoundsMode: 'none' as const
+});
+
 /**
  * Every tooltip on the site, and the two settings that keep one on the figure.
  *

@@ -410,3 +410,65 @@ test('the overview still draws with a null annual rate', async ({ page }) => {
 	await expect(page.locator('main')).not.toContainText('NaN');
 	await expect(page.getByText('Internal Error')).toHaveCount(0);
 });
+
+interface EventsFixture {
+	events: { date: string; year: number; label: string }[];
+}
+
+for (const width of [390, 1440]) {
+	test(`a reference date is drawn under its own year at ${width}px`, async ({ page }) => {
+		// The rail is a second grid with its axis hidden. While each grid found its
+		// own left edge, a tick stood 43px before its year.
+		await routeWith<EventsFixture>(page, 'series/events.json', (artefact) => {
+			const [first] = artefact.events;
+			for (const year of [1992, 2023]) {
+				artefact.events.push({ ...first!, year, date: `${year}-01-01`, label: `In ${year}` });
+			}
+		});
+		const svg = page.locator('#the-word-list-over-time .chart svg').first();
+		await expect(svg).toBeVisible({ timeout: 15_000 });
+		// After the navigation, which goes through a menu on a phone.
+		await page.setViewportSize({ width, height: 900 });
+
+		const measure = () =>
+			svg.evaluate((node) => {
+				const middle = (element: Element) => {
+					const box = element.getBoundingClientRect();
+					return box.x + box.width / 2;
+				};
+				const years = [...node.querySelectorAll('text')]
+					.filter((text) => /^\d{4}$/.test((text.textContent ?? '').trim()))
+					.map(middle);
+				// A tick is a 3 by 12 rectangle, drawn as a path; nothing else is.
+				const ticks = [...node.querySelectorAll('path')]
+					.filter((path) => {
+						const box = path.getBoundingClientRect();
+						return box.width > 1.5 && box.width < 5 && box.height > 9 && box.height < 15;
+					})
+					.map(middle);
+				const sorted = (values: number[]) => values.sort((a, b) => a - b);
+				// The widest y label still has to be inside the drawing.
+				const left = Math.min(
+					...[...node.querySelectorAll('text')].map((text) => text.getBoundingClientRect().x)
+				);
+				const drawing = node.getBoundingClientRect();
+				return {
+					years: sorted(years),
+					ticks: sorted(ticks),
+					inside: left >= drawing.x,
+					redrawn: drawing.width <= window.innerWidth
+				};
+			});
+		// Polled: the chart follows its column a frame late, and its ticks grow
+		// into place.
+		await expect
+			.poll(async () => {
+				const { years, ticks, redrawn } = await measure();
+				return [years.length, ticks.length, redrawn];
+			})
+			.toEqual([3, 3, true]);
+		const { years, ticks, inside } = await measure();
+		ticks.forEach((tick, index) => expect(Math.abs(tick - years[index]!)).toBeLessThan(1));
+		expect(inside).toBe(true);
+	});
+}

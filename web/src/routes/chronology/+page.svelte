@@ -71,7 +71,9 @@
 	} from '#lib/format.js';
 	import { PAGE_METADATA } from '#lib/seo.js';
 	import {
+		AXIS_FOOT,
 		REGISTER_ORDER,
+		alignedGrid,
 		axisX,
 		axisY,
 		categoricalNeutral,
@@ -641,15 +643,15 @@
 			// Two grids: the plot, and under its axis a rail for the reference dates.
 			// A tick on a rail is an annotation; the full-height rules this replaced
 			// were a fence (review of 1 September 2026, §5.2), 35 of them over 32
-			// years. The rail shares the x axis through the zoom, so a tick always
-			// sits under its year.
+			// years. The rail shares the x axis through the zoom and the plot's own
+			// edges through `alignedGrid`, so a tick always sits under its year.
 			grid: [
 				{
-					...grid(named),
+					...alignedGrid(named),
 					top: named ? 12 : 34,
-					bottom: railShown ? 52 : 30
+					bottom: (railShown ? 52 : 30) + AXIS_FOOT
 				},
-				{ ...grid(named), top: undefined, height: 14, bottom: 28 }
+				{ ...alignedGrid(named), height: 14, bottom: 28 }
 			],
 			axisPointer: { link: [{ xAxisIndex: 'all' }] },
 			tooltip: {
