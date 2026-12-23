@@ -1013,8 +1013,7 @@
 					{#each EVENT_KINDS as kind (kind)}
 						<button
 							type="button"
-							class="chip small"
-							class:on={eventKinds.includes(kind)}
+							class={['chip small', { on: eventKinds.includes(kind) }]}
 							style:--chip={kindStroke(kind)}
 							aria-pressed={eventKinds.includes(kind)}
 							onclick={() => toggleKind(kind)}
@@ -1112,8 +1111,7 @@
 				<div class="chip-group">
 					<button
 						type="button"
-						class="group-label"
-						class:on={allSelected(group.names)}
+						class={['group-label', { on: allSelected(group.names) }]}
 						style:--chip={group.colour}
 						onclick={() => toggleGroup(group.names)}
 						aria-pressed={allSelected(group.names)}
@@ -1123,10 +1121,9 @@
 					</button>
 					<div class="chips">
 						{#each group.names as name (name)}
-							{@const stroke = strokeOf(name)}
+							{const stroke = $derived(strokeOf(name))}
 							<button
-								class="chip term"
-								class:on={selected.includes(name)}
+								class={['chip term', { on: selected.includes(name) }]}
 								onclick={() => toggle(name)}
 								aria-pressed={selected.includes(name)}
 							>
@@ -1178,13 +1175,15 @@
 				<tbody>
 					{#each periods as period, index (period)}
 						<tr>
-							<td>{period}</td>{#each usable as name (name)}{@const plotted =
-									allMeasures[name]![drawnAs]?.[index] ?? null}{@const value =
+							<td>{period}</td>{#each usable as name (name)}{const plotted = $derived(
+									allMeasures[name]![drawnAs]?.[index] ?? null
+								)}{const value = $derived(
 									plotted == null
 										? 'withheld'
 										: drawnAs === 'speech_rate'
 											? percent(Number(plotted))
-											: decimal(Number(plotted))}<td class="num">
+											: decimal(Number(plotted))
+								)}<td class="num">
 									<a href={plottedHref(name, period)}>{value}</a>
 								</td>{/each}
 						</tr>
@@ -1244,7 +1243,7 @@
 							<td colspan="6">no split improves on one steady rate</td>
 						</tr>
 					{:else}
-						<tr class:none={!result.accepted}>
+						<tr class={{ none: !result.accepted }}>
 							<td>{UNITS.find((u) => u.id === name)?.label ?? name}</td>
 							<td>
 								{#if result.accepted}<strong>{result.label}</strong>{:else}{result.label}
@@ -1420,8 +1419,10 @@
 								     reader one click from the wider answer for no reason. -->
 								<td>{year}</td>
 								{#each heat.months as month (month)}
-									{@const cell = heat.cells.find((c) => c.year === year && c.month === month)}
-									{@const link = cell ? cellLink(cell) : null}
+									{const cell = $derived(
+										heat.cells.find((c) => c.year === year && c.month === month)
+									)}
+									{const link = $derived(cell ? cellLink(cell) : null)}
 									<td class="num" title={cell ? cellLabel(cell) : ''}>
 										{#if cell && link}
 											<a href="{resolve('/concordance')}?{link.query}">
@@ -1490,7 +1491,7 @@
 				</thead>
 				<tbody>
 					{#each column.rows as row (row.month)}
-						{@const link = rowLink(row)}
+						{const link = $derived(rowLink(row))}
 						<tr style:--w="{(row.weight * 100).toFixed(1)}%">
 							<!-- Every year's June, which is what this row pools — so the link
 							     carries the month and no year bound at all. -->
@@ -1590,7 +1591,7 @@
 					</thead>
 					<tbody>
 						{#each splitBlock?.rows ?? [] as row (row.period + row.category)}
-							{@const href = splitHref(row)}
+							{const href = $derived(splitHref(row))}
 							<tr>
 								<td>{row.period}</td><td>{row.category}</td><td class="num">
 									{count(row.held)}

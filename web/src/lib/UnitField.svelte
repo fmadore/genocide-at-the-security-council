@@ -34,7 +34,7 @@
 
 <div class="field" role="img" aria-label={description}>
 	{#each cells as ink, i (i)}
-		<i class:ink></i>
+		<i class={{ ink }}></i>
 	{/each}
 </div>
 

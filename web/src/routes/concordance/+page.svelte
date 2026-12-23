@@ -595,7 +595,7 @@
 					type="search"
 					bind:value={query}
 					placeholder="Words in the context…"
-					class:bad={badRegex}
+					class={{ bad: badRegex }}
 					aria-invalid={badRegex}
 					aria-describedby={badRegex ? 'regex-error' : undefined}
 				/>
@@ -731,7 +731,7 @@
 					<li>
 						<button type="button" class="chip" onclick={() => clear(chip.key)}>
 							<span class="chip-label">{chip.label}</span>
-							<span class="chip-value" class:symbol={chip.symbol}>{chip.value}</span>
+							<span class={['chip-value', { symbol: chip.symbol }]}>{chip.value}</span>
 							<Icon icon={X} />
 							<span class="sr">Clear the {chip.label.toLowerCase()} filter</span>
 						</button>
@@ -827,7 +827,7 @@
 						</button>
 
 						{#if expanded === line.id}
-							{@const held = basket.has({ kind: 'occurrence', term, id: line.id })}
+							{const held = $derived(basket.has({ kind: 'occurrence', term, id: line.id }))}
 							<div class="detail">
 								<!-- Two layers, the same two as the line above: the node carries
 							     the wash, the reader's query carries the rule under the word.
@@ -922,7 +922,7 @@
 				</thead>
 				<tbody>
 					{#each entries as e (e.term)}
-						<tr class:current={e.term === term}>
+						<tr class={{ current: e.term === term }}>
 							<td>
 								<button class="link" onclick={() => (term = e.term)}>{termLabel(e.term)}</button>
 							</td>

@@ -537,9 +537,11 @@
 		<!-- The record itself, at its own measure, under or beside the apparatus. -->
 		<ol class="speeches">
 			{#each record.speeches as speech (speech.id)}
-				{@const hits = Object.entries(speech.hits).filter(([t]) => !filterTerm || t === filterTerm)}
-				{@const marked = hits.reduce((n, [, spans]) => n + spans.length, 0)}
-				<li id={speech.id} class:target={speech.id === wantedSpeech}>
+				{const hits = $derived(
+					Object.entries(speech.hits).filter(([t]) => !filterTerm || t === filterTerm)
+				)}
+				{const marked = $derived(hits.reduce((n, [, spans]) => n + spans.length, 0))}
+				<li id={speech.id} class={{ target: speech.id === wantedSpeech }}>
 					<!-- A heading round the button, the accordion pattern: 179 speeches
 					     with no heading below the H1 left a screen-reader user no way
 					     to skim the debate by speaker (review of 19 September 2026). -->
@@ -566,7 +568,7 @@
 								{#if marked}
 									<span class="count">{marked}</span>
 								{/if}
-								<span class="chev" class:down={open.has(speech.id)}>
+								<span class={['chev', { down: open.has(speech.id) }]}>
 									<Icon icon={ChevronRight} />
 								</span>
 							</span>
@@ -578,7 +580,7 @@
 							{#each visible(speech, filterTerm, selection, showAddress) as segment, i (i)}
 								{#if segment.terms.length}
 									<mark
-										class:occurrence={segment.exact}
+										class={{ occurrence: segment.exact }}
 										data-occurrence={segment.exact ? wantedOccurrence : undefined}
 										data-register={registerFor(segment.terms)}
 										title={segment.exact

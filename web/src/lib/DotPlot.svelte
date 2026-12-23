@@ -116,7 +116,7 @@
 			</text>
 		</g>
 		{#each rows as word, index (word.word)}
-			{@const cy = TOP + index * ROW + ROW / 2}
+			{const cy = $derived(TOP + index * ROW + ROW / 2)}
 			<g class="row">
 				<title>{title(word)}</title>
 				<a href={href(word)}>

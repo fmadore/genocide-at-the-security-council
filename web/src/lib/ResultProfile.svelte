@@ -189,7 +189,7 @@
 							<button
 								type="button"
 								data-year={entry.year}
-								class:nil={entry.lines === 0}
+								class={{ nil: entry.lines === 0 }}
 								aria-pressed={oneYear === entry.year}
 								disabled={entry.lines === 0}
 								tabindex={entry.year === stop ? 0 : -1}

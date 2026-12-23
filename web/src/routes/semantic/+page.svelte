@@ -300,7 +300,7 @@
 		{/snippet}
 		<!-- Always in the document, with only its words changing, so a screen
 		     reader is listening before the status arrives. Empty, it takes no room. -->
-		<p role="status" class:quiet={!status}>{status}</p>
+		<p role="status" class={{ quiet: !status }}>{status}</p>
 		{#if map}
 			<div class="filters">
 				<label>
@@ -348,9 +348,11 @@
 								{map.agendas[selectedPoint[5]]} ·
 								<a href={href(selected)}>Read speech {selected}</a>
 							</p>
-							<p role="status" class:quiet={!neighbourStatus}>{neighbourStatus}</p>
+							<p role="status" class={{ quiet: !neighbourStatus }}>{neighbourStatus}</p>
 							<ol aria-label="Related speeches in the full corpus">
-								{#each related as [id, score] (id)}{@const p = map.points[positions.get(id)!]!}
+								{#each related as [id, score] (id)}{const p = $derived(
+										map.points[positions.get(id)!]!
+									)}
 									<li>
 										<a href={href(id)}>{shortCountry(map.countries[p[4]]!)} · {p[3]} · {id}</a> ·
 										similarity {score.toFixed(3)}

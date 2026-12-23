@@ -347,12 +347,12 @@
 				</g>
 
 				{#each rows as row, index (row.pair.from)}
-					{@const pair = row.pair}
-					{@const muted = pair.thin === true}
-					{@const ink = muted ? p.inkFaint : p.ink}
-					{@const comp = bar(pair.composition)}
-					{@const within = bar(pair.within)}
-					{@const tickX = x(pair.change)}
+					{const pair = $derived(row.pair)}
+					{const muted = $derived(pair.thin === true)}
+					{const ink = $derived(muted ? p.inkFaint : p.ink)}
+					{const comp = $derived(bar(pair.composition))}
+					{const within = $derived(bar(pair.within))}
+					{const tickX = $derived(x(pair.change))}
 					<g
 						class="pair"
 						role="button"

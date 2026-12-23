@@ -46,7 +46,7 @@
 			<legend>Reading set</legend>
 			<div class="options">
 				{#each index.scopes as scope (scope.id)}
-					<label class:on={scope.id === current}>
+					<label class={{ on: scope.id === current }}>
 						<input
 							type="radio"
 							name={SCOPE_PARAM}

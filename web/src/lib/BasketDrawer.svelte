@@ -169,7 +169,7 @@
 	{:else}
 		<ul>
 			{#each items as item (basketKey(item))}
-				{@const currency = currencyOf(item, lexicon)}
+				{const currency = $derived(currencyOf(item, lexicon))}
 				<li>
 					<div class="meta">
 						<span class="symbol">{item.snapshot.spv}</span>

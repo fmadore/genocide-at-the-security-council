@@ -120,7 +120,7 @@
 			</text>
 		</g>
 		{#each rows as row, index (row.frame)}
-			{@const cy = TOP + index * ROW + ROW / 2}
+			{const cy = $derived(TOP + index * ROW + ROW / 2)}
 			<g class="row">
 				<title>{title(row)}</title>
 				<text x={LABEL - 10} y={cy + 4} text-anchor="end" font-size="12" fill={$colours.ink}>

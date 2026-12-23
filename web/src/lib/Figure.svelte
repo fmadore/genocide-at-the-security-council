@@ -169,8 +169,7 @@
      must carry on tabbing from that figure rather than from the first one. -->
 <figure
 	bind:this={element}
-	class="figure"
-	class:fullscreen-open={expanded}
+	class={['figure', { 'fullscreen-open': expanded }]}
 	id={figureId({ title, id })}
 	tabindex="-1"
 >

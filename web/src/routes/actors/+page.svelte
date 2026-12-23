@@ -545,10 +545,12 @@
 					</thead>
 					<tbody>
 						{#each visibleRows as entry (entry.speaker.country_org)}
-							{@const w = whisker(entry.row)}
+							{const w = $derived(whisker(entry.row))}
 							<tr
-								class:picked={entry.speaker.country_org === selected}
-								class:unmapped={!entry.speaker.mappable}
+								class={{
+									picked: entry.speaker.country_org === selected,
+									unmapped: !entry.speaker.mappable
+								}}
 							>
 								<th scope="row">
 									<button
@@ -636,7 +638,7 @@
 			{/if}
 			<dl>
 				{#each chosen.speakers as entry (entry.speaker.country_org)}
-					{@const link = occurrences(artefact, measure, entry)}
+					{const link = $derived(occurrences(artefact, measure, entry))}
 					<div>
 						<dt>{shortCountry(entry.speaker.country_org)}</dt>
 						<dd>

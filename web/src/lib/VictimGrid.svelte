@@ -33,7 +33,7 @@
 </script>
 
 <ScrollRegion label={description} tall>
-	<table class:upright>
+	<table class={{ upright }}>
 		<caption class="sr-only">{description}</caption>
 		<thead>
 			<tr>
@@ -46,11 +46,11 @@
 		</thead>
 		<tbody>
 			{#each plan.rows as row, r (row.key)}
-				<tr class:rule={r === plan.ruleAt}>
-					<th scope="row" class:loose={row.unspecified}>{row.label}</th>
+				<tr class={{ rule: r === plan.ruleAt }}>
+					<th scope="row" class={{ loose: row.unspecified }}>{row.label}</th>
 					{#each row.cells as value, c (plan.columns[c]!.key)}
 						<td
-							class:drawn={value > 0}
+							class={{ drawn: value > 0 }}
 							style:--fill={fill(value)}
 							title={value > 0
 								? `${row.label}, ${plan.columns[c]!.label}: ${count(value)} ${unit}`

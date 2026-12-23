@@ -167,7 +167,7 @@
 				</thead>
 				<tbody>
 					{#each result.rows as entry (entry.row.country_org)}
-						{@const link = uses(entry)}
+						{const link = $derived(uses(entry))}
 						<tr>
 							<th scope="row">
 								{#if link}<a href={link}>
@@ -177,12 +177,11 @@
 							<td class="num">{percent(entry.row.share ?? 0)}</td>
 							<td class="whisker">
 								<span
-									class="rail"
+									class={['rail', { 'has-room': room !== null }]}
 									style:--low={at(entry.row.share_low ?? 0)}
 									style:--high={at(entry.row.share_high ?? 0)}
 									style:--point={at(entry.row.share ?? 0)}
 									style:--room={at(room ?? 0)}
-									class:has-room={room !== null}
 									aria-hidden="true"
 								>
 									{#if past(entry.row.share_high)}<span class="over"></span>{/if}

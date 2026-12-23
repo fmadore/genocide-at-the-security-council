@@ -216,7 +216,7 @@
 		>
 			<Icon icon={menuOpen ? X : Menu} /><span class="word">Sections</span>
 		</button>
-		<nav id="sections" aria-label="Sections" class:open={menuOpen}>
+		<nav id="sections" aria-label="Sections" class={{ open: menuOpen }}>
 			<ul>
 				{#each sections as section (section.href)}
 					<li>
@@ -224,8 +224,9 @@
 							href={resolve(section.href)}
 							title={`${section.blurb}${originOf(section.href) ? ` · ${PROVENANCE_LABELS[originOf(section.href)!]}` : ''}`}
 							aria-current={isCurrent(section.href) ? 'page' : undefined}
-							class:active={isCurrent(section.href) ||
-								(isReader && section.href === '/concordance')}
+							class={{
+								active: isCurrent(section.href) || (isReader && section.href === '/concordance')
+							}}
 							onclick={() => (menuOpen = false)}
 						>
 							<span class="name">{section.label}</span>{#if originOf(section.href)}<small
