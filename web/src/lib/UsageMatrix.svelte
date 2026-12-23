@@ -124,8 +124,7 @@
 				{#each plan.columns as column, c (column.referent.id)}
 					<th
 						scope="col"
-						class:grouped={column.grouped}
-						class:rule={c === plan.groupedFrom}
+						class={{ grouped: column.grouped, rule: c === plan.groupedFrom }}
 						aria-sort={plan.sort === `referent:${column.referent.id}` ? 'descending' : undefined}
 					>
 						<button
@@ -148,7 +147,7 @@
 		</thead>
 		<tbody>
 			{#each plan.rows as row, r (row.actor.country_org)}
-				<tr class:selected={row.selected}>
+				<tr class={{ selected: row.selected }}>
 					<th
 						scope="row"
 						class="who"
@@ -172,17 +171,16 @@
 						</button>
 					</th>
 					{#each row.cells as cell, c (cell.referent)}
-						<td class:rule={c === plan.groupedFrom}>
+						<td class={{ rule: c === plan.groupedFrom }}>
 							<button
 								type="button"
-								class="cell"
+								class={['cell', { selected: cell.selected }]}
 								data-row={r}
 								data-col={c}
 								data-state={cell.state}
 								style:--fill={fill(cell.tone)}
 								tabindex={isAt(r, c) ? 0 : -1}
 								aria-pressed={cell.selected}
-								class:selected={cell.selected}
 								title={cell.count ? label(cell, row.actor, plan.columns[c]!.referent) : undefined}
 								aria-label={label(cell, row.actor, plan.columns[c]!.referent)}
 								onclick={() => pick(r, c, cell.actor, cell.referent)}

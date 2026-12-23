@@ -290,7 +290,7 @@
 		     this figure declines to publish; the mark is a month in which the
 		     Council said nothing at all. They were drawn alike and counted as
 		     one, and the count named only the first of them. -->
-			{@const refusals = stacked ? base + 58 : base + 46}
+			{const refusals = $derived(stacked ? base + 58 : base + 46)}
 			<rect
 				x={left}
 				y={refusals}
@@ -339,8 +339,8 @@
 			<!-- Months of the grid past the end of the record: the dashed outline
 			     the cells carry, and nothing inside it. -->
 			{#if plan.beyond > 0}
-				{@const bx = beyondRow ? left : left + 300}
-				{@const by = beyondRow ? refusals + 20 : refusals}
+				{const bx = $derived(beyondRow ? left : left + 300)}
+				{const by = $derived(beyondRow ? refusals + 20 : refusals)}
 				<rect
 					x={bx + 0.5}
 					y={by + 0.5}

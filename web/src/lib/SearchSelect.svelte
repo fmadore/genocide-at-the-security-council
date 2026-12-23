@@ -100,7 +100,7 @@
 							id={`${id}-${index}`}
 							role="option"
 							aria-selected={option.value === value}
-							class:active={index === active}
+							class={{ active: index === active }}
 							type="button"
 							tabindex="-1"
 							onmousedown={(event) => event.preventDefault()}

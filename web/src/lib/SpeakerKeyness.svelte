@@ -281,8 +281,7 @@
 					<tr>
 						<th scope="row">
 							<span
-								class="bar"
-								class:under={row.effect < 0}
+								class={['bar', { under: row.effect < 0 }]}
 								style="--weight: {row.weight}"
 								aria-hidden="true"
 							></span>
@@ -295,7 +294,7 @@
 						{#if lrc}
 							<td class="num">{signed(row.effect)}</td>
 						{/if}
-						<td class="num" class:point={lrc}>
+						<td class={['num', { point: lrc }]}>
 							{signed(row.logRatio)}
 							{#if row.interval}
 								<span class="interval">

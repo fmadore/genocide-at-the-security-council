@@ -120,7 +120,7 @@
 							<tbody>
 								{#each score.fields as field (field.field)}
 									{#each field.classes as row (row.label)}
-										<tr class:withheld={!row.measurable}>
+										<tr class={{ withheld: !row.measurable }}>
 											<th scope="row">{termLabel(field.field)}</th>
 											<td>{positionLabel(row.label)}</td>
 											<td class="num">{count(row.support)}</td>

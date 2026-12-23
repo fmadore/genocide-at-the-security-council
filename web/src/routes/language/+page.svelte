@@ -1163,11 +1163,11 @@
 						<td class="num">{count(w.target)}</td>
 						<td class="num">{count(Math.round(w.g2))}</td>
 						{#if keynessLrc}<td class="num">{signed(keywordEffect(w))}</td>{/if}
-						<td class="num" class:point={keynessLrc}>{signed(w.log_ratio)}</td>
+						<td class={['num', { point: keynessLrc }]}>{signed(w.log_ratio)}</td>
 						<td class="num">{spread(w)}</td>
 						<td class="num">{decimal(w.dp)}</td>
 						{#if keynessView === 'unmatched'}
-							<td class="num" class:gone={!matchedByWord.has(w.word)}>
+							<td class={['num', { gone: !matchedByWord.has(w.word) }]}>
 								{matchedByWord.has(w.word) ? signed(matchedByWord.get(w.word)!) : 'drops out'}
 							</td>
 						{/if}

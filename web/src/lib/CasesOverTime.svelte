@@ -297,9 +297,11 @@
 						</tr>
 					</thead><tbody>
 						{#each plan.years as year, at (year)}<tr>
-								<td>{year}</td>{#each plan.series as s (s.id)}{@const n =
-										s.counts[at] ?? 0}{@const to = n ? href(s.id, year) : null}{@const differ =
-										differing(s.contested, at)}<td class="num">
+								<td>{year}</td>{#each plan.series as s (s.id)}{const n = $derived(
+										s.counts[at] ?? 0
+									)}{const to = $derived(n ? href(s.id, year) : null)}{const differ = $derived(
+										differing(s.contested, at)
+									)}<td class="num">
 										{#if to}<a href={to}>{count(n)}</a>{:else}{count(n)}{/if}
 										{#if differ}<span class="differ">{differ}</span>{/if}
 									</td>{/each}<td class="num">

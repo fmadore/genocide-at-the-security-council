@@ -92,11 +92,11 @@
 						.join(' ')}
 				>
 					{#each steps as step, index (step.unit)}
-						{@const g = panel(step, index)}
-						{@const strong = step.accepted}
-						{@const stroke = strong ? p.ink : p.inkFaint}
-						{@const dash = strong ? undefined : '6 4'}
-						{@const bottom = g.top + plotHeight}
+						{const g = $derived(panel(step, index))}
+						{const strong = $derived(step.accepted)}
+						{const stroke = $derived(strong ? p.ink : p.inkFaint)}
+						{const dash = $derived(strong ? undefined : '6 4')}
+						{const bottom = $derived(g.top + plotHeight)}
 						<g>
 							<text x="0" y={index * PANEL + 14} font-size="13" font-weight="600" fill={p.ink}>
 								{step.label}

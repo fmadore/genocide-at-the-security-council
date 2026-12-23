@@ -139,8 +139,8 @@
 			</a>
 		{/each}
 		{#each cells as cell (cell.row + ' ' + cell.col)}
-			{@const cx = LABEL + (index.get(cell.col) ?? 0) * CELL}
-			{@const cy = TOP + (index.get(cell.row) ?? 0) * CELL}
+			{const cx = $derived(LABEL + (index.get(cell.col) ?? 0) * CELL)}
+			{const cy = $derived(TOP + (index.get(cell.row) ?? 0) * CELL)}
 			<g>
 				<title>{explain(cell)}</title>
 				<rect

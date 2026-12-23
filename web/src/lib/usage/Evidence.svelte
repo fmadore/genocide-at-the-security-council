@@ -136,8 +136,8 @@
 									{#each row.schemaFields as field (field.label)}
 										<!-- The rationale is a sentence or two where the others are a word:
 								     it runs under its label, across both columns. -->
-										<dt class:prose={field.label === 'Rationale'}>{field.label}</dt>
-										<dd class:prose={field.label === 'Rationale'}>{field.value}</dd>
+										<dt class={{ prose: field.label === 'Rationale' }}>{field.label}</dt>
+										<dd class={{ prose: field.label === 'Rationale' }}>{field.value}</dd>
 									{/each}
 								</dl>
 							{/if}

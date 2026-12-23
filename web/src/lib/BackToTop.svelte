@@ -59,7 +59,7 @@
      one attribute the browser enforces, that a faded-out control is not
      clickable, not focusable and not readable — none of which may depend on a
      transition having finished. -->
-<a class="to-top no-print" class:on={showing} href="#top" inert={!showing}>
+<a class={['to-top no-print', { on: showing }]} href="#top" inert={!showing}>
 	<Icon icon={ArrowUp} />
 	Top
 </a>

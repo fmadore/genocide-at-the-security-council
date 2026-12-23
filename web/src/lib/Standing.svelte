@@ -199,7 +199,7 @@
 								></span>
 							</td>
 							{#each result.groups as group (group)}
-								<td class="num" class:nil={!entry.row.groups[group]}>
+								<td class={['num', { nil: !entry.row.groups[group] }]}>
 									{count(entry.row.groups[group] ?? 0)}
 								</td>
 							{/each}

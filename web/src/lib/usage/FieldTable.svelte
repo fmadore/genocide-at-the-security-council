@@ -26,7 +26,7 @@
 					<th scope="row">{row.label}</th>
 					<td class="num">{count(row.n)}</td>
 					<td class="num">{row.observedText}</td>
-					<td class="num" class:withheld={row.kappaWithheld}>{row.kappaText}</td>
+					<td class={['num', { withheld: row.kappaWithheld }]}>{row.kappaText}</td>
 					<td class="num">{row.pabakText}</td>
 					<td class="num">{count(row.contested)}</td>
 				</tr>
