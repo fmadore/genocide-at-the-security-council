@@ -1215,7 +1215,7 @@ const aggregates = ofRun<Usage>('usage', validateUsage);
 export const usage = async (f?: typeof fetch, run = ''): Promise<Usage> => {
 	const data = await aggregates(f, run);
 	if (run && data.model.run_id !== run) {
-		throw new Error(`usage/runs/${run}/usage.json holds the run ${data.model.run_id}.`);
+		throw new DataError(`usage/runs/${run}/usage.json holds the run ${data.model.run_id}.`);
 	}
 	return data;
 };

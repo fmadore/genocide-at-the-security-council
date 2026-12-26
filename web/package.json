@@ -11,7 +11,7 @@
 		"build": "vite build && node scripts/verify-static.mjs",
 		"preview": "vite preview",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json && tsc -p src/service-worker",
-		"lint": "prettier --check . && eslint . && node scripts/word-budget.mjs && node scripts/figure-provenance.mjs",
+		"lint": "svelte-kit sync && prettier --check . && eslint . && node scripts/word-budget.mjs && node scripts/figure-provenance.mjs",
 		"test": "svelte-kit sync && vitest run",
 		"test:coverage": "svelte-kit sync && vitest run --coverage",
 		"test:e2e": "playwright test",

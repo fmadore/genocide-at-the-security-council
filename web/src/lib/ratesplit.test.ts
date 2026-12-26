@@ -208,6 +208,20 @@ describe('the download', () => {
 		expect(rows[1]![at('rate_before')]).toBeNull();
 		expect(rows[2]![at('interval_start')]).toBe(28);
 	});
+
+	it('includes the substantive-turns sensitivity test when present', () => {
+		const payload = breaks({ speech_rate: found() });
+		payload.inference.sensitivity = { substantive: found({ label: '1977', ratio: 5.4 }) };
+		const rows = rateExportRows(payload);
+		const at = (name: string) => RATE_EXPORT_COLUMNS.indexOf(name);
+		expect(rows.map((r) => r[at('method')])).toEqual([
+			'two_rate_test',
+			'two_rate_test_substantive',
+			'exploratory'
+		]);
+		expect(rows[1]![at('label')]).toBe('1977');
+		expect(rows[1]![at('ratio')]).toBe(5.4);
+	});
 });
 
 describe('ticks', () => {

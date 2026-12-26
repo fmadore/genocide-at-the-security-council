@@ -464,8 +464,8 @@
 
 		{#snippet reading()}
 			<p>
-				Rows follow the selected ranking. Each 95% interval indicates precision assuming independent
-				speeches; wider intervals mean less precise estimates. Every strip runs from 0 to {stripEnd(
+				Rows follow the selected ranking. Each 95% interval allows for speeches sharing a meeting;
+				wider intervals mean less precise estimates. Every strip runs from 0 to {stripEnd(
 					whiskerScale.end
 				)}; an interval reaching further ends in an arrowhead. Select a row to locate the
 				affiliation on the map, or a dot to find its row. An asterisk marks a shared country code.

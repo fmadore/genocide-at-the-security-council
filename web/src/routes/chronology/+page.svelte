@@ -1560,7 +1560,7 @@
 			<p>
 				A share is drawn only where the category held at least {count(splitMinimum)} speeches in the year;
 				below that the line breaks, and the table and tooltip keep the counts. One speech out of one is
-				not a rate of 100%. Bands assume independent speeches and omit uncertainty from text errors.
+				not a rate of 100%. Bands allow for shared meetings and omit text-error uncertainty.
 			</p>
 		{/snippet}
 		{#snippet more()}

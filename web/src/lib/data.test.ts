@@ -767,4 +767,18 @@ describe('every fixture through the accessor a page reads it with', () => {
 			}
 		}
 	);
+
+	it('refuses a mismatched run_id inside usage() with DataError', async () => {
+		const { DataError, usage } = await fresh();
+		const wrongRun = ((url: string) => {
+			const path = String(url).split('/data/')[1] ?? '';
+			const fallback = files['../../e2e/fixtures/data/usage/usage.json'];
+			return Promise.resolve({
+				ok: path.includes('runs/wrong-run/usage.json'),
+				status: path.includes('runs/wrong-run/usage.json') ? 200 : 404,
+				json: () => Promise.resolve(fallback)
+			} as Response);
+		}) as unknown as typeof fetch;
+		await expect(usage(wrongRun, 'wrong-run')).rejects.toBeInstanceOf(DataError);
+	});
 });

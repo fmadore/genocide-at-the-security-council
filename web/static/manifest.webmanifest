@@ -7,8 +7,8 @@
 	"scope": "./",
 	"display": "standalone",
 	"display_override": ["minimal-ui"],
-	"theme_color": "#f1f2ee",
-	"background_color": "#f1f2ee",
+	"theme_color": "#ffffff",
+	"background_color": "#ffffff",
 	"categories": ["education", "politics", "news"],
 	"icons": [
 		{
