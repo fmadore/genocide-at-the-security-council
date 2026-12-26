@@ -276,15 +276,18 @@ def rebind(staged: Path, corpus: Path, excluded: frozenset[str] = frozenset()) -
     meta = {**published["meta"], "display": display}
     manifest_path = staged / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if excluded:
-        dropped = sorted(row for row in before if row not in coordinates)
-        links = reshard(staged, [str(point[0]) for point in points], excluded)
-        display["excluded"] = {
-            "why": "changed by config/source_repairs.yml; no vector until the next embedding run",
-            "speeches": dropped,
-            "links_removed": links,
-        }
-        meta["speeches"] = len(points)
+    published_order = [str(point[0]) for point in published["points"]]
+    new_order = [str(point[0]) for point in points]
+    if excluded or new_order != published_order:
+        links = reshard(staged, new_order, excluded)
+        if excluded:
+            dropped = sorted(row for row in before if row not in coordinates)
+            display["excluded"] = {
+                "why": "changed by config/source_repairs.yml; no vector until the next embedding run",
+                "speeches": dropped,
+                "links_removed": links,
+            }
+            meta["speeches"] = len(points)
         for number in range(256):
             name = f"neighbours/{number}.json"
             manifest["files"][name] = artifacts.sha256(staged / name)

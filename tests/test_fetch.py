@@ -459,3 +459,27 @@ def test_a_retried_download_does_not_append_to_the_failed_attempt(
 
     assert destination.read_bytes() == b"abc"
     assert len(calls) == 2
+
+
+def test_a_corrupt_download_retries_and_never_overwrites_an_existing_file(
+    monkeypatch, tmp_path, fetch_module
+):
+    """MD5 is verified on the `.part` file before replacing the destination, so
+    a truncated 200 response retries and cannot clobber a valid local file."""
+    good = b"valid-corpus-bytes"
+    expected = hashlib.md5(good).hexdigest()
+    destination = tmp_path / "speeches.tsv"
+    destination.write_bytes(b"previous-good-file")
+
+    # First attempt truncated, second attempt intact -> succeeds on retry.
+    responses = [Stream(b"truncated"), Stream(good)]
+    monkeypatch.setattr(fetch_module.urllib.request, "urlopen", lambda req, timeout: responses.pop(0))
+    fetch_module.download(123, destination, len(good), expected=expected)
+    assert destination.read_bytes() == good
+
+    # Every attempt corrupt -> raises without overwriting the existing file or leaving `.part`.
+    monkeypatch.setattr(fetch_module.urllib.request, "urlopen", lambda req, timeout: Stream(b"<html>oops"))
+    with pytest.raises(OSError, match="MD5 mismatch"):
+        fetch_module.download(123, destination, len(good), expected=expected)
+    assert destination.read_bytes() == good
+    assert not destination.with_suffix(".tsv.part").exists()
