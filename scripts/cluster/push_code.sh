@@ -42,7 +42,8 @@ done
 # which copies the working tree, so it has to be named here like the rest.
 EXCLUDES=(
   .git .env data logs notes node_modules __pycache__
-  .venv .pytest_cache .ruff_cache web/.svelte-kit web/build .impeccable
+  .venv .pytest_cache .ruff_cache .mypy_cache .claude dist
+  web/.svelte-kit web/build web/coverage web/static/data .impeccable
 )
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=20 "$SSH_TARGET")
 

@@ -48,6 +48,14 @@ def test_the_deploy_publishes_only_after_the_checks_pass():
     assert "workflow_call" in checks.get("on", checks.get(True))
     assert workflow["jobs"]["checks"]["uses"] == "./.github/workflows/checks.yml"
     assert "checks" in workflow["jobs"]["deploy"]["needs"]
+    # Least privilege: only the deploy job needs Pages/OIDC write permissions,
+    # not the 45-minute build job.
+    assert workflow["permissions"] == {"contents": "read"}
+    assert workflow["jobs"]["deploy"]["permissions"] == {
+        "contents": "read",
+        "pages": "write",
+        "id-token": "write",
+    }
 
 
 def test_the_checks_prerender_over_exactly_what_the_deploy_saved():
@@ -132,13 +140,15 @@ def test_the_deploy_trigger_covers_everything_the_key_hashes():
     ).stdout.split()]
     assert not [path for path in keyed if not _triggers(path, paths)]
     for path in ["scripts/cluster/push_code.sh", "scripts/14_llm_annotate.py", "scripts/README.md",
-                 "scripts/probe_reasoning.py", "scripts/21_semantic_map.py"]:
+                 "scripts/probe_reasoning.py", "scripts/run_mac_annotate.py",
+                 "scripts/run_mistral_annotate.py", "scripts/21_semantic_map.py"]:
         assert not _triggers(path, paths), path
 
 
 @pytest.mark.parametrize("changed,expected", [
     ("annotations/lexicon/referents.csv", ["03_lexicon.py", "13_gold_sample.py", "15_usage.py"]),
     ("model_annotations/genocide/published_runs.txt", ["13_gold_sample.py", "15_usage.py", "17_frames.py"]),
+    ("model_annotations/genocide/prompt_examples.csv", ["13_gold_sample.py"]),
     ("model_annotations/genocide/prompts/v2.md", ["13_gold_sample.py", "15_usage.py"]),
     ("data/derived/series/quarterly.json", ["04_series.py"]),
     ("scripts/lib/usage.py", ["15_usage.py"]),

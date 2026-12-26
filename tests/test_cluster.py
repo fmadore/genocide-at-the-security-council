@@ -420,6 +420,12 @@ def test_the_dashboard_never_learns_the_projection_exists() -> None:
             assert name not in text, f"{path.name} reaches {name}"
 
 
+def test_push_code_excludes_local_web_payload_and_caches() -> None:
+    text = read(CLUSTER / "push_code.sh")
+    for pattern in ("web/static/data", ".mypy_cache", ".claude", "web/coverage", "dist"):
+        assert pattern in text, f"push_code.sh should exclude {pattern}"
+
+
 def test_the_projection_never_becomes_a_column_of_the_assignments_table() -> None:
     """Coordinates joined to a row_id are a map waiting to be drawn by someone
     who never read the note. The parquet carries labels and nothing else."""

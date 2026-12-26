@@ -43,7 +43,6 @@ def test_missing_cached_shard_rejected(tmp_path, monkeypatch):
 
 def test_offline_sdk_preflight(monkeypatch):
     pytest.importorskip("openai")
-    pytest.importorskip("httpx")
     monkeypatch.setenv("VLLM_MODEL_ID", "test/model")
     monkeypatch.setenv("VLLM_REASONING_EFFORT", "xhigh")
     monkeypatch.setenv("VLLM_REASONING_LOCATION", "chat_template_kwargs")
