@@ -85,3 +85,14 @@ test('who stays silent reads the order of speaking', async ({ page }) => {
 	await expect(row.locator('td').nth(0)).toHaveText('75.00%');
 	await expect(row.locator('td.num')).toContainText(['75.00%', '160', '120']);
 });
+
+test('clicking an unmapped speaker still opens its detail panel and links', async ({ page }) => {
+	await page.goto(`${base}/actors/`, { waitUntil: 'networkidle' });
+	const figure = figureTitled(page, 'Speakers by rate');
+	await figure.getByRole('button', { name: 'United Nations Secretariat' }).click();
+	const panel = page.locator('aside.picked');
+	await expect(panel).toBeVisible();
+	await expect(panel.getByRole('heading', { name: 'United Nations Secretariat' })).toBeVisible();
+	await expect(panel.getByRole('link', { name: /Read the occurrences/i })).toBeVisible();
+	await expect(panel.getByRole('link', { name: /Cases mentioned/i })).toBeVisible();
+});

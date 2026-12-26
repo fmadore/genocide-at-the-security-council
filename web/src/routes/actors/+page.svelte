@@ -146,6 +146,16 @@
 		drawn.find((p) => p.speakers.some((entry) => entry.speaker.country_org === selected)) ?? null
 	);
 
+	/* Every ranked speaker opens its detail card and concordance/usage links,
+	   even when it has no map position (UN Secretariat, Palestine, unmapped
+	   historical states). */
+	const picked = $derived.by(() => {
+		if (chosen) return chosen.speakers;
+		if (!selected) return null;
+		const row = result.rows.find((entry) => entry.speaker.country_org === selected);
+		return row ? [row] : null;
+	});
+
 	/* Speakers the map cannot show at all: the UN Secretariat is among the
 	   largest in the corpus and belongs on no globe. Stated rather than left for
 	   a reader to notice that a table row has no marker. */
@@ -626,18 +636,18 @@
 		{/if}
 	</Figure>
 
-	{#if chosen}
+	{#if picked}
 		<aside class="picked">
-			<h2>{shortCountry(selected ?? chosen.speakers[0]!.speaker.country_org)}</h2>
-			{#if chosen.speakers.length > 1}
+			<h2>{shortCountry(selected ?? picked[0]!.speaker.country_org)}</h2>
+			{#if picked.length > 1}
 				<p class="stacked">
-					This point carries {chosen.speakers.length} speakers, which share both a map position and a
-					country code. They stay separate rows, each measured against its own speeches:
-					{chosen.speakers.map((s) => s.speaker.country_org).join(', ')}.
+					This point carries {picked.length} speakers, which share both a map position and a country code.
+					They stay separate rows, each measured against its own speeches:
+					{picked.map((s) => s.speaker.country_org).join(', ')}.
 				</p>
 			{/if}
 			<dl>
-				{#each chosen.speakers as entry (entry.speaker.country_org)}
+				{#each picked as entry (entry.speaker.country_org)}
 					{const link = $derived(occurrences(artefact, measure, entry))}
 					<div>
 						<dt>{shortCountry(entry.speaker.country_org)}</dt>
