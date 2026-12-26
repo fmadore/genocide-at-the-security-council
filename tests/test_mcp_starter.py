@@ -223,6 +223,63 @@ def test_the_cache_never_mixes_two_releases(tmp_path: Path, monkeypatch) -> None
     assert read() == [2]
 
 
+def test_partial_runs_of_equal_size_do_not_claim_unconditional_agreement(tmp_path: Path) -> None:
+    mod = _load_client_module()
+    root = tmp_path / "data"
+    runs = [
+        {"run_id": "run-a", "label": "Model A", "path": "", "occurrences_annotated": 8573},
+        {"run_id": "run-b", "label": "Model B", "path": "runs/run-b/", "occurrences_annotated": 8573},
+    ]
+    _write_json(
+        root / "usage" / "usage.json",
+        {"model": {"occurrences_total": 8611}, "runs": runs},
+    )
+    _write_json(
+        root / "usage" / "occurrences.json",
+        {
+            "meta": {"run_id": "run-a"},
+            "occurrences": [
+                {
+                    "id": "SC03377-01-004#1",
+                    "occurrence_id": "deadbeef",
+                    "speaker_position": "asserts",
+                    "contested": [],
+                    "alts": {},
+                }
+            ],
+        },
+    )
+    client = mod.UnscDataClient(data_dir=root)
+    labels = client.get_model_labels("SC03377-01-004#1")
+    assert "unless its run did not reach this passage" in labels["other_models"][0]["reading"]
+
+
+def test_starter_docs_match_registered_server_tools() -> None:
+    import ast
+
+    tree = ast.parse((STARTER_DIR / "server.py").read_text(encoding="utf-8"))
+    tool_decs = [
+        (node.name, dec)
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef)
+        for dec in node.decorator_list
+        if isinstance(dec, ast.Call)
+        and isinstance(dec.func, ast.Attribute)
+        and dec.func.attr == "tool"
+    ]
+    tools = [name for name, _ in tool_decs]
+    assert len(tools) == 6
+    for name, dec in tool_decs:
+        assert any(kw.arg == "annotations" for kw in dec.keywords), (
+            f"MCP tool {name} should declare read-only ToolAnnotations"
+        )
+    readme = (STARTER_DIR / "README.md").read_text(encoding="utf-8")
+    skill = (STARTER_DIR / "SKILL.md").read_text(encoding="utf-8")
+    for name in tools:
+        assert f"`{name}`" in readme, f"README.md omits tool {name}"
+        assert f"`{name}`" in skill, f"SKILL.md omits tool {name}"
+
+
 def test_starter_skill_file_has_valid_frontmatter() -> None:
     text = (STARTER_DIR / "SKILL.md").read_text(encoding="utf-8")
     assert text.startswith("---\n")
