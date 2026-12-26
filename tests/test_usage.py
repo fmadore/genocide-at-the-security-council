@@ -1964,6 +1964,76 @@ def test_the_split_is_the_gold_block_over_the_rows_left() -> None:
         assert split[name] == block[name], name
 
 
+def test_without_prior_review_keeps_frames_weighted_when_candidates_are_passed() -> None:
+    annotations_df, model, design, reviewed = prior_review_fixture()
+    design = design.assign(pi_probability=0.5)
+    candidates = pd.DataFrame(
+        {"occurrence_id": design["occurrence_id"], "sampling_frame": "probability"}
+    )
+    split = gold_estimates.without_prior_review(
+        annotations_df,
+        model,
+        reviewed=reviewed,
+        runs=[("run", model)],
+        design=design,
+        candidates=candidates,
+    )
+    position = next(
+        row for row in split["model_scores"][0]["weighted_accuracy"] if row["field"] == "speaker_position"
+    )
+    assert position["state"] == "computed"
+    assert position["units"] == 32
+    assert position["estimate"] == 1.0
+    shares = {block["field"]: block for block in split["corrected_shares"]}
+    assert shares["speaker_position"]["state"] == "computed"
+    assert shares["speaker_position"]["units"] == 32
+
+
+def test_pending_adjudication_in_incomplete_frame_does_not_block_completed_frame() -> None:
+    ids = [f"o{i:02d}" for i in range(40)]
+    model = pd.DataFrame(
+        {
+            "occurrence_id": [*ids, "cov0", "cov1"],
+            "verdict": "true_positive",
+            "evidence_valid": True,
+            "speaker_position": "asserts",
+            "concrete_case": "yes",
+        }
+    )
+    records = [row for oid in ids for row in coded(oid)]
+    # One double-coded disagreement inside an incomplete coverage frame (cov1 uncoded).
+    cov_rows = coded("cov0")
+    cov_rows[1] = {**cov_rows[1], "speaker_position": "rejects"}
+    annotations_df = pd.DataFrame([*records, *cov_rows])
+    candidates = pd.DataFrame(
+        {
+            "occurrence_id": [*ids, "cov0", "cov1"],
+            "sampling_frame": [*["probability"] * 40, "coverage", "coverage"],
+        }
+    )
+    design = pd.DataFrame(
+        {
+            "occurrence_id": [*ids, "cov0", "cov1"],
+            "pi_probability": [*[0.5] * 40, 0.0, 0.0],
+            "pi_coverage": [*[0.0] * 40, 1.0, 1.0],
+            "pi_union": [*[0.5] * 40, 1.0, 1.0],
+        }
+    )
+    wa = {
+        row["field"]: row
+        for row in gold_estimates.weighted_accuracy(annotations_df, model, design, candidates)
+    }
+    assert wa["speaker_position"]["state"] == "computed"
+    assert wa["speaker_position"]["pending_adjudication"] == 0
+    assert wa["speaker_position"]["units"] == 40
+    cs = {
+        row["field"]: row
+        for row in gold_estimates.corrected_shares(annotations_df, model, design, candidates)
+    }
+    assert cs["speaker_position"]["state"] == "computed"
+    assert cs["speaker_position"]["pending_adjudication"] == 0
+
+
 def test_nothing_coded_leaves_the_split_empty() -> None:
     split = gold_estimates.without_prior_review(
         annotations(), rows(), reviewed={"occ-000"}

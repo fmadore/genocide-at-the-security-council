@@ -425,22 +425,29 @@ def _hajek(values: np.ndarray, probabilities: np.ndarray) -> tuple[float, float]
     return mean, math.sqrt(max(variance, 0.0))
 
 
-def pending_adjudication(annotations: pd.DataFrame, field: str) -> int:
+def pending_adjudication(
+    annotations: pd.DataFrame, field: str, *, scope: Collection[str] | None = None
+) -> int:
     """Occurrences both coders read, disagreeing on `field`, with no adjudication yet.
 
     :func:`reference_labels` leaves such a field out, which is right for the
     label but not for an estimate: the units the coders disagree on are the hard
     ones, so an estimate over the rest is an estimate over the easy subset. The
     weighted figures wait while any are pending (review of 19 November 2026).
+
+    When `scope` is given, only occurrences inside that set count, so an
+    unadjudicated disagreement in an incomplete purposive frame does not block
+    weighted estimates for an already-completed probability frame.
     """
     coded = nonempty(annotations)
     if coded.empty or field not in coded:
         return 0
+    allowed = None if scope is None else {str(identifier) for identifier in scope}
     pair = coder_pair(annotations)
     by_occurrence: dict[str, dict[str, str]] = {}
     for row in coded.to_dict(orient="records"):
         occurrence, coder = _text(row.get("occurrence_id")), _text(row.get("coder"))
-        if occurrence and coder:
+        if occurrence and coder and (allowed is None or occurrence in allowed):
             by_occurrence.setdefault(occurrence, {})[coder] = _text(row.get(field))
     return sum(
         1
@@ -597,11 +604,17 @@ def weighted_accuracy(
     below :data:`MINIMUM_GOLD` units, and while any disagreement on the field
     waits for adjudication (:func:`pending_adjudication`).
     """
+    inclusion = (
+        effective_inclusion(design, candidates, resolved_units(annotations))
+        if not design.empty
+        else pd.DataFrame(columns=["occurrence_id", "pi", "in_scope"])
+    )
+    in_scope = set(inclusion.loc[inclusion["in_scope"].astype(bool), "occurrence_id"])
     out = []
     for field in (*SINGLE_LABEL_FIELDS,):
         units = _gold_units(annotations, model, design, field, candidates)
         n = len(units)
-        pending = pending_adjudication(annotations, field)
+        pending = pending_adjudication(annotations, field, scope=in_scope)
         entry: dict[str, object] = {"field": field, "units": n, "pending_adjudication": pending}
         if n < MINIMUM_GOLD or pending:
             out.append({**entry, "state": "waiting", "estimate": None, "low": None, "high": None})
@@ -672,12 +685,18 @@ def corrected_shares(
     in_design = set(design["occurrence_id"].map(_text)) if not design.empty else set()
     population = in_design if eligible is None else in_design & eligible
     counted = model.loc[model["occurrence_id"].map(_text).isin(population)] if not model.empty else model
+    inclusion = (
+        effective_inclusion(design, candidates, resolved_units(annotations))
+        if not design.empty
+        else pd.DataFrame(columns=["occurrence_id", "pi", "in_scope"])
+    )
+    in_scope = set(inclusion.loc[inclusion["in_scope"].astype(bool), "occurrence_id"]) & population
     out = []
     for field in CORRECTED_FIELDS:
         units = _gold_units(annotations, model, design, field, candidates, population)
         labels = counted[field].map(_text) if field in counted else pd.Series(dtype=object)
         total = len(labels)
-        pending = pending_adjudication(annotations, field)
+        pending = pending_adjudication(annotations, field, scope=in_scope)
         categories = sorted(set(labels) | set(units["human"]))
         block: dict[str, object] = {
             "field": field,
@@ -824,14 +843,15 @@ def without_prior_review(
     identifiers = set(coded["occurrence_id"].map(_text)) if not coded.empty else set()
     flagged = {str(identifier) for identifier in reviewed}
     kept = without(annotations, flagged)
+    kept_candidates = None if candidates is None else without(candidates, flagged)
     return {
         "reviewed": len(flagged),
         "coded": len(identifiers),
         "flagged_coded": len(identifiers & flagged),
         "human_agreement": human_agreement(kept),
         "human_function": human_function_agreement(kept),
-        "model_scores": model_scores(kept, runs, design, candidates),
+        "model_scores": model_scores(kept, runs, design, kept_candidates),
         "corrected_shares": (
-            [] if design is None else corrected_shares(kept, model, design, candidates)
+            [] if design is None else corrected_shares(kept, model, design, kept_candidates)
         ),
     }
