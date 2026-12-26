@@ -571,7 +571,8 @@ export interface DiffusionRow {
 
 export function diffusionChronology(
 	plan: DiffusionPlan,
-	lines: readonly KwicLine[] = []
+	lines: readonly KwicLine[] = [],
+	run = ''
 ): DiffusionRow[] {
 	const byId = new Map(lines.map((line) => [line.id, line]));
 	const rows: DiffusionRow[] = plan.drawn.flatMap((series) =>
@@ -586,9 +587,9 @@ export function diffusionChronology(
 				speaker_position: point.speaker_position,
 				positionLabel: point.positionLabel,
 				ordinal: point.value,
-				reader: readerLink(point.id),
+				reader: readerLink(point.id, run),
 				spv: line?.spv ?? '',
-				concordance: line ? concordanceLink(line) : null
+				concordance: line ? concordanceLink(line, run) : null
 			};
 		})
 	);

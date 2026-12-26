@@ -14,7 +14,7 @@ import type { KwicLine, Usage, UsageAlternative, UsageOccurrence } from '../type
 import { positionLabel, referentNames } from './labels';
 import { concordanceLink, readerLink } from './links';
 import type { EvidenceLink, ReaderLink } from './links';
-import { modelNames } from './runs';
+import { modelNames, runParam } from './runs';
 
 /** One other model's reading of a field, in the words the page uses for it. */
 export interface OtherReading {
@@ -163,6 +163,7 @@ export function contestedList(
 
 	const referents = referentNames(data.referents);
 	const models = modelNames(data.runs);
+	const run = runParam(data);
 	const byId = new Map(lines.map((line) => [line.id, line]));
 	const rows: ContestedRow[] = [];
 	for (const occurrence of occurrences) {
@@ -179,8 +180,8 @@ export function contestedList(
 			date: line.date,
 			actor: line.country,
 			contested,
-			reader: readerLink(line.id),
-			concordance: concordanceLink(line)
+			reader: readerLink(line.id, run),
+			concordance: concordanceLink(line, run)
 		});
 	}
 	rows.sort(

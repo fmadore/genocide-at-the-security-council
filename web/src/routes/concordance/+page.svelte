@@ -226,9 +226,14 @@
 		write: () => withScope(concordanceParams(currentState()), scope),
 		step: (next) => {
 			const current = concordanceQuery(new URLSearchParams(location.search));
-			const step = historyStep(next, current, { first: !written, typing: settling });
+			const step = historyStep(next, current, {
+				first: !written,
+				typing: settling,
+				replace: replacing
+			});
 			written = true;
 			settling = false;
+			replacing = false;
 			return step;
 		},
 		restore: (search) => apply(readConcordanceState(new URLSearchParams(search)))
@@ -246,6 +251,8 @@
 	 * clear the search too, and those are steps a reader may want to undo.
 	 */
 	let settling = false;
+	/** Set when canonicalising or recovering a URL run id without trapping Back. */
+	let replacing = false;
 
 	$effect(() => {
 		const typed = query;
@@ -349,28 +356,53 @@
 		if (!url.ready || !referentsOffered || asked === run) return;
 		const wanted = (asked = run);
 		untrack(() => {
+			const knownDefault = Boolean(
+				wanted && labels.value?.runs.some((entry) => entry.run_id === wanted && entry.default)
+			);
+			const target = knownDefault ? '' : wanted;
 			void labels
 				.load(
 					async () => {
-						const [referents, one] = await Promise.all([
-							usageReferents(undefined, wanted),
-							usage(undefined, wanted)
-						]);
-						return {
-							placed: referentMap(referents.placements),
-							names: new Map(one.referents.map((r) => [r.id, r.label])),
-							runs: referents.runs,
-							/* What the payload says of the run, for the file a referent-filtered
-							   list is downloaded as. */
-							status: runStatus(one)
+						const fetchPair = async (id: string) => {
+							const [referents, one] = await Promise.all([
+								usageReferents(undefined, id),
+								usage(undefined, id)
+							]);
+							return {
+								placed: referentMap(referents.placements),
+								names: new Map(one.referents.map((r) => [r.id, r.label])),
+								runs: referents.runs,
+								/* What the payload says of the run, for the file a referent-filtered
+								   list is downloaded as. */
+								status: runStatus(one)
+							};
 						};
+						try {
+							return await fetchPair(target);
+						} catch (error) {
+							if (!target) throw error;
+							const fallback = await fetchPair('');
+							if (fallback.runs.some((entry) => entry.run_id === target && entry.default)) {
+								return fallback;
+							}
+							throw error;
+						}
 					},
 					// One model's placements must not filter under another's name.
 					{ clear: true }
 				)
 				.then((loaded) => {
-					if (loaded || !wanted || run !== wanted) return;
+					if (!wanted || run !== wanted) return;
+					if (loaded) {
+						if (loaded.runs.some((entry) => entry.run_id === wanted && entry.default)) {
+							asked = '';
+							replacing = true;
+							run = '';
+						}
+						return;
+					}
 					missingRun = wanted;
+					replacing = true;
 					run = '';
 				});
 		});

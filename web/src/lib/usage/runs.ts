@@ -42,6 +42,17 @@ export function listOf(names: readonly string[]): string {
 	return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
+/** The `?run=` parameter for an artefact's model, or `''` for the default run. */
+export const runParam = (data: {
+	runs: readonly UsageRun[];
+	model?: { run_id: string };
+}): string => {
+	const id = data.model?.run_id;
+	if (!id) return '';
+	const current = data.runs.find((entry) => entry.run_id === id);
+	return current && !current.default ? current.run_id : '';
+};
+
 /** One of a run's files, as the source line of a download names it. */
 export const runFile = (
 	data: { runs: readonly UsageRun[]; model: { run_id: string } },

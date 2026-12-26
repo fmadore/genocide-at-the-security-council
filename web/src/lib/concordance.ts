@@ -621,10 +621,10 @@ export type HistoryStep = 'none' | 'replace' | 'push';
 export function historyStep(
 	next: URLSearchParams,
 	current: URLSearchParams,
-	how: { first: boolean; typing: boolean }
+	how: { first: boolean; typing: boolean; replace?: boolean }
 ): HistoryStep {
 	if (next.toString() === current.toString()) return 'none';
-	if (how.first) return 'replace';
+	if (how.first || how.replace) return 'replace';
 	const onlyQuery = [...new Set([...next.keys(), ...current.keys()])].every(
 		(key) => key === 'q' || next.get(key) === current.get(key)
 	);

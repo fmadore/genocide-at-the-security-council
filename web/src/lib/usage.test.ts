@@ -1200,6 +1200,16 @@ describe('the quotations behind a cell', () => {
 		);
 		expect(both.map((row) => row.date)).toEqual(['2014-06-11', '2015-07-08']);
 	});
+
+	it('carries the non-default run id onto reader and concordance links', () => {
+		const birchData = corpus({
+			...three(),
+			model: { ...model, run_id: BIRCH.run_id, label: BIRCH.label }
+		});
+		const evidence = drillDown(birchData, [annotation('SC07000-01-001#1')], lines, 'Rwanda');
+		expect(evidence.rows[0]!.reader.query).toContain(`run=${BIRCH.run_id}`);
+		expect(evidence.rows[0]!.concordance.query).toContain(`run=${BIRCH.run_id}`);
+	});
 });
 
 describe('the milestones a diffusion curve counts', () => {
@@ -1472,6 +1482,11 @@ describe('the chronology the curve summarises', () => {
 		// the concordance one: the chronology is not a list of quotations.
 		expect(joined.at(-1)?.concordance).toBeNull();
 		expect(joined).toHaveLength(5);
+
+		// A non-default model carries its run id onto both reader and concordance links.
+		const birchJoined = diffusionChronology(plan(), [record('SC03368-01-005#1')], BIRCH.run_id);
+		expect(birchJoined[0]!.reader.query).toContain(`run=${BIRCH.run_id}`);
+		expect(birchJoined[0]!.concordance?.query).toContain(`run=${BIRCH.run_id}`);
 	});
 });
 
@@ -1665,6 +1680,17 @@ describe('the contested passages', () => {
 		});
 		expect(listing.rows[0]!.reader.meeting).toBe('SC07481-01');
 		expect(listing.rows[0]!.concordance.query).toBe('term=genocide&country=France&spv=S%2FPV.7481');
+	});
+
+	it('carries the non-default run id onto reader and concordance links', () => {
+		const birchData = corpus({
+			...three(),
+			model: { ...model, run_id: BIRCH.run_id, label: BIRCH.label },
+			contested: { compared: 4, any: 2, fields: {} }
+		});
+		const listing = contestedList(birchData, [one], files);
+		expect(listing.rows[0]!.reader.query).toContain(`run=${BIRCH.run_id}`);
+		expect(listing.rows[0]!.concordance.query).toContain(`run=${BIRCH.run_id}`);
 	});
 
 	it('drops a contested occurrence it cannot quote, and counts what it dropped', () => {

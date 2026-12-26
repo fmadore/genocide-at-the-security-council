@@ -103,8 +103,14 @@
 		const referents =
 			state.referent && term === USAGE_TERM
 				? usageReferents(undefined, state.run)
-						.then((file) => referentMap(file.placements))
-						.catch(() => null)
+						.catch(async () => {
+							if (!state.run) return null;
+							const fallback = await usageReferents().catch(() => null);
+							return fallback?.runs.some((entry) => entry.run_id === state.run && entry.default)
+								? fallback
+								: null;
+						})
+						.then((file) => (file ? referentMap(file.placements) : null))
 				: Promise.resolve(null);
 		Promise.all([kwic(term), referents])
 			.then(([file, placements]) => {

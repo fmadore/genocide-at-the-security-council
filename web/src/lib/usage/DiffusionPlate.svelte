@@ -18,7 +18,8 @@
 		diffusionChronology,
 		diffusionExportRows,
 		diffusionPlan,
-		runFile
+		runFile,
+		runParam
 	} from '#lib/usage.js';
 	import type { DiffusionPoint, DiffusionSeries, UsageState } from '#lib/usage.js';
 
@@ -34,7 +35,7 @@
 	let { data, status, state: view, lines, onreferent }: Props = $props();
 
 	const diffusion = $derived(diffusionPlan(data, view));
-	const chronology = $derived(diffusionChronology(diffusion, lines));
+	const chronology = $derived(diffusionChronology(diffusion, lines, runParam(data)));
 
 	const stepLabel = (point: DiffusionPoint, series: DiffusionSeries) =>
 		`${shortCountry(point.actor)}, ${isoDate(point.date)}: ${series.label.toLowerCase()}. ` +
