@@ -141,20 +141,9 @@ WIDTHS = [5, 8, 15]
 SLICE_WIDTH = 8
 MIN_PROFILE_SPEECHES = 20
 
-#: Periods for the sliced views. Round decades, so the boundaries are not
-#: chosen to flatter a result — 04's change points are the empirical dating,
-#: and these are deliberately not them.
-PERIODS: list[tuple[str, int, int]] = [
-    ("1946-1949", 1946, 1949),
-    ("1950-1959", 1950, 1959),
-    ("1960-1969", 1960, 1969),
-    ("1970-1979", 1970, 1979),
-    ("1980-1989", 1980, 1989),
-    ("1990-1999", 1990, 1999),
-    ("2000-2009", 2000, 2009),
-    ("2010-2019", 2010, 2019),
-    ("2020-2026", 2020, 2026),
-]
+#: Periods for the sliced views — defined once in `lib.lexical.PERIODS` and
+#: shared with `lib.topics` so both chapters cover the same 1946-2026 decades.
+PERIODS = lexical.PERIODS
 
 COLUMNS = [
     "row_id",

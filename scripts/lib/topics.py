@@ -67,6 +67,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .lexical import PERIODS as PERIODS
 from .lexical import words as word_tokens
 
 # Every name imported with a redundant `as` is a re-export, kept importable from
@@ -96,15 +97,8 @@ from .projection import projection_agreement as projection_agreement
 from .projection import projection_diagnostic as projection_diagnostic
 from .projection import trustworthiness as trustworthiness
 
-#: Same boundaries as the sliced tables in 05_lexical.py — round decades, chosen
-#: before any result was seen. Change both together or the two chapters of the
-#: analysis stop describing the same periods.
-PERIODS: list[tuple[str, int, int]] = [
-    ("1992-1999", 1992, 1999),
-    ("2000-2009", 2000, 2009),
-    ("2010-2019", 2010, 2019),
-    ("2020-2023", 2020, 2023),
-]
+#: Period boundaries are imported from `lib.lexical.PERIODS` so 05_lexical.py
+#: and 07_topics.py always cover the same 1946-2026 decades.
 
 #: Documents shorter than this are procedural ("The meeting rose at 1 p.m.").
 #: A quarter of the corpus is under 50 words; letting that in produces a large,
@@ -161,6 +155,11 @@ def frozen_sample(frame: pd.DataFrame, size: int, seed: int, min_tokens: int = M
         raise ValueError(f"no speech has {min_tokens} tokens or more")
 
     periods = assign_period(eligible["year"])
+    if (outside := periods == "outside").any():
+        bad_years = sorted({int(y) for y in eligible.loc[outside, "year"].dropna()})
+        raise ValueError(
+            f"eligible speeches fall outside declared PERIODS: {bad_years[:8]}"
+        )
     take = min(size, len(eligible))
     rng = np.random.default_rng(seed)
 

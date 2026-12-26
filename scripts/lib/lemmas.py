@@ -172,10 +172,11 @@ def align(source: str, spans: list[tuple[int, int, str]]) -> Result:
     Hyphenated compounds therefore keep their surface form and do not collapse;
     `mapping.csv` shows what did.
     """
-    # `tokenise` lowercases first. Where lowercasing changes length — a handful
-    # of characters in Unicode do — every offset after it would be wrong, so the
-    # speech is refused rather than aligned approximately.
-    if len(source.lower()) != len(source):
+    # `tokenise` folds case with `lexical.fold` first. Where folding changes
+    # length, every offset after it would be wrong, so the speech is refused
+    # rather than aligned approximately. Turkish dotted capital I (U+0130)
+    # folds to single-character `i` and stays aligned.
+    if len(lexical.fold(source)) != len(source):
         surface = lexical.tokenise(source)
         return Result(list(surface.words), aligned=False)
 
