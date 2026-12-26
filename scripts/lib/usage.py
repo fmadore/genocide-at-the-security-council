@@ -283,8 +283,11 @@ def model_block(
     if runtime is not None:
         if not isinstance(runtime, dict):
             raise ValueError("Run manifest runtime must be an object.")
-        if not hosted(manifest) and not str(runtime.get("model_revision", "")).strip():
-            raise ValueError("Self-hosted run manifest has no model_revision.")
+        if not hosted(manifest) and not (
+            str(runtime.get("model_revision", "")).strip()
+            or str(runtime.get("model_digest", "")).strip()
+        ):
+            raise ValueError("Self-hosted run manifest has no model_revision or model_digest.")
     block = {
         "id": str(manifest.get("model", "")),
         "label": model_runs.model_label(str(manifest.get("model", ""))),

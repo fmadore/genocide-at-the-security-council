@@ -1269,6 +1269,30 @@ def test_a_self_hosted_model_block_publishes_and_requires_the_weights_revision()
         )
 
 
+def test_an_ollama_self_hosted_run_is_accepted_with_model_digest() -> None:
+    runtime = {
+        "route": "ollama-responses",
+        "served_model": "qwen4:35b",
+        "model_digest": "a" * 64,
+        "ollama_version": "0.14.0",
+        "runner": "llama.cpp",
+        "quantization": "Q4_K_M",
+    }
+    manifest = {"model": "qwen4:35b", "runtime": runtime}
+    block = usage.model_block(manifest, "mac-run", "f" * 64, rows({}), 1)
+    assert block["hosted"] is False
+    assert block["runtime"] == runtime
+
+    with pytest.raises(ValueError, match="model_revision"):
+        usage.model_block(
+            {**manifest, "runtime": {**runtime, "model_digest": ""}},
+            "mac-run",
+            "f" * 64,
+            rows({}),
+            1,
+        )
+
+
 def test_a_hosted_model_is_published_as_one_nobody_can_pin() -> None:
     """The provider keeps the weights, so there is no revision to require."""
     runtime = {"route": "mistral-chat-completions", "served_model": "mistral-5-0-flash"}
