@@ -153,8 +153,8 @@ def test_ctfidf_of_an_all_unassigned_run_is_empty() -> None:
 # --- The frozen sample -----------------------------------------------------
 
 
-def frame(n: int = 400) -> pd.DataFrame:
-    years = np.tile(np.arange(1992, 2024), n // 32 + 1)[:n]
+def frame(n: int = 405) -> pd.DataFrame:
+    years = np.tile(np.arange(1946, 2027), n // 81 + 1)[:n]
     return make_speeches(
         {
             "row_id": [f"r{i:04d}" for i in range(n)],
@@ -314,7 +314,16 @@ def test_periods_do_not_overlap_or_leave_gaps() -> None:
 
 
 def test_a_year_outside_the_ranges_is_labelled_not_dropped() -> None:
-    assert topics.assign_period(pd.Series([1980])).iloc[0] == "outside"
+    assert topics.assign_period(pd.Series([1940])).iloc[0] == "outside"
+
+
+def test_frozen_sample_covers_full_1946_to_2026_corpus_and_refuses_outside_years() -> None:
+    sample = topics.frozen_sample(frame(), 200, seed=7)
+    assert int(sample["year"].min()) < 1950
+    assert int(sample["year"].max()) >= 2024
+    outside = make_speeches({"row_id": ["r0", "r1"], "year": [1940, 2005], "tokens": [200, 200]})
+    with pytest.raises(ValueError, match="outside declared PERIODS"):
+        topics.frozen_sample(outside, 2, seed=7)
 
 
 def test_resample_is_deterministic_and_smaller() -> None:

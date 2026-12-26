@@ -41,8 +41,16 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		validated: true,
 		produced_by: '04_series.py',
 		description:
-			'Annual counts, speech shares, Wilson and meeting-resampled 95% intervals, and rates per 100,000 words for all 28 lexicon terms (1946–2026).',
-		key_fields: ['periods', 'corpus', 'record', 'sufficient', 'minimum_speeches', 'terms'],
+			'Annual counts, speech shares (all turns and substantive turns), Wilson and meeting-resampled 95% intervals, and rates per 100,000 words for all 28 lexicon terms (1946–2026).',
+		key_fields: [
+			'periods',
+			'corpus',
+			'record',
+			'sufficient',
+			'minimum_speeches',
+			'terms',
+			'substantive'
+		],
 		caveat:
 			'Rates are null for periods below 125 speeches (only 1959). Counts are minimums in the English UN record.'
 	},
@@ -79,8 +87,8 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		validated: true,
 		produced_by: '04_series.py',
 		description:
-			'Annual breakdowns by speaker group (P5, E10, Non-member state, UN, Non-state) and region.',
-		key_fields: ['groups', 'regions', 'minimum_speeches']
+			'Annual breakdowns by speaker group (P5, E10, Non-member state, UN, Non-state), participant type, and agenda.',
+		key_fields: ['freq', 'measures', 'minimum_speeches']
 	},
 	{
 		id: 'series_change_points',
@@ -92,7 +100,19 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		produced_by: '04_series.py',
 		description:
 			'Permutation-tested rate splits (binomial speech share and Poisson word rate) with meeting-block null.',
-		key_fields: ['inference', 'parameters', 'terms']
+		key_fields: ['inference', 'parameters', 'series']
+	},
+	{
+		id: 'series_decomposition',
+		path: 'data/series/decomposition.json',
+		url: dataUrl('series/decomposition.json'),
+		format: 'json',
+		epistemic_layer: 'computed_from_record',
+		validated: true,
+		produced_by: '04_series.py',
+		description:
+			'Decade-to-decade Kitagawa decomposition splitting genocide-rate changes into agenda/speaker composition and within-group usage.',
+		key_fields: ['term', 'method', 'unit', 'periods', 'populations', 'splits']
 	},
 	{
 		id: 'series_events',
@@ -255,7 +275,18 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		validated: true,
 		produced_by: '05_lexical.py',
 		description: 'Collocates around lexicon terms ranked by logDice and G² with dispersion (DP).',
-		key_fields: ['terms']
+		key_fields: ['nodes', 'widths']
+	},
+	{
+		id: 'lexical_collocates_sliced',
+		path: 'data/lexical/collocates_sliced.json',
+		url: dataUrl('lexical/collocates_sliced.json'),
+		format: 'json',
+		epistemic_layer: 'computed_from_record',
+		validated: true,
+		produced_by: '05_lexical.py',
+		description: 'Collocates around genocide sliced by decade, speaker group, and top delegations.',
+		key_fields: ['term', 'width', 'minimum_speeches', 'by_period', 'by_speaker_group', 'by_country']
 	},
 	{
 		id: 'lexical_keyness',
@@ -267,7 +298,13 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		produced_by: '05_lexical.py',
 		description:
 			'Matched and whole-corpus keyness vocabulary comparing genocide speeches with non-genocide controls.',
-		key_fields: ['matched_on', 'target_speeches', 'control_speeches', 'words']
+		key_fields: [
+			'matched_on',
+			'target_speeches',
+			'control_speeches',
+			'keywords',
+			'keywords_unmatched'
+		]
 	},
 	{
 		id: 'lexical_network',
@@ -278,7 +315,7 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		validated: true,
 		produced_by: '05_lexical.py',
 		description: 'Speech-level co-occurrence network (nPMI) across the 28 lexicon terms.',
-		key_fields: ['nodes', 'edges']
+		key_fields: ['terms', 'edges', 'by_period']
 	},
 	{
 		id: 'frames',
@@ -289,7 +326,7 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		validated: true,
 		produced_by: '17_frames.py',
 		description: 'Rule-based grammatical constructions surrounding genocide matches.',
-		key_fields: ['frames']
+		key_fields: ['codebook', 'totals', 'morphology', 'by_year', 'slices', 'occurrences']
 	},
 	{
 		id: 'usage_summary',
@@ -400,7 +437,7 @@ export const DATA_CATALOG = {
 	},
 	corpus: {
 		title: 'The UNSC Meetings and Speeches',
-		authors: 'Takuto Sakamoto & Takahisa Matsuoka',
+		authors: 'Takuto Sakamoto & Tomoyuki Matsuoka',
 		version: '6.0',
 		doi: '10.7910/DVN/CKPTRB',
 		licence: 'CC0-1.0',

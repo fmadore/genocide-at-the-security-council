@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	interpretedFrom,
+	isoDate,
 	measureLabel,
 	meetingBase,
 	meetingLabel,
@@ -35,6 +36,20 @@ describe('meeting symbols', () => {
 		expect(meetingBase('S/PV.2977(PartII)(closed-resumption1)')).toBe('S/PV.2977');
 		expect(meetingBase('S/PV.618(communiqué)')).toBe('S/PV.618');
 		expect(meetingBase('S/PV.7155')).toBe('S/PV.7155');
+	});
+});
+
+describe('ISO calendar dates', () => {
+	it('formats date-only strings in UTC so negative offsets never shift them back a day', () => {
+		const spy = vi.spyOn(Date.prototype, 'toLocaleDateString');
+		try {
+			expect(isoDate('1994-04-06')).toBe('6 April 1994');
+			expect(spy).toHaveBeenCalledWith('en-GB', expect.objectContaining({ timeZone: 'UTC' }));
+			expect(isoDate('2026-06-23')).toBe('23 June 2026');
+			expect(isoDate('not-a-date')).toBe('not-a-date');
+		} finally {
+			spy.mockRestore();
+		}
 	});
 });
 

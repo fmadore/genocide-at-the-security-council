@@ -228,7 +228,7 @@ the composition of permanent, elected and non-member participation over time.
 Step 20 publishes annual speaker tables (S2) reconciled to corpus speeches, words
 and term occurrences. Rates are withheld below 125 speeches; missing years have
 zero counts and withheld rates; historical affiliations stay distinct; Wilson
-bounds are labelled as speech-level and not meeting-clustered.
+bounds are meeting-clustered (`lib.series.clustered_wilson`, RV93).
 
 ## 4. Optional topics and embeddings
 

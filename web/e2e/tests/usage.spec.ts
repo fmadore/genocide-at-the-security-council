@@ -858,3 +858,46 @@ test('row labels sort the referents by that delegation’s counts and retain the
 	});
 	expect((await heads())[0]).toBe('Bosnia and Srebrenica');
 });
+
+test('a non-default usage deep link fetches only that run’s occurrences and keeps ?run= on evidence links', async ({
+	page
+}) => {
+	const requested: string[] = [];
+	page.on('request', (req) => {
+		if (req.url().includes('/usage/')) requested.push(req.url());
+	});
+	await page.goto(`${base}/usage/?run=2026-09-06-birch-v1&actor=Rwanda&referent=rwanda_1994`, {
+		waitUntil: 'networkidle'
+	});
+	const evidence = evidenceOf(page);
+	await expect(evidence.locator('ol.quotations li').first()).toBeVisible();
+	expect(requested.some((url) => url.endsWith('/usage/occurrences.json'))).toBe(false);
+	expect(
+		requested.some((url) => url.endsWith('/usage/runs/2026-09-06-birch-v1/occurrences.json'))
+	).toBe(true);
+	await expect(
+		evidence.getByRole('link', { name: /Read the whole speech/i }).first()
+	).toHaveAttribute('href', /run=2026-09-06-birch-v1/);
+	await expect(evidence.getByRole('link', { name: /See in concordance/i }).first()).toHaveAttribute(
+		'href',
+		/run=2026-09-06-birch-v1/
+	);
+});
+
+test('concordance accepts the default run id cleanly and recovers an unknown run without trapping Back', async ({
+	page
+}) => {
+	await page.goto(`${base}/concordance/?referent=rwanda_1994&run=2026-09-01-alder-v1`, {
+		waitUntil: 'networkidle'
+	});
+	await expect(page.locator('text=not published')).toHaveCount(0);
+	await expect(page).not.toHaveURL(/run=2026-09-01-alder-v1/);
+
+	// Navigate from Overview to an invalid ?run= on Concordance, then press Back:
+	// recovery must replaceState rather than pushState, so Back returns to Overview.
+	await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+	await page.goto(`${base}/concordance/?run=does-not-exist`, { waitUntil: 'networkidle' });
+	await expect(page).not.toHaveURL(/run=does-not-exist/);
+	await page.goBack({ waitUntil: 'networkidle' });
+	await expect(page).not.toHaveURL(/\/concordance/);
+});

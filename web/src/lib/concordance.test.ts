@@ -615,6 +615,16 @@ describe('what a change does to the history', () => {
 		).toBe('replace');
 	});
 
+	it('replaces when explicitly asked (e.g. recovering an invalid or default run id without trapping Back)', () => {
+		expect(
+			historyStep(at('referent=rwanda'), at('referent=rwanda&run=missing'), {
+				first: false,
+				typing: false,
+				replace: true
+			})
+		).toBe('replace');
+	});
+
 	it('reads a reader URL back to the concordance it was opened from', () => {
 		const reader = at(
 			'term=genocide&q=warned&from=2014&to=2014&scope=debate&speech=SC07000-01-001&occurrence=SC07000-01-001%231'

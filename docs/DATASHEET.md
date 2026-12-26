@@ -307,7 +307,7 @@ by step 20 (`scripts/lib/actors.py`).
 | `tokens` | The source's own word count for those speeches (it differs slightly from `words`). |
 | `meetings` | Meetings in which the affiliation spoke. |
 | `speeches`, `occurrences` | Speeches containing the term, and its occurrences. |
-| `speech_rate`, `speech_rate_low`, `speech_rate_high` | Share of the affiliation's speeches containing the term, with Wilson 95% bounds (speech-level, not meeting-clustered). |
+| `speech_rate`, `speech_rate_low`, `speech_rate_high` | Share of the affiliation's speeches containing the term, with meeting-clustered Wilson 95% bounds. |
 | `token_rate` | Occurrences per 100,000 words. |
 | `sufficient` | Whether `held` reaches the minimum of 125 speeches; rates are empty when it does not. |
 | `withheld_reason` | Why a rate is empty: `no speeches` or `below minimum`; empty when the rate is published. |

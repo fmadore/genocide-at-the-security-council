@@ -237,3 +237,48 @@ def test_a_pin_this_code_cannot_read_is_refused_by_every_reader(tmp_path, change
         semantic_release.load_pin(path)
     with pytest.raises(ValueError, match="unsupported"):
         semantic_release.check_against_pin(tmp_path, tmp_path / "corpus.parquet", path)
+
+
+def test_rebind_reshards_neighbours_when_parquet_row_order_changes_without_exclusions(tmp_path):
+    """`rebind` must keep `neighbours/{position % 256}.json` aligned with
+    `map.json` even when `excluded` is empty."""
+    staged = tmp_path / "staged"
+    (staged / "neighbours").mkdir(parents=True)
+    order = [f"S{i}" for i in range(300)]
+    pts = [[rid, float(i), 0.0, 2000, 0, 0, False] for i, rid in enumerate(order)]
+    (staged / "map.json").write_text(
+        json.dumps({"meta": {"speeches": 300}, "countries": ["A"], "agendas": ["X"], "points": pts}),
+        encoding="utf-8",
+    )
+    shards: list[dict[str, list]] = [{} for _ in range(256)]
+    for pos, rid in enumerate(order):
+        shards[pos % 256][rid] = [[order[(pos + 1) % 300], 0.9]]
+    files = {"map.json": artifacts.sha256(staged / "map.json")}
+    for number, shard in enumerate(shards):
+        name = f"neighbours/{number}.json"
+        (staged / name).write_text(json.dumps(shard), encoding="utf-8")
+        files[name] = artifacts.sha256(staged / name)
+    (staged / "manifest.json").write_text(json.dumps({"files": files}), encoding="utf-8")
+
+    corpus = tmp_path / "reversed.parquet"
+    make_speeches(
+        {
+            "row_id": list(reversed(order)),
+            "year": [2000] * 300,
+            "country_org": ["A"] * 300,
+            "agenda_item_manual": ["X"] * 300,
+            "has_genocide": [False] * 300,
+        },
+        complete=False,
+    ).to_parquet(corpus, index=False)
+
+    semantic_release.rebind(staged, corpus, excluded=frozenset())
+
+    rebound = json.loads((staged / "map.json").read_text(encoding="utf-8"))
+    manifest = json.loads((staged / "manifest.json").read_text(encoding="utf-8"))
+    for pos, point in enumerate(rebound["points"]):
+        shard = json.loads((staged / "neighbours" / f"{pos % 256}.json").read_text(encoding="utf-8"))
+        assert point[0] in shard
+    for number in range(256):
+        name = f"neighbours/{number}.json"
+        assert manifest["files"][name] == artifacts.sha256(staged / name)

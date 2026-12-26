@@ -168,7 +168,12 @@ export function isoDate(value: string): string {
 	const date = new Date(value);
 	return Number.isNaN(date.valueOf())
 		? value
-		: date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+		: date.toLocaleDateString('en-GB', {
+				day: 'numeric',
+				month: 'long',
+				year: 'numeric',
+				timeZone: 'UTC'
+			});
 }
 
 /**

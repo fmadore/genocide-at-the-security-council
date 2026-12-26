@@ -277,7 +277,12 @@ class UnscDataClient:
         other models' readings come with it either way.
         """
         needle = identifier.strip()
-        runs = self.list_models()
+        summary = self.read_json("data/usage/usage.json")
+        runs: list[dict[str, Any]] = summary["runs"]
+        total_occurrences = int(
+            summary.get("model", {}).get("occurrences_total")
+            or max((int(run.get("occurrences_annotated") or 0) for run in runs), default=0)
+        )
         shown = next((run for run in runs if run_id in (None, run["run_id"])), None)
         if shown is None:
             known = ", ".join(run["run_id"] for run in runs)
@@ -307,7 +312,7 @@ class UnscDataClient:
                             or (
                                 "the same on every compared field, unless its run "
                                 "did not reach this passage"
-                                if run["occurrences_annotated"] < shown["occurrences_annotated"]
+                                if int(run.get("occurrences_annotated") or 0) < total_occurrences
                                 else "the same on every compared field"
                             ),
                         }

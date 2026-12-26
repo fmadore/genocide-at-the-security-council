@@ -345,14 +345,18 @@ def enumerated_frame(
 
 
 def earlier_run(run: Run) -> tuple[str, list[dict[str, object]]] | None:
-    """The other committed run of the same model and prompt that shares most with this one.
+    """The other committed run of the same model and prompt with most passages asked again.
 
     Discovered rather than named: a run of the same instrument answering the same
-    questionnaire is a retest, whatever it is called. Resolved onto the current
+    questionnaire is a retest, whatever it is called. Carry-over mappings are
+    applied before comparison so v5.0 runs align to v6.0 identities, and
+    candidates are ranked by genuinely re-asked passages (breaking ties by total
+    overlap) so a smaller dedicated retest run is never shadowed by an older
+    predecessor whose rows were mostly carried over. Resolved onto the current
     vocabulary like everything else, or every label of an older schema would
     count as a disagreement.
     """
-    best: tuple[int, str, list[dict[str, object]]] | None = None
+    best: tuple[int, int, str, list[dict[str, object]]] | None = None
     for candidate in sorted(RUNS.glob("*/manifest.json")):
         sibling = json.loads(candidate.read_text(encoding="utf-8"))
         same = all(
@@ -361,14 +365,19 @@ def earlier_run(run: Run) -> tuple[str, list[dict[str, object]]] | None:
         )
         if not same or str(sibling.get("run_id")) == run.run_id:
             continue
-        rows = [
-            llm.resolve_row(row)
-            for row in model_runs.read_rows(candidate.parent / "annotations.jsonl")
-        ]
+        carried_rows = model_runs.carried(
+            model_runs.read_rows(candidate.parent / "annotations.jsonl"),
+            run_id=candidate.parent.name,
+        )
+        rows = [llm.resolve_row(row) for row in carried_rows]
         shared = len(usage_comparison.overlap(run.raw, rows))
-        if shared and (best is None or shared > best[0]):
-            best = (shared, str(sibling.get("run_id", "")), rows)
-    return None if best is None else best[1:]
+        if not shared:
+            continue
+        fresh, _ = usage_comparison.asked_again(run.raw, rows)
+        rank = (len(fresh), shared)
+        if best is None or rank > best[:2]:
+            best = (len(fresh), shared, str(sibling.get("run_id", "")), rows)
+    return None if best is None else best[2:]
 
 
 def retest_block(runs: Sequence[Run]) -> list[dict[str, object]]:

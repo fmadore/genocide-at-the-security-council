@@ -23,9 +23,9 @@ export interface ReaderLink extends EvidenceLink {
  * highlighted — and two copies of it would be two answers to "what does this
  * link open".
  */
-export const readerLink = (lineId: string): ReaderLink => ({
+export const readerLink = (lineId: string, run = ''): ReaderLink => ({
 	meeting: meetingOf(lineId),
-	query: readerQuery({ ...CONCORDANCE_DEFAULTS, term: USAGE_TERM }, lineId)
+	query: readerQuery({ ...CONCORDANCE_DEFAULTS, term: USAGE_TERM, run }, lineId)
 });
 
 /**
@@ -36,10 +36,12 @@ export const readerLink = (lineId: string): ReaderLink => ({
  * halves are read off the concordance line rather than off the annotation, so
  * nothing here re-derives who said what or in which meeting.
  */
-export const concordanceLink = (line: KwicLine): EvidenceLink => ({
-	query: new URLSearchParams({
+export const concordanceLink = (line: KwicLine, run = ''): EvidenceLink => {
+	const params = new URLSearchParams({
 		term: USAGE_TERM,
 		country: line.country,
 		spv: line.spv
-	}).toString()
-});
+	});
+	if (run) params.set('run', run);
+	return { query: params.toString() };
+};

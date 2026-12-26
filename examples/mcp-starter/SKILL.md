@@ -16,7 +16,7 @@ Use this workflow whenever querying the `genocide-at-the-security-council` MCP s
 
 - Remind the user when quoting rates or totals that the corpus is Sakamoto & Matsuoka v6.0 (`doi:10.7910/DVN/CKPTRB`, 1946–2026): the **English UN verbatim record**, including UN translations of speeches delivered in French, Russian, Chinese, Arabic, or Spanish.
 - Note that informal consultations leave no verbatim record, 717 of 10,636 meeting records hold no speeches, and scanning damage makes every count a **minimum**.
-- Respect withheld rates: periods with fewer than 125 speeches (such as 1959) carry `null` rates, not zeros.
+- Respect withheld rates in `get_annual_series`: periods with fewer than 125 speeches (such as 1959) carry `null` rates, not zeros.
 
 ## 3. Trace textual claims to full speeches
 
@@ -25,7 +25,8 @@ Use this workflow whenever querying the `genocide-at-the-security-council` MCP s
 
 ## 4. Handle experimental LLM labels with strict discipline
 
-- Treat output from `get_model_labels` (`usage/occurrences.json`) strictly as an **unvalidated exploratory preview** until human gold coding is completed.
+- Call `list_models` to see every published model run (`run_id`, model label, coverage) and pass `run_id` to `get_model_labels` when inspecting a non-default model.
+- Treat output from `get_model_labels` (`usage/occurrences.json` or `usage/runs/{run_id}/occurrences.json`) strictly as an **unvalidated exploratory preview** until human gold coding is completed.
 - Exclude rows with `evidence_valid: false` from any summary.
 - Name the model whose labels you report, and give the other published models' readings of any `contested` field (`other_models`). None of them is the reference; agreement between models measures stability, not accuracy.
 - Never infer legal determinations of genocide or timeless national positions from delegation labels or vocabulary counts.

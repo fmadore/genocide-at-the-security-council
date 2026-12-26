@@ -7,7 +7,7 @@ import type { ContestedField } from './contested';
 import { caseLabel, positionLabel, referentNames } from './labels';
 import { concordanceLink, readerLink } from './links';
 import type { EvidenceLink, ReaderLink } from './links';
-import { modelNames } from './runs';
+import { modelNames, runParam } from './runs';
 
 const flatten = (value: string) => value.replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -116,7 +116,7 @@ export interface Evidence {
  * out, so a cell of 246 opened 247 passages (review of 21 December 2026, D4).
  */
 export function drillDown(
-	data: Pick<Usage, 'runs' | 'referents'>,
+	data: Pick<Usage, 'runs' | 'referents'> & Partial<Pick<Usage, 'model'>>,
 	occurrences: readonly UsageOccurrence[],
 	lines: readonly KwicLine[],
 	actor = '',
@@ -126,6 +126,7 @@ export function drillDown(
 	const byId = new Map(lines.map((line) => [line.id, line]));
 	const names = referentNames(data.referents);
 	const models = modelNames(data.runs);
+	const run = runParam(data);
 	const rows: EvidenceRow[] = [];
 	let uncounted = 0;
 
@@ -156,8 +157,8 @@ export function drillDown(
 			evidenceQuote: quote,
 			quoteDiffers: Boolean(quote.trim()) && flatten(quote) !== flatten(line.sent),
 			contested: contestedFields(occurrence, names, models),
-			reader: readerLink(line.id),
-			concordance: concordanceLink(line)
+			reader: readerLink(line.id, run),
+			concordance: concordanceLink(line, run)
 		});
 	}
 	// Date first, identifier last: ties are the normal case, and a list that

@@ -97,6 +97,22 @@ TOKENIZER = (
 )
 
 
+#: Shared decade slices across the 1946-2026 corpus, used by both 05_lexical.py
+#: and lib/topics.py so lexical slices and topic samples always cover the same
+#: periods. Round decades, chosen before any result was seen.
+PERIODS: list[tuple[str, int, int]] = [
+    ("1946-1949", 1946, 1949),
+    ("1950-1959", 1950, 1959),
+    ("1960-1969", 1960, 1969),
+    ("1970-1979", 1970, 1979),
+    ("1980-1989", 1980, 1989),
+    ("1990-1999", 1990, 1999),
+    ("2000-2009", 2000, 2009),
+    ("2010-2019", 2010, 2019),
+    ("2020-2026", 2020, 2026),
+]
+
+
 def fold(source: str) -> str:
     """Lower-case, with one apostrophe. Length-preserving, so offsets hold."""
     return source.replace(DOTTED_CAPITAL_I, "i").lower().replace(CURLY_APOSTROPHE, "'")

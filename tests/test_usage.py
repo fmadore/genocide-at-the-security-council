@@ -1269,6 +1269,30 @@ def test_a_self_hosted_model_block_publishes_and_requires_the_weights_revision()
         )
 
 
+def test_an_ollama_self_hosted_run_is_accepted_with_model_digest() -> None:
+    runtime = {
+        "route": "ollama-responses",
+        "served_model": "qwen4:35b",
+        "model_digest": "a" * 64,
+        "ollama_version": "0.14.0",
+        "runner": "llama.cpp",
+        "quantization": "Q4_K_M",
+    }
+    manifest = {"model": "qwen4:35b", "runtime": runtime}
+    block = usage.model_block(manifest, "mac-run", "f" * 64, rows({}), 1)
+    assert block["hosted"] is False
+    assert block["runtime"] == runtime
+
+    with pytest.raises(ValueError, match="model_revision"):
+        usage.model_block(
+            {**manifest, "runtime": {**runtime, "model_digest": ""}},
+            "mac-run",
+            "f" * 64,
+            rows({}),
+            1,
+        )
+
+
 def test_a_hosted_model_is_published_as_one_nobody_can_pin() -> None:
     """The provider keeps the weights, so there is no revision to require."""
     runtime = {"route": "mistral-chat-completions", "served_model": "mistral-5-0-flash"}
@@ -1964,6 +1988,76 @@ def test_the_split_is_the_gold_block_over_the_rows_left() -> None:
         assert split[name] == block[name], name
 
 
+def test_without_prior_review_keeps_frames_weighted_when_candidates_are_passed() -> None:
+    annotations_df, model, design, reviewed = prior_review_fixture()
+    design = design.assign(pi_probability=0.5)
+    candidates = pd.DataFrame(
+        {"occurrence_id": design["occurrence_id"], "sampling_frame": "probability"}
+    )
+    split = gold_estimates.without_prior_review(
+        annotations_df,
+        model,
+        reviewed=reviewed,
+        runs=[("run", model)],
+        design=design,
+        candidates=candidates,
+    )
+    position = next(
+        row for row in split["model_scores"][0]["weighted_accuracy"] if row["field"] == "speaker_position"
+    )
+    assert position["state"] == "computed"
+    assert position["units"] == 32
+    assert position["estimate"] == 1.0
+    shares = {block["field"]: block for block in split["corrected_shares"]}
+    assert shares["speaker_position"]["state"] == "computed"
+    assert shares["speaker_position"]["units"] == 32
+
+
+def test_pending_adjudication_in_incomplete_frame_does_not_block_completed_frame() -> None:
+    ids = [f"o{i:02d}" for i in range(40)]
+    model = pd.DataFrame(
+        {
+            "occurrence_id": [*ids, "cov0", "cov1"],
+            "verdict": "true_positive",
+            "evidence_valid": True,
+            "speaker_position": "asserts",
+            "concrete_case": "yes",
+        }
+    )
+    records = [row for oid in ids for row in coded(oid)]
+    # One double-coded disagreement inside an incomplete coverage frame (cov1 uncoded).
+    cov_rows = coded("cov0")
+    cov_rows[1] = {**cov_rows[1], "speaker_position": "rejects"}
+    annotations_df = pd.DataFrame([*records, *cov_rows])
+    candidates = pd.DataFrame(
+        {
+            "occurrence_id": [*ids, "cov0", "cov1"],
+            "sampling_frame": [*["probability"] * 40, "coverage", "coverage"],
+        }
+    )
+    design = pd.DataFrame(
+        {
+            "occurrence_id": [*ids, "cov0", "cov1"],
+            "pi_probability": [*[0.5] * 40, 0.0, 0.0],
+            "pi_coverage": [*[0.0] * 40, 1.0, 1.0],
+            "pi_union": [*[0.5] * 40, 1.0, 1.0],
+        }
+    )
+    wa = {
+        row["field"]: row
+        for row in gold_estimates.weighted_accuracy(annotations_df, model, design, candidates)
+    }
+    assert wa["speaker_position"]["state"] == "computed"
+    assert wa["speaker_position"]["pending_adjudication"] == 0
+    assert wa["speaker_position"]["units"] == 40
+    cs = {
+        row["field"]: row
+        for row in gold_estimates.corrected_shares(annotations_df, model, design, candidates)
+    }
+    assert cs["speaker_position"]["state"] == "computed"
+    assert cs["speaker_position"]["pending_adjudication"] == 0
+
+
 def test_nothing_coded_leaves_the_split_empty() -> None:
     split = gold_estimates.without_prior_review(
         annotations(), rows(), reviewed={"occ-000"}
@@ -2152,6 +2246,95 @@ def test_the_note_gives_every_model_a_column_and_none_the_last_word() -> None:
     assert "No model is the reference for the others." in text
     for word in ("second opinion", "published run", "comparison run"):
         assert word not in text
+
+
+def test_earlier_run_prefers_genuinely_reasked_retest_and_applies_carry_over(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import importlib
+
+    step15 = importlib.import_module("15_usage")
+    runs_dir = tmp_path / "runs"
+    runs_dir.mkdir()
+    prompt = "p" * 64
+    base_manifest = {"model": "Qwen/Qwen3.8-27B", "prompt_sha256": prompt}
+
+    # Main run: 10 occurrences; first 8 carried verbatim from an old predecessor,
+    # last 2 freshly asked; plus a dedicated 4-passage retest run asked later.
+    def make_row(oid: str, *, annotated_at: str, rationale: str = "same") -> dict[str, object]:
+        return {
+            "occurrence_id": oid,
+            "verdict": "true_positive",
+            "quotation": "direct",
+            "concrete_case": "yes",
+            "speaker_position": "asserts",
+            "function": "accusation",
+            "referent": "rwanda",
+            "evidence_quote": "genocide",
+            "rationale": rationale,
+            "annotated_at": annotated_at,
+        }
+
+    current_rows = [
+        make_row(f"o{i}", annotated_at="2026-09-08T00:00:00Z" if i < 8 else "2026-11-03T00:00:00Z")
+        for i in range(10)
+    ]
+    current = step15.Run(
+        directory=runs_dir / "2026-11-03-qwen",
+        run_id="2026-11-03-qwen",
+        manifest={**base_manifest, "run_id": "2026-11-03-qwen"},
+        raw=current_rows,
+    )
+
+    # Predecessor: 8 carried copies (one remapped via carry_over.json) + 1 fresh.
+    old_dir = runs_dir / "2026-09-08-qwen"
+    old_dir.mkdir()
+    (old_dir / "manifest.json").write_text(
+        json.dumps({**base_manifest, "run_id": "2026-09-08-qwen"}), encoding="utf-8"
+    )
+    old_rows = [
+        make_row("v5-o0", annotated_at="2026-09-08T00:00:00Z"),
+        *[make_row(f"o{i}", annotated_at="2026-09-08T00:00:00Z") for i in range(1, 8)],
+        make_row("o8", annotated_at="2026-09-08T00:00:00Z"),
+    ]
+    (old_dir / "annotations.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in old_rows) + "\n", encoding="utf-8"
+    )
+    carry_table = tmp_path / "carry_over.json"
+    carry_table.write_text(
+        json.dumps(
+            {
+                "schema": 1,
+                "runs": ["2026-09-08-qwen"],
+                "drop": [],
+                "remap": {"v5-o0": {"to": {"occurrence_id": "o0"}, "evidence_shift": 0}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(step15, "RUNS", runs_dir)
+    monkeypatch.setattr(model_runs, "RUN_CARRY_OVER", carry_table)
+
+    # With only the carried predecessor, carry-over remaps v5-o0 -> o0 (all 9 shared).
+    found_old = step15.earlier_run(current)
+    assert found_old is not None
+    assert found_old[0] == "2026-09-08-qwen"
+    assert len(usage_comparison.overlap(current.raw, found_old[1])) == 9
+
+    # Add a smaller dedicated 4-row retest: fewer total overlaps (4 < 9),
+    # more genuinely re-asked passages (4 > 1) -> must win!
+    retest_dir = runs_dir / "2026-12-26-qwen-retest"
+    retest_dir.mkdir()
+    (retest_dir / "manifest.json").write_text(
+        json.dumps({**base_manifest, "run_id": "2026-12-26-qwen-retest"}), encoding="utf-8"
+    )
+    retest_rows = [make_row(f"o{i}", annotated_at="2026-12-26T00:00:00Z") for i in range(4)]
+    (retest_dir / "annotations.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in retest_rows) + "\n", encoding="utf-8"
+    )
+    found = step15.earlier_run(current)
+    assert found is not None
+    assert found[0] == "2026-12-26-qwen-retest"
 
 
 def test_model_runs_pointers_reads_multiple_lines_and_comments(tmp_path: Path) -> None:

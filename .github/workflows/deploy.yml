@@ -55,6 +55,7 @@ on:
       - '!scripts/annotation_batches.py'
       - '!scripts/preflight_*'
       - '!scripts/probe_*'
+      - '!scripts/run_*'
       - '!scripts/score_intrusion.py'
       - 'web/**'
       # The two versioned annotation stores. 03 has read `annotations/` since it
@@ -72,8 +73,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -221,6 +220,10 @@ jobs:
   deploy:
     needs: [checks, build]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

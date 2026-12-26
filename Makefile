@@ -33,7 +33,7 @@ PY ?= python
 # corpus from 01.
 include scripts/deps.mk
 REFERENTS := annotations/lexicon/referents.csv
-MODEL_INPUTS := $(wildcard model_annotations/genocide/*.md model_annotations/genocide/*.txt model_annotations/genocide/carry_over.json model_annotations/genocide/runs/*/* model_annotations/genocide/prompts/*.md)
+MODEL_INPUTS := $(wildcard model_annotations/genocide/*.md model_annotations/genocide/*.txt model_annotations/genocide/*.csv model_annotations/genocide/carry_over.json model_annotations/genocide/runs/*/* model_annotations/genocide/prompts/*.md)
 
 RAW_FILES := data/raw/speeches.tsv data/raw/meetings.tsv
 SPEECHES  := data/derived/speeches.parquet

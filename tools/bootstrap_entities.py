@@ -333,7 +333,7 @@ def main() -> None:
         console.warn(f"aliases matching nothing in the data: {', '.join(unused)}")
 
     if args.missing and ENTITIES.exists():
-        known = set(pd.read_csv(ENTITIES, encoding="utf-8")["country_org"])
+        known = set(pd.read_csv(ENTITIES, encoding="utf-8", comment="#")["country_org"])
         counts = counts[~counts.index.isin(known)]
         console.info(f"{len(counts):,} absent from {rel(ENTITIES)}")
         if counts.empty:

@@ -103,11 +103,14 @@
 	const lines = $derived(evidence.value?.[1].lines ?? []);
 	let near = $state(false);
 	const wanted = $derived(near || Boolean(view.actor || view.referent));
+	const runReady = $derived(
+		!view.run || chosen?.model.run_id === view.run || Boolean(other.failure)
+	);
 	const evidenceRun = $derived(chosen ? chosen.model.run_id : '');
 	let asked: string | null = null;
 
 	$effect(() => {
-		if (!wanted || asked === evidenceRun) return;
+		if (!wanted || !runReady || asked === evidenceRun) return;
 		const run = (asked = evidenceRun);
 		untrack(() => {
 			void evidence.load(

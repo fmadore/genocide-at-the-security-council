@@ -9,7 +9,7 @@ No Harvard Dataverse download or local pipeline build is required: by default, t
 | File | Purpose |
 | --- | --- |
 | `client.py` | Stdlib-only data client reading either GitHub Pages (cached) or a local `web/static/data/` directory |
-| `server.py` | Minimal `MCPServer` (official `mcp` Python SDK v2+) exposing five tools and one epistemic-rules resource |
+| `server.py` | Minimal `MCPServer` (official `mcp` Python SDK v2+) exposing six read-only tools and one epistemic-rules resource |
 | `SKILL.md` | Agent Skill instructing connected assistants to enforce source traceability and label unvalidated model data |
 | `pyproject.toml` | Standalone Python 3.12+ project file (`mcp>=2.3.0,<3`) |
 
@@ -62,7 +62,8 @@ UNSC_DATA_DIR=./web/static/data uv run --with "mcp>=2.3.0,<3" python examples/mc
 | `get_annual_series` | Computed from the record | `data/series/annual.json` |
 | `search_concordance` | Computed from the record | `data/kwic/{term}.json` |
 | `get_speech` | Computed from the record | `data/speeches/{basename}.json.gz` |
-| `get_model_labels` | **Model-derived (unvalidated preview)** | `data/usage/occurrences.json` |
+| `list_models` | **Model-derived (unvalidated preview)** | `data/usage/usage.json` |
+| `get_model_labels` | **Model-derived (unvalidated preview)** | `data/usage/{path}occurrences.json` (default or chosen `run_id`) |
 
 ## Ideas for extending this starter
 

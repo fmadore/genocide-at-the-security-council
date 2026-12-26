@@ -302,12 +302,13 @@ def md5(path: Path, chunk: int = 1 << 20) -> str:
     return h.hexdigest()
 
 
-def download(file_id: int, dest: Path, size: int) -> None:
+def download(file_id: int, dest: Path, size: int, *, expected: str = "") -> None:
     url = f"{DATAVERSE}/api/access/datafile/{file_id}"
     tmp = dest.with_suffix(dest.suffix + ".part")
 
     def once() -> None:
         done = 0
+        digest = hashlib.md5()
         request = dataverse_request(url, accept="application/octet-stream")
         # "wb" truncates, so a retry starts from an empty file rather than
         # appending to whatever the failed attempt managed to write.
@@ -317,10 +318,16 @@ def download(file_id: int, dest: Path, size: int) -> None:
             _refuse_if_challenged(resp)
             while chunk := resp.read(1 << 20):
                 out.write(chunk)
+                digest.update(chunk)
                 done += len(chunk)
                 pct = 100 * done / size if size else 0
                 print(f"\r    {done / 1e6:>8.1f} / {size / 1e6:.1f} MB  ({pct:5.1f}%)", end="")
         print()
+        if expected and digest.hexdigest() != expected:
+            tmp.unlink(missing_ok=True)
+            raise OSError(
+                f"MD5 mismatch for {dest.name}: got {digest.hexdigest()}, expected {expected}"
+            )
 
     with_retry(once, f"datafile {file_id}")
     tmp.replace(dest)
@@ -377,7 +384,7 @@ def main() -> None:
             print(f"  stale    {name}  — MD5 mismatch, re-downloading")
 
         print(f"  fetching {name}  ({df['filesize'] / 1e6:.1f} MB)")
-        download(df["id"], dest, df["filesize"])
+        download(df["id"], dest, df["filesize"], expected=expected)
 
         if expected and md5(dest) != expected:
             print(f"    MD5 MISMATCH after download for {name}", file=sys.stderr)

@@ -261,6 +261,35 @@ export function rateExportRows(breaks: Pick<ChangePoints, 'inference' | 'series'
 			]);
 		}
 	}
+	const substantive = breaks.inference.sensitivity?.substantive;
+	if (substantive) {
+		rows.push([
+			'two_rate_test_substantive',
+			'genocide',
+			'speech_rate',
+			substantive.label,
+			substantive.index,
+			substantive.before,
+			substantive.before_ci95[0],
+			substantive.before_ci95[1],
+			substantive.after,
+			substantive.after_ci95[0],
+			substantive.after_ci95[1],
+			substantive.ratio,
+			substantive.gain,
+			substantive.p_value,
+			substantive.p_value_independent,
+			substantive.null,
+			substantive.alpha,
+			substantive.accepted,
+			substantive.counts[0],
+			substantive.counts[1],
+			substantive.exposure[0],
+			substantive.exposure[1],
+			null,
+			null
+		]);
+	}
 	for (const [measure, units] of Object.entries(breaks.series)) {
 		for (const [unit, found] of Object.entries(units)) {
 			for (const point of found) {

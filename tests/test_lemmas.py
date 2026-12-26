@@ -85,14 +85,15 @@ def test_a_lemma_containing_a_space_falls_back() -> None:
     assert len(lemmas.decode(lemmas.encode(result.lemmas))) == 2
 
 
-def test_a_speech_whose_length_changes_under_lowercasing_is_refused() -> None:
-    """Turkish dotted capital I lowercases to two code points, which would put
-    every offset after it out by one."""
-    text = "İstanbul council"
+def test_turkish_dotted_capital_i_stays_aligned_under_fold() -> None:
+    """`lexical.fold` maps Turkish dotted capital I (U+0130) to single-char `i`,
+    so offsets stay aligned instead of refusing the speech."""
+    text = "İstanbul condemns killings"
     assert len(text.lower()) != len(text)
-    result = lemmas.align(text, spans(text, {}))
-    assert not result.aligned
-    assert result.lemmas == lexical.tokenise(text).words
+    assert len(lexical.fold(text)) == len(text)
+    result = lemmas.align(text, spans(text, {"condemns": "condemn", "killings": "killing"}))
+    assert result.aligned
+    assert result.lemmas == ["istanbul", "condemn", "killing"]
 
 
 def test_alignment_is_positional_not_textual() -> None:
