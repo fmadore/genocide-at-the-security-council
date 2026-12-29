@@ -142,24 +142,24 @@
 
 <Figure
 	title="Inside the United Nations seat"
-	question="Which UN offices invoke genocide when briefing the Security Council?"
+	question="Which UN offices use genocide when briefing the Security Council?"
 	source="22_institutional.py → institutional/institutional.json"
-	note="Substantive speeches under the composite United Nations affiliation ({count(
+	note="Non-procedural speeches under the combined United Nations label ({count(
 		un.total_speeches
 	)} speeches across {count(un.total_meetings)} meetings), grouped by source role."
 	download={{ name: ['unsc', 'un-roles'], table: unExport }}
 >
 	{#snippet reading()}
 		<p>
-			The composite <em>United Nations</em> affiliation pools very different institutional voices. Judicial
-			and tribunal briefers and genocide-prevention offices invoke the word far more often than peacekeeping
-			missions or political envoys. Bars show meeting-clustered 95% Wilson intervals.
+			The single <em>United Nations</em> label groups very different offices together. Tribunal briefers
+			and genocide-prevention offices use the word far more often than peacekeeping missions or political
+			envoys. Bars show 95% intervals adjusted for speeches in the same meeting.
 		</p>
 	{/snippet}
 	{#snippet caveat()}
 		<p>
-			Role categories map text rules onto the source <code>role</code> field, which is occasionally
-			blank or abbreviated. Shares are withheld below {count(un.minimum_speeches)} substantive speeches.
+			Categories are assigned by matching keywords in the source <code>role</code> field, which is
+			sometimes blank or abbreviated. Shares are withheld below {count(un.minimum_speeches)} speeches.
 		</p>
 	{/snippet}
 
@@ -167,10 +167,10 @@
 		<table class="plain inst-table">
 			<thead>
 				<tr>
-					<th scope="col">Institutional branch</th>
+					<th scope="col">Office group</th>
 					<th scope="col" class="num">Speeches</th>
 					<th scope="col" class="num">Using genocide</th>
-					<th scope="col" class="num">Share (95% CI)</th>
+					<th scope="col" class="num">Share (95% interval)</th>
 					<th scope="col" class="bar-col">Rate</th>
 					<th scope="col">Leading roles</th>
 				</tr>
@@ -227,9 +227,9 @@
 
 <Figure
 	title="Deliberation vs. decision: outcomes and the Presidency"
-	question="Does genocide appear more often in deliberative debates than in binding decisions, and does the Presidency shift it?"
+	question="Does genocide appear more often in open debates than in binding decisions, and does the Presidency shift it?"
 	source="22_institutional.py → institutional/institutional.json"
-	note="Substantive speeches only (procedural turns excluded). Intervals are meeting-clustered 95% Wilson bounds."
+	note="Presidency procedural turns are excluded. Intervals are 95% bounds adjusted for speeches in the same meeting."
 	download={{ name: ['unsc', 'institutional', contextView], table: contextExport }}
 >
 	{#snippet controls()}
@@ -254,24 +254,23 @@
 	{#snippet reading()}
 		<p>
 			{#if contextView === 'outcomes'}
-				Compares genocide speech shares across Council meeting outcomes — adopted resolutions,
-				presidential statements, vetoed drafts, communiqués, and open debates — alongside the
-				leading grammatical frames in each sitting type.
+				Compares how often speeches use <em>genocide</em> across five meeting types (adopted resolutions,
+				presidential statements, vetoed drafts, communiqués and open debates), alongside the main phrase
+				patterns in each.
 			{:else}
-				Compares genocide speech shares during meetings presided over by each member against all
-				other substantive meetings held in the same calendar years, highlighting agenda-setting
-				months.
+				Compares how often speeches use <em>genocide</em> under each monthly Presidency against other
+				meetings held in the same calendar years.
 			{/if}
 		</p>
 	{/snippet}
 	{#snippet caveat()}
 		<p>
 			{#if contextView === 'outcomes'}
-				Resolution-adopting meetings are often brief voting explanations, whereas open debates host
-				extended statements; outcome differences reflect institutional format as well as politics.
+				Meetings that adopt a resolution often consist of short voting explanations, whereas open
+				debates carry longer speeches. Differences reflect meeting format as well as politics.
 			{:else}
-				High ratios can reflect major crises coinciding with a one-month presidency rather than
-				deliberate agenda-setting; read alongside the presided meeting count.
+				A high ratio can reflect a major crisis coinciding with a one-month presidency rather than
+				agenda-setting. Check the number of meetings presided over.
 			{/if}
 		</p>
 	{/snippet}
@@ -284,9 +283,9 @@
 						<th scope="col">Meeting outcome</th>
 						<th scope="col" class="num">Meetings</th>
 						<th scope="col" class="num">Speeches</th>
-						<th scope="col" class="num">Share (95% CI)</th>
+						<th scope="col" class="num">Share (95% interval)</th>
 						<th scope="col" class="bar-col">Rate</th>
-						<th scope="col">Leading frames</th>
+						<th scope="col">Main phrase patterns</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -348,7 +347,7 @@
 						<th scope="col">Presidency</th>
 						<th scope="col" class="num">Meetings</th>
 						<th scope="col" class="num">Speeches</th>
-						<th scope="col" class="num">Presided rate (95% CI)</th>
+						<th scope="col" class="num">Presided rate (95% interval)</th>
 						<th scope="col" class="num">Same-year other</th>
 						<th scope="col" class="num">Ratio</th>
 					</tr>
@@ -384,7 +383,7 @@
 		</ScrollRegion>
 		<p class="disclosure">
 			Showing the top {topPresidencies.length} of {count(data.presidency.length)} Council presidencies
-			meeting the 50-speech floor; all rows are in the CSV download.
+			with at least 50 speeches; all rows are in the CSV download.
 		</p>
 	{/if}
 </Figure>

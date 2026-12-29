@@ -674,9 +674,9 @@
 		{/snippet}
 		{#snippet caveat()}
 			<p>
-				A concordance line is evidence that a word was used, not of a position: &ldquo;we reject the
-				claim that this is genocide&rdquo; and &ldquo;this is genocide&rdquo; each count once. Read
-				the sentence at least; the speech is one click away.
+				A concordance line shows that a word was used, not the speaker's stance: &ldquo;we reject
+				the claim that this is genocide&rdquo; and &ldquo;this is genocide&rdquo; each count once.
+				Read the sentence at least; the speech is one click away.
 			</p>
 		{/snippet}
 

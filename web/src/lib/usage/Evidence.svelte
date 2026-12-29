@@ -61,8 +61,8 @@
 
 	{#if !selected}
 		<p class="quiet">
-			Pick a cell, a delegation or a referent above. The occurrences behind it are listed here, each
-			with its sentence and a link to the speech.
+			Select a cell, delegation or case above. The occurrences behind it are listed here, each with
+			its sentence and a link to the speech.
 		</p>
 	{:else if failure}
 		<p class="error">{failure}</p>
@@ -95,11 +95,11 @@
 				{count(evidence.length)}
 				{evidence.length === 1 ? 'occurrence' : 'occurrences'}{#if contested}, of {count(
 						all.rows.length
-					)} behind this pairing{/if}, oldest first. The labels are {data.model.label}'s; the
-				sentence is the record's.
+					)} behind this pairing{/if}, oldest first. The labels come from {data.model.label}; the
+				sentence is quoted verbatim from the record.
 				{#if all.uncounted}
 					{count(all.uncounted)} more {all.uncounted === 1 ? 'is' : 'are'} left out here and in the counts:
-					the model did not place {all.uncounted === 1 ? 'it' : 'them'} on a case, or its quotation was
+					the model did not assign {all.uncounted === 1 ? 'it' : 'them'} to a case, or its quotation was
 					not found in the speech.
 				{/if}
 			</p>

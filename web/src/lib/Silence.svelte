@@ -80,7 +80,7 @@
 	title="Who stays silent when others say it"
 	question="When another speaker has just used the word, does a delegation use it too, or stay silent?"
 	source="11_countries.py → countries/countries.json"
-	note="Shares are of a delegation's own exposed meetings, never of all its speeches."
+	note="Shares divide by a delegation's own exposed meetings, rather than all its speeches."
 	download={{ name: ['unsc', 'silence', period, who], table }}
 >
 	{#snippet controls()}
@@ -117,8 +117,8 @@
 	{/snippet}
 	{#snippet caveat()}
 		<p>
-			Not using the word is a fact about the record, not about intent. For other languages the word
-			is the UN translator's, and a delegation may have spoken to another point. {count(
+			Not using the word does not establish intent. For speeches delivered in other languages, the
+			word comes from a UN translator, and a delegation may have addressed a different point. {count(
 				result.withheld
 			)} speakers with fewer than {count(result.minimum)} such meetings are not ranked.
 		</p>
@@ -133,8 +133,9 @@
 				counts.{/if}
 		</p>
 		{#if result.summary}<p>
-				In this period {count(result.summary.meetings)} meetings carried the word in a substantive speech.
-				Speakers joined in {count(result.summary.joined)} of {count(result.summary.exposed)} exposed attendances.
+				In this period {count(result.summary.meetings)} meetings carried the word in a non-procedural
+				speech. Speakers joined in {count(result.summary.joined)} of {count(result.summary.exposed)}
+				exposed attendances.
 			</p>{/if}
 	{/snippet}
 
@@ -204,7 +205,7 @@
 	{/if}
 
 	<details class="data-table">
-		<summary><Icon icon={ChevronRight} />The rule, as the artefact states it</summary>
+		<summary><Icon icon={ChevronRight} />How exposed meetings are counted</summary>
 		<p class="prose">{data.silence.rule}</p>
 		{#if result.ordered && data.silence.rule_after}<p class="prose">
 				{data.silence.rule_after}

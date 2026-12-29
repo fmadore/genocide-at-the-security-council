@@ -55,7 +55,7 @@
 	title="Who rejects the word"
 	question="When a delegation says genocide, is it making the claim or refusing it?"
 	source="15_usage.py → usage/usage.json"
-	note="Width is the share of that delegation's own eligible occurrences, not of the corpus."
+	note="Bar segments show shares of each delegation's eligible mentions, not of the whole corpus."
 	download={{
 		name: ['unsc', 'usage', 'speaker_position', data.model.run_id],
 		table: positionTable
@@ -84,7 +84,7 @@
 			<em>Reports without a position</em>
 			attributes a claim without adopting it. <em>Conditional</em> makes its application conditional.
 			Other categories cover abstract uses, uncertainty or inapplicable cases. Each eligible mention receives
-			one position label. These are classifications of passages, not fixed delegation positions.
+			one position label. These labels classify individual passages rather than fixed state policies.
 		</p>
 		<p>
 			Until the label has been checked, the figure shows counts only: no share of rejections, no

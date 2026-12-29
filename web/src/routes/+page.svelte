@@ -153,7 +153,7 @@
 				: null;
 		const shareAxisName =
 			contrastPopulation === 'substantive'
-				? 'share of substantive speeches that year'
+				? 'share of non-procedural speeches that year'
 				: 'share of all speeches held that year';
 		return {
 			textStyle,
@@ -172,7 +172,7 @@
 					const tag = idx === partial ? ' (partial year)' : '';
 					const shareLabel =
 						contrastPopulation === 'substantive'
-							? 'Share of substantive speeches'
+							? 'Share of non-procedural speeches'
 							: 'Share of speeches';
 					return (
 						`<strong>${yr}${tag}</strong><br>` +
@@ -487,7 +487,7 @@
 			<p>
 				Bars count occurrences (left axis); the line shows the percentage of {contrastPopulation ===
 				'substantive'
-					? 'substantive'
+					? 'non-procedural'
 					: 'all'} speeches using the term (right axis). Select a year to read matching passages.
 			</p>
 		{/snippet}
@@ -513,7 +513,7 @@
 					<tr>
 						<th>Year</th><th class="num">Occurrences</th><th class="num">
 							{contrastPopulation === 'substantive'
-								? 'Share of substantive speeches'
+								? 'Share of non-procedural speeches'
 								: 'Share of speeches'}
 						</th>
 					</tr>
@@ -567,11 +567,11 @@
 		{/snippet}
 		{#snippet caveat()}
 			<p>
-				<strong>Nothing here is added together</strong>, and these {termRows.length} rows are a selection
-				from {Object.keys(data.series.terms).length} terms: pick your own on the
-				<a href={resolve('/chronology')}>chronology</a>.
-				<strong>Each row is scaled to its own maximum</strong>, so shapes compare and levels do not;
-				read the level off the share at the right.
+				<strong>Terms are shown separately</strong>, and these {termRows.length} rows are a selection
+				from {Object.keys(data.series.terms).length} terms: choose your own on
+				<a href={resolve('/chronology')}>Chronology</a>.
+				<strong>Each row uses its own vertical scale</strong>, so compare trends within a row rather
+				than heights across rows; read overall levels on the right.
 			</p>
 		{/snippet}
 		<SmallMultiples

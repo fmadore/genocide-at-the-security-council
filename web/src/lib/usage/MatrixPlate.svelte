@@ -136,7 +136,7 @@
 				</button>
 				<button
 					type="button"
-					title="The same cell as a share of that delegation's own placed occurrences. Withheld below the minimum."
+					title="The same cell as a share of that delegation's assigned mentions. Withheld below the minimum."
 					aria-pressed={unit === 'share'}
 					onclick={() => (unit = 'share')}
 				>
@@ -146,8 +146,8 @@
 		</div>
 		<span class="unit-note">
 			{unit === 'count'
-				? 'occurrences placed on a referent, published for every delegation'
-				: "a share of the delegation's own placed occurrences, withheld below the minimum"}
+				? 'mentions assigned to a case or concept, shown for every delegation'
+				: "share of that delegation's assigned mentions, withheld below the minimum"}
 		</span>
 		<label>
 			Ordered by
@@ -155,7 +155,7 @@
 				{#if sort.startsWith('referent:')}
 					<option value={sort}>{referentLabel(sort.slice(9))}: highest count first</option>
 				{/if}
-				<option value="assigned">Occurrences placed</option>
+				<option value="assigned">Assigned occurrences</option>
 				<option value="occurrences">Occurrences of the word</option>
 				<option value="name">Name</option>
 			</select>
@@ -166,7 +166,7 @@
 				{#if columns}
 					<option value={columns}>{shortCountry(columns)}: highest count first</option>
 				{/if}
-				<option value="">Occurrences placed</option>
+				<option value="">Assigned occurrences</option>
 			</select>
 		</label>
 		{#if selected}
@@ -212,8 +212,7 @@
 
 	{#if plan.refusal}
 		<p class="refusal">
-			{data.model.label} placed no occurrence on any referent, so there is nothing here that could be
-			drawn.
+			{data.model.label} assigned no mentions to any case or concept, so there is nothing to draw.
 		</p>
 	{:else}
 		<UsageMatrix

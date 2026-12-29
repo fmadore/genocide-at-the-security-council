@@ -385,7 +385,7 @@
 		title="The reading set, by delegation"
 		question="Inside the selected reading set, who spoke, and how much of their own record is it?"
 		source="09_export_speeches.py → scopes.json"
-		note="Share is of a delegation's own speeches in the whole corpus, never of the reading set."
+		note="Shares divide by each delegation's total speeches in the corpus, rather than the reading set."
 		download={{ name: ['unsc', 'reading-set', 'delegations', scope], table: scopeTable }}
 	>
 		{#snippet reading()}
@@ -399,16 +399,16 @@
 		{#snippet caveat()}
 			<p>
 				The debate set includes every speech in a meeting where someone used <em>genocid*</em>. An
-				affiliation's inclusion therefore does not mean it used the term itself. This table uses
-				each affiliation's total speeches as its denominator.
+				affiliation's inclusion therefore does not mean it used the term itself. Shares divide by
+				each affiliation's total speeches.
 			</p>
 		{/snippet}
 		{#snippet more()}
 			<p>
 				<a href={dataUrl('actor_year/actor_year.csv')} download>
 					Download annual speaker counts and rates
-				</a>. Each affiliation keeps its own annual denominator. Rates below 125 speeches are
-				withheld; the CSV retains counts and labels its Wilson intervals.
+				</a>. Each affiliation's yearly rate divides by its own yearly speech total. Rates below 125
+				speeches are withheld; the CSV keeps the counts and labels its 95% intervals.
 			</p>
 			<p>
 				The period ranking requires at least {count(artefact.minimum_speeches)} speeches per affiliation.
@@ -505,18 +505,18 @@
 
 		{#snippet caveat()}
 			<p>
-				The map locates affiliations; dot size does not encode frequency. Rates are withheld for {count(
-					result.under.length
-				)} affiliations with fewer than {count(result.minimum)} speeches this period. {#if !has.occurrences}This
-					measure has no occurrence total; only speech shares are available.{/if} Rates do not identify
-				a speaker's position.
+				The map locates affiliations; every dot is the same size regardless of frequency. Rates are
+				withheld for {count(result.under.length)} affiliations with fewer than {count(
+					result.minimum
+				)} speeches this period. {#if !has.occurrences}This measure has no occurrence total; only
+					speech shares are available.{/if} Rates do not identify a speaker's position.
 			</p>
 		{/snippet}
 		{#snippet more()}
 			<p>
 				The minimum applies to total speeches in the selected period, regardless of the term.
 				Historical names follow the source record (for example, China includes three November 1950
-				PRC interventions, and <em>personal capacity</em> marks Rule 39 briefers).
+				PRC speeches, and <em>personal capacity</em> marks invited Rule 39 briefers).
 			</p>
 			{#if unmapped.length}<p>
 					{count(unmapped.length)} ranked affiliations have no map position and remain in the table. Historical

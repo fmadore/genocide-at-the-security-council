@@ -75,7 +75,7 @@
 			id: '04_series.py',
 			does: 'Calculates counts and rates over time, monthly patterns and possible changes in rates.',
 			checks:
-				'Checks totals and denominators; compares constant-rate and split-rate models. Historical reference dates are supplied separately.',
+				'Checks speech and word totals; compares constant-rate and split-rate models. Historical reference dates are supplied separately.',
 			artefact: 'series/*.json',
 			state: 'verified',
 			says: 'Automatic checks'
@@ -189,7 +189,7 @@
 		},
 		{
 			id: '18_lexical_robustness.py',
-			does: 'Tests sensitivity of the matched genocide keyness table to repeated draws and leave-one-meeting-out deletion.',
+			does: 'Tests how stable the matched genocide keyword table is across repeated comparison draws and when each meeting is dropped in turn.',
 			checks:
 				'Diagnostic check run alongside step 05; writes beside the published tables without replacing them.',
 			artefact: 'lexical_robustness/*.json',
@@ -198,7 +198,7 @@
 		},
 		{
 			id: '19_extended_robustness.py',
-			does: 'Computes meeting-block bootstrap intervals for matched keyness, collocates and speaker vocabulary profiles.',
+			does: 'Estimates uncertainty intervals by resampling whole meetings for matched keywords, nearby words and speaker vocabulary profiles.',
 			checks: 'Diagnostic stability check run separately from the release build.',
 			artefact: 'extended_robustness/*.json',
 			state: 'unadopted',
@@ -207,7 +207,8 @@
 		{
 			id: '20_actor_year.py',
 			does: 'Calculates each source affiliation’s annual counts and rates, withheld below the declared minimum.',
-			checks: 'Applies the same denominator floor as step 11 and exports per-actor annual tables.',
+			checks:
+				'Applies the same minimum speech threshold as step 11 and exports annual tables for each affiliation.',
 			artefact: 'actor_year/*.json',
 			state: 'verified',
 			says: 'Automatic checks'
@@ -223,9 +224,9 @@
 		},
 		{
 			id: '22_institutional.py',
-			does: 'Disaggregates UN roles, compares meeting outcomes and Presidency effects, measures within-meeting lexical substitution, audits per-decade OCR-artefact proxies and builds the canonical agenda crosswalk.',
+			does: 'Separates UN offices, compares meeting outcomes and Presidency rates, tracks other atrocity terms used inside genocide meetings, checks scanning-error rates by decade and groups agenda wording into standardised topics.',
 			checks:
-				'Deterministic rules over existing corpus columns, with meeting-clustered Wilson intervals and same-year Presidency ratios.',
+				'Uses fixed rules on existing corpus fields, with meeting-adjusted 95% intervals and same-year Presidency comparisons.',
 			artefact: 'institutional/institutional.json',
 			state: 'verified',
 			says: 'Automatic checks'
@@ -277,9 +278,9 @@
 	</p>
 	<p>
 		<strong>Not a complete count.</strong> The text comes from scanned records. Scanning can damage a
-		word, and a damaged word is not counted, so every count is a minimum. True scanning recall has not
-		been measured against page images, so the shortfall may be larger in earlier decades; the proxy table
-		below tracks text-level OCR artefacts decade by decade.
+		word, and a damaged word is not counted, so every count is a minimum. Actual scanning accuracy has
+		not been measured against page images, so more mentions may be missed in earlier decades; the table
+		below tracks common scanning errors decade by decade.
 	</p>
 	<p>
 		<strong>Not yet checked by hand.</strong> No term on the search list has a measured precision: nobody
@@ -288,24 +289,25 @@
 	</p>
 
 	{#if ocr.decades.length}
-		<h3 id="ocr-proxy">Scanning-quality proxy by decade</h3>
+		<h3 id="ocr-proxy">Scanning-error check by decade</h3>
 		<p>
-			As a deterministic diagnostic of historical scan quality (<code>22_institutional.py</code>),
-			each decade's texts are scanned for three text-level OCR artefacts — digit-letter hybrids
-			(such as <code>1anguage</code>), long vowel-free consonant garble, and spaced single-letter
-			runs — expressed per 10,000 words and indexed against the {ocr.baseline_decade ?? 2020}s. This
-			measures surface noise, not missed occurrences of <em>genocide</em> directly.
+			To gauge historical scan quality (<code>22_institutional.py</code>), each decade's text is
+			checked for three common scanning errors: digits mixed into words (such as
+			<code>1anguage</code>), long strings of consonants without vowels, and single letters
+			separated by spaces. Counts are reported per 10,000 words and compared with the
+			{ocr.baseline_decade ?? 2020}s. These figures track visible scanning errors rather than
+			directly measuring missed occurrences of <em>genocide</em>.
 		</p>
-		<ScrollRegion label="OCR artefact proxy by decade">
+		<ScrollRegion label="Scanning errors by decade">
 			<table class="ocr-table">
 				<thead>
 					<tr>
 						<th scope="col">Decade</th>
 						<th scope="col" class="num">Speeches</th>
 						<th scope="col" class="num">Words</th>
-						<th scope="col" class="num">Artefacts / 10k words</th>
-						<th scope="col" class="num">Ratio vs. {ocr.baseline_decade ?? 2020}s</th>
-						<th scope="col" class="num">Digit-letter hybrids / 10k</th>
+						<th scope="col" class="num">Errors / 10k words</th>
+						<th scope="col" class="num">Ratio to {ocr.baseline_decade ?? 2020}s</th>
+						<th scope="col" class="num">Digit-letter errors / 10k</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -353,8 +355,8 @@
 	<p>
 		Rates help compare periods or delegations that produced different amounts of speech. They do not
 		adjust for differences in agenda, speaking opportunities or the political meaning of a passage.
-		Figures state their denominators and any minimum speech or occurrence count required to display
-		a rate. A withheld rate is not zero.
+		Figures state the speech or word totals behind each rate and any minimum count required to
+		display it. A withheld rate is not zero.
 	</p>
 	<p>
 		The reading-set selector identifies speeches containing <em>genocid*</em>, speeches containing
@@ -422,13 +424,13 @@
 		Wilson interval and one from <strong>resampling whole meetings</strong>: the speeches of one
 		meeting are drawn together, so the band widens where a year's share rests on a few debates.
 		Resampling alone cannot show uncertainty about a period in which no meeting used the word, which
-		is why the Wilson interval is kept as its floor. The other intervals — in
+		is why the Wilson interval is kept as its floor. The other intervals, in
 		<em>Who says it, and in what debate</em> on the Chronology, <em>Speakers by rate</em> on Actors,
-		<em>What the word is doing</em> under Words in context, the month-of-year calendar, and the
-		institutional breakdowns — are <strong>meeting-clustered 95% Wilson intervals</strong>, scaled
-		by each stratum's Kish design effect so repeated speeches inside the same meeting do not
-		understate uncertainty. Wider intervals usually accompany smaller totals or heavier
-		within-meeting clustering.
+		<em>What the word is doing</em> under Words in context, the month-of-year calendar and the
+		institutional breakdowns, are <strong>meeting-adjusted 95% Wilson intervals</strong>. They are
+		widened to allow for repeated speeches inside the same meeting, so clustered debates do not make
+		an interval look narrower than it is. Wider intervals usually accompany smaller totals or heavy
+		concentration within a few meetings.
 	</p>
 	<p>
 		Neither kind accounts for classification errors or missing records. The observed corpus share
@@ -527,7 +529,7 @@
 	</p>
 	<p>
 		<strong>UMAP</strong> places the embeddings on a flat map while trying to preserve local neighbours.
-		Compressing many numerical dimensions into two changes distances. The axes have no substantive units,
+		Compressing many numerical dimensions into two changes distances. The axes have no direct meaning,
 		and large gaps or apparent clusters do not establish political blocs. Map filters hide speeches without
 		recalculating their positions.
 	</p>
@@ -628,7 +630,7 @@
 	<p>
 		Every table and verbatim meeting file this dashboard loads is published statically under
 		<code>data/</code>. Agents, scripts and custom Model Context Protocol (MCP) servers can discover
-		endpoints, schemas, join keys and epistemic status through
+		endpoints, schemas, join keys and review status through
 		<a href={resolve('/llms.txt')}><code>llms.txt</code></a>,
 		<a href={resolve('/data-catalog.json')}><code>data-catalog.json</code></a> and the build
 		<a href="{PUBLIC_ORIGIN}/data/manifest.json"><code>data/manifest.json</code></a>. A starter

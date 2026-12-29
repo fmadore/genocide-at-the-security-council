@@ -129,8 +129,8 @@
 						<Readings fields={row.contested} shown={data.model.label} />
 						{#if row.cascades}
 							<p class="cascade-note">
-								Includes a root-gate disagreement (verdict or concrete case), which cascades into
-								downstream fields.
+								The models disagree on whether this is a genuine use or refers to a specific case,
+								which also affects their later labels.
 							</p>
 						{/if}
 					</div>

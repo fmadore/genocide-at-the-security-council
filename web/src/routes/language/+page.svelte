@@ -465,7 +465,7 @@
 
 	<Figure
 		title="What the word is doing"
-		question="What construction is the word in when it is said, and does that differ by period or by speaker?"
+		question="Which phrases appear around genocide, and do they differ by period or speaker?"
 		source="17_frames.py → frames/frames.json"
 		download={{
 			name: ['unsc', 'frames', frameFacet, frameMember],
@@ -507,9 +507,9 @@
 		{/snippet}
 		{#snippet caveat()}
 			<p>
-				The denominator is occurrences of the word. Patterns follow written rules and can miss
-				context. Intervals allow for repeated mentions within meetings, but are not adjusted for
-				comparing many rows. They do not establish differences in political positions.
+				Shares divide by all occurrences of genocide. Written rules can miss context. Intervals
+				adjust for repeated mentions within meetings, though not for comparing many rows at once,
+				and they do not establish political positions.
 			</p>
 		{/snippet}
 		{#snippet more()}
@@ -624,10 +624,10 @@
 
 		{#snippet reading()}
 			<p>
-				Each point is a nearby word. Higher points have a larger relative frequency (log ratio): +3
-				means eight times the comparison rate. Further right means a larger G² statistic, which
-				tests a difference in frequency; its axis is logarithmic. Names mark the strongest words by
-				logDice. Hover for the others; select one to read passages.
+				Each point is a nearby word. Higher points appear much more often near this term than
+				elsewhere (+3 means eight times as often). Further right means stronger statistical evidence
+				of a difference (G², on a log scale). Labels mark the strongest associations by logDice;
+				hover for others or select a word to read passages.
 			</p>
 		{/snippet}
 		{#snippet caveat()}
@@ -762,10 +762,10 @@
 
 		{#snippet reading()}
 			<p>
-				Words are ranked by logDice, an association score that accounts for how often each word
-				occurs. Dot position shows relative frequency (log ratio); dot size shows the count near the
-				term. The spread marker fills as usage becomes more evenly distributed across speeches.
-				Select a word to read its passages.
+				Words are ranked by logDice, an association score that adjusts for how common each word is.
+				Dot position shows relative frequency (log ratio); dot size shows the count near the term.
+				The spread marker fills as usage spreads across more speeches. Select a word to read its
+				passages.
 			</p>
 		{/snippet}
 		{#snippet caveat()}
@@ -813,8 +813,8 @@
 				{count(profileSelection.rows.length)} words drawn, out of {count(
 					profileSelection.available
 				)}
-				held for {profileScope}: {count(profileSelection.filtered)} fall below the minimum frequency and
-				{count(profileSelection.truncated)} beyond the number asked for. The table holds the same words,
+				available for {profileScope}: {count(profileSelection.filtered)} fall below the minimum count
+				and {count(profileSelection.truncated)} sit past the display limit. The table holds the same words,
 				in the same order.
 			</p>
 			<details class="data-table">
@@ -865,7 +865,7 @@
 
 	<Figure
 		title="The same word in two mouths"
-		question="Do different speakers, groups or decades use it to do different work?"
+		question="Which words appear near genocide for different speakers, groups or decades?"
 		source="05_lexical.py → lexical/collocates_sliced.json"
 		download={{
 			name: ['unsc', 'collocates-sliced', sliceKind, sliceA, sliceB],
@@ -922,9 +922,9 @@
 		{#snippet reading()}
 			<p>
 				Both profiles count words within ±{data.sliced.width} words of <em>genocide</em>. Bar length
-				shows log ratio against the corpus on a shared scale. <strong>By rank</strong> shows each
-				side's top words; <strong>by word</strong> aligns the same word across both sides. A dash means
-				it is absent from that side's published list.
+				shows how much more often a word appears here than in the corpus (log ratio).
+				<strong>By rank</strong> lists each side's top words; <strong>by word</strong> aligns the same
+				word on both sides. A dash means it is absent from that side's list.
 			</p>
 		{/snippet}
 		{#snippet caveat()}
@@ -1091,9 +1091,9 @@
 			<label>
 				Comparison
 				<select bind:value={keynessView}>
-					<option value="matched">A like-for-like speech (tokens)</option>
+					<option value="matched">Matched speeches (by word count)</option>
 					{#if data.keyness.keywords_dispersed?.length}
-						<option value="dispersed">Speech-level (dispersed)</option>
+						<option value="dispersed">Matched speeches (by speech)</option>
 					{/if}
 					<option value="unmatched">The whole corpus</option>
 				</select>
@@ -1106,21 +1106,21 @@
 
 		{#snippet reading()}
 			<p>
-				{#if keynessView === 'matched'}Each speech mentioning genocide is paired with one without
-					it, sharing its {matchedOn(data.keyness.matched_on)}; brackets show the 50-draw stability
-					range.{:else if keynessView === 'dispersed'}Compares how many paired speeches contain each
-					word rather than raw token totals, reducing single-speech bursts.{:else}Speeches
-					mentioning genocide are compared with the whole corpus.{/if}
-				{#if keynessLrc}Rows rank by conservative log ratio.{:else}Rows rank by log ratio.{/if}
+				{#if keynessView === 'matched'}Pairs each genocide speech with one matching its {matchedOn(
+						data.keyness.matched_on
+					)}; brackets show 50 random draws.{:else if keynessView === 'dispersed'}Counts paired
+					speeches using each word rather than total words, so one speech cannot dominate.{:else}Compares
+					genocide speeches with the rest of the corpus.{/if}
+				Rows rank by {#if keynessLrc}the lowest log ratio the counts support{:else}log ratio{/if}.
 				<a href="{resolve('/methods')}#keyness">Matching details</a>.
 			</p>
 		{/snippet}
 		{#snippet caveat()}
 			<p>
-				Matching reduces differences in the recorded context but cannot isolate the meaning of
-				genocide or remove all topic differences. The whole-corpus comparison is more exposed to
-				agenda and period. A dagger marks the selection word: comparison speeches lack it by
-				construction, so its lead is a definition, not a finding.
+				Matching reduces differences in recorded context, though it cannot remove every topic
+				difference. The whole-corpus comparison is more exposed to agenda and period shifts. A
+				dagger marks genocide itself: comparison speeches are chosen without it, so it always ranks
+				first by design.
 			</p>
 		{/snippet}
 		{#snippet more()}
@@ -1211,7 +1211,7 @@
 
 	<Figure
 		title="Which terms travel together"
-		question="Does this vocabulary hold together in groups, or is it just a list?"
+		question="Which terms on the word list tend to appear in the same speech?"
 		source="05_lexical.py → lexical/network.json"
 		download={{
 			name: ['unsc', 'network'],
@@ -1235,11 +1235,10 @@
 
 		{#snippet reading()}
 			<p>
-				Each cell compares two terms. Stronger shading means a closer association within speeches,
-				measured by nPMI relative to their individual frequencies; the key under the grid reads a
-				shade back as a score. Hatched cells have fewer than {data.network.min_speeches} shared speeches.
-				Crossed cells mark overlapping search patterns, such as a word within a longer phrase. Hover for
-				counts and scores.
+				Each cell compares two terms. Darker shading means they share a speech more often than
+				expected from their individual rates (nPMI; read values from the key below). Hatched cells
+				have fewer than {data.network.min_speeches} shared speeches. Crossed cells mark overlapping search
+				terms, such as a word inside a longer phrase. Hover for counts and scores.
 			</p>
 		{/snippet}
 		{#snippet caveat()}

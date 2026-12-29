@@ -254,7 +254,7 @@
 	{/snippet}
 
 	{#if !naming.length}
-		<p class="refusal">{data.model.label} carries no dated occurrences to divide.</p>
+		<p class="refusal">{data.model.label} has no dated occurrences to show by decade.</p>
 	{:else}
 		<Chart
 			bind:this={chart}
@@ -318,7 +318,7 @@
 	{#snippet caveat()}
 		<p>
 			A language model wrote each victim label, and an AI-drafted table grouped them. {checked} A count
-			is a naming, not an endorsement of the claim.
+			records that a speaker named the group; it does not show endorsement of the claim.
 		</p>
 	{/snippet}
 

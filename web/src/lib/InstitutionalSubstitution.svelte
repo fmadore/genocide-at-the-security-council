@@ -96,9 +96,9 @@
 
 <Figure
 	title="Saying atrocity without saying genocide"
-	question="When others say genocide in a sitting, which speakers reach for other atrocity terms instead?"
+	question="When others say genocide in a meeting, which speakers use other atrocity terms instead?"
 	source="22_institutional.py → institutional/institutional.json"
-	note="Substantive speeches only (presidency procedural turns excluded). Intervals are meeting-clustered 95% Wilson bounds."
+	note="Presidency procedural turns are excluded. Intervals are 95% bounds adjusted for speeches in the same meeting."
 	download={{
 		name: ['unsc', 'lexical-substitution', view],
 		table: exportTable
@@ -107,21 +107,21 @@
 	{#snippet controls()}
 		<div class="segmented" role="group" aria-label="Substitution breakdown">
 			<button type="button" aria-pressed={view === 'group'} onclick={() => (view = 'group')}>
-				Within meetings: speaker group
+				By speaker group
 			</button>
 			<button
 				type="button"
 				aria-pressed={view === 'decade_sub'}
 				onclick={() => (view = 'decade_sub')}
 			>
-				Within meetings: decade
+				By decade
 			</button>
 			<button
 				type="button"
 				aria-pressed={view === 'composition'}
 				onclick={() => (view = 'composition')}
 			>
-				Decade atrocity mix
+				Five-term mix by decade
 			</button>
 		</div>
 		<span class="unit-note">
@@ -132,23 +132,23 @@
 	{#snippet reading()}
 		<p>
 			{#if view === 'composition'}
-				Each row divides substantive speeches containing at least one of the five core atrocity
-				terms by decade, showing which terms appear in each era. Shares sum above 100% because one
-				speech can use several terms.
+				For each decade, counts speeches using at least one of the five atrocity terms and shows the
+				share using each term. Shares sum above 100% because a speech can use more than one.
 			{:else}
-				Among substantive speeches that omit <em>genocide</em> inside a meeting where another
-				speaker used it, {overall.substitute_rate == null ? '—' : percent(overall.substitute_rate)} invoke
-				<em>crimes against humanity</em>, <em>war crimes</em>, <em>ethnic cleansing</em>, or
-				<em>massacre</em>.
+				In meetings where someone used <em>genocide</em>, {overall.substitute_rate == null
+					? '—'
+					: percent(overall.substitute_rate)} of non-procedural speeches that leave out
+				<em>genocide</em> use <em>crimes against humanity</em>, <em>war crimes</em>,
+				<em>ethnic cleansing</em> or <em>massacre</em> instead.
 			{/if}
 		</p>
 	{/snippet}
 
 	{#snippet caveat()}
 		<p>
-			Using another atrocity term in the same meeting does not prove deliberate avoidance of
-			<em>genocide</em>; delegations may address different agenda aspects or follow UN translation
-			habits. Shares are withheld below {count(sub.minimum_speeches)} speeches.
+			Using another atrocity term in the same meeting does not show deliberate avoidance of
+			<em>genocide</em>. Delegations may address different parts of the agenda or reflect UN
+			translation habits. Shares are withheld below {count(sub.minimum_speeches)} speeches.
 		</p>
 	{/snippet}
 
@@ -191,9 +191,9 @@
 				<thead>
 					<tr>
 						<th scope="col">{view === 'group' ? 'Speaker group' : 'Decade'}</th>
-						<th scope="col" class="num">Non-genocide speeches</th>
-						<th scope="col" class="num">Using substitute</th>
-						<th scope="col" class="num">Share (95% CI)</th>
+						<th scope="col" class="num">Speeches without genocide</th>
+						<th scope="col" class="num">Using another term</th>
+						<th scope="col" class="num">Share (95% interval)</th>
 						<th scope="col" class="bar-col">Rate</th>
 						{#each sub.alternatives as term (term)}
 							<th scope="col" class="num">{termLabel(term)}</th>

@@ -104,9 +104,9 @@
 
 <Figure
 	title="When each delegation first said it"
-	question="When did each delegation first place the word on this genocide, first assert it, and first refuse it?"
+	question="When did each delegation first apply the word to this case, first assert it and first refuse it?"
 	source="15_usage.py → usage/usage.json"
-	note="Height is a count of delegations, not of occurrences: each is counted once, on the day it first crossed that line."
+	note="Height counts delegations rather than occurrences; each is counted once, on the day of its first matching mention."
 	controls={diffusion.options.length ? referentPicker : undefined}
 	download={{
 		name: ['unsc', 'usage', 'diffusion', data.model.run_id],
@@ -137,10 +137,9 @@
 			after its first mention.
 		</p>
 		<p>
-			Where several models are published, a case is drawn only if this model and every other place
-			it on the same occurrences well enough: an F1 of at least 0.8 with each. Below that, the first
-			recorded date depends too much on which model was asked. F1 measures agreement between models,
-			not accuracy.
+			Where several models are published, a case is drawn only if this model agrees closely enough
+			with every other model (F1 of at least 0.8 with each). Below that, the first recorded date
+			depends too much on which model was asked. F1 measures agreement between models, not accuracy.
 		</p>
 	{/snippet}
 
@@ -151,14 +150,14 @@
 		</p>
 	{:else if diffusion.refusal === 'no-events'}
 		<p class="refusal">
-			The chronology carries no first this figure can draw for
-			<strong>{diffusion.label}</strong>. Pick another referent above.
+			No first-mention dates are available to draw for
+			<strong>{diffusion.label}</strong>. Select another case above.
 		</p>
 	{:else if diffusion.refusal === 'unstable-referent'}
 		<p class="refusal">
 			<strong>First-mention dates are withheld for {diffusion.label}.</strong>
 			{#if diffusion.reliability === null || diffusion.reliability === undefined}
-				The models place it too rarely to measure how well they agree on it.
+				The models assign this case too rarely to measure how well they agree on it.
 			{:else}
 				The lowest agreement with another model is an F1 of {decimal(diffusion.reliability)}, below
 				the required {decimal(DIFFUSION_RELIABILITY)}.
@@ -176,8 +175,8 @@
 			)} a rejection. An affiliation can appear in both curves if different passages receive those labels.
 			{#if diffusion.exposed}
 				{count(diffusion.exposed)} affiliations spoke in at least one meeting where {diffusion.label}
-				was named ({percent(diffusion.totals.mention / diffusion.exposed)} placed the word on it); read
-				the curves against that number, not against every state.
+				was named ({percent(diffusion.totals.mention / diffusion.exposed)} applied the word to it). Compare
+				the curves against that total rather than against all UN member states.
 			{/if}
 		</p>
 

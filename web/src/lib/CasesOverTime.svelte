@@ -253,8 +253,8 @@
 			These are a model's labels, not yet checked against a human reading. Before 1992 a year holds
 			few occurrences, so one wrong label moves it; the share is withheld below {count(
 				data.minimum_occurrences
-			)} occurrences. {#if plan.compared}A disagreement may concern any label, not only the case; it
-				measures stability between models, not error.{/if}
+			)} occurrences. {#if plan.compared}A disagreement may affect any field, and shows consistency
+				between models rather than error.{/if}
 		</p>
 	{/snippet}
 	{#snippet more()}
@@ -269,7 +269,7 @@
 	{/snippet}
 
 	{#if plan.refusal}
-		<p class="refusal">{data.model.label} carries no dated occurrences to lay on a timeline.</p>
+		<p class="refusal">{data.model.label} has no dated occurrences to plot over time.</p>
 	{:else}
 		<Chart
 			bind:this={chart}

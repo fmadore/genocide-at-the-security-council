@@ -250,10 +250,10 @@
 
 	{#snippet reading()}
 		<p>
-			One row per pair of decades. The solid bar is composition, the change from speeches moving
-			between groups; the outlined bar is within, the change inside the same groups. The tick is the
-			net change, which the two bars add to. Right of the line raises the share. Select a row to
-			list the groups that moved it most.
+			One row per pair of decades. The solid bar shows how much the share changed because speeches
+			shifted between groups; the outlined bar shows change inside the same groups. The tick marks
+			the net change (their sum). Right of the line raises the share. Select a row to list the main
+			groups behind it.
 		</p>
 	{/snippet}
 	{#snippet caveat()}
@@ -269,16 +269,16 @@
 		<p>
 			The decade's speeches come from the annual series, whose decade shares agree with these. The
 			1940s hold only 1946 to 1949{#if end}, and the {end.decade}s only to {endText}{/if}, so the
-			last row compares a part-decade with a whole one. A group's contribution is its composition
-			and within parts together; the artefact names the largest few, so a list need not add to the
-			change.
+			last row compares a part-decade with a whole one. A group's contribution combines its shift in
+			share and its within-group change; only the largest groups are listed, so they need not add to
+			the full change.
 		</p>
 	{/snippet}
 
 	{#if result.refusal}
 		<p class="refusal">
 			{result.refusal === 'no-splits'
-				? 'The artefact holds no decomposition to draw.'
+				? 'No decomposition data are available to draw.'
 				: 'This grouping holds no decade pairs.'}
 		</p>
 	{:else}

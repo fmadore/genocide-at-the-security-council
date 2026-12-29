@@ -952,8 +952,8 @@
 		{/snippet}
 		{#snippet caveat()}
 			<p>
-				The denominator is all speeches in each year. The reading-set selector changes this figure
-				only; the term charts below use their own controls and retain their yearly denominators.
+				Shares divide by all speeches in each year. The reading-set selector changes this figure
+				only; the term charts below use their own controls and keep their yearly speech totals.
 			</p>
 		{/snippet}
 
@@ -1050,11 +1050,11 @@
 		{#snippet more()}
 			<p>
 				{#if genocideFreeAtrocity}
-					The pipeline names <strong>{count(genocideFreeAtrocitySpeeches)} speeches</strong> as
-					<em>atrocity vocabulary without the word</em>: they use <em>ethnic cleansing</em>,
-					<em>crimes against humanity</em> or <em>war crimes</em> and contain no
-					<code>genocid*</code> match. A speech using two phrases enters once. It bounds a comparison;
-					it does not treat the phrases as interchangeable.
+					The <strong>{count(genocideFreeAtrocitySpeeches)} speeches</strong> labelled
+					<em>atrocity vocabulary without the word</em> use <em>ethnic cleansing</em>,
+					<em>crimes against humanity</em> or <em>war crimes</em> without matching
+					<code>genocid*</code>. A speech using two phrases counts once. Grouping them provides a
+					baseline for comparison, without treating the phrases as interchangeable.
 				{:else}
 					This release lacks the combined comparison set; the single-term series remain.
 				{/if}
@@ -1318,9 +1318,9 @@
 	<Figure
 		fullscreen
 		title="The vocabulary's calendar"
-		question="Month by month, are there times of year when the Council reaches for this vocabulary more than others?"
+		question="Month by month, are there times of year when the Council uses this vocabulary more often?"
 		source="04_series.py → series/monthly.json"
-		note="Shading always carries a rate, never a count. Twice as strong is not twice the rate — read the key. A hatched square has no rate; it is not a zero."
+		note="Shading shows a rate (use the key for values, as the scale is non-linear). Hatched squares mean too few speeches for a rate, not zero."
 		download={{
 			name: ['unsc', 'month-grid', gridMeasure],
 			table: () =>
@@ -1478,8 +1478,8 @@
 	>
 		{#snippet reading()}
 			<p>
-				Each row combines the same calendar month across {byMonth.years.length} years. Rates use the combined
-				counts and denominators. <strong>Without</strong> excludes {column.excludedYears.join(
+				Each row combines the same calendar month across {byMonth.years.length} years, dividing combined
+				matches by combined speech totals. <strong>Without</strong> excludes {column.excludedYears.join(
 					' and '
 				)} to show how much those peak years affect the pattern. {#if linkable}Select a month to
 					read its passages across all years.{:else}Select an individual term above to enable
@@ -1586,9 +1586,9 @@
 		{/snippet}
 		{#snippet reading()}
 			<p>
-				Each line is one category measured against itself &mdash; its speeches using
-				<code>genocid*</code>, divided by all its speeches &mdash; inside its 95% Wilson band. A
-				category that spoke rarely is not pushed down for it.
+				Each line divides one category's speeches using <code>genocid*</code> by all its own
+				speeches, inside a 95% interval adjusted for shared meetings. Smaller categories are not
+				pushed down by larger ones.
 				{#if split === 'participanttype'}Participant type is the role recorded in the source corpus;
 					each point links to the concordance for that role and year.{/if}
 			</p>
@@ -1596,15 +1596,14 @@
 		{#snippet caveat()}
 			<p>
 				A share is drawn only where the category held at least {count(splitMinimum)} speeches in the year;
-				below that the line breaks, and the table and tooltip keep the counts. One speech out of one is
-				not a rate of 100%. Bands allow for shared meetings and omit text-error uncertainty.
+				below that the line breaks, while the table and tooltip keep the counts. Intervals adjust for
+				speeches sharing a meeting, but do not account for scanning errors.
 			</p>
 		{/snippet}
 		{#snippet more()}
 			<p>
-				An em dash in the evidence column means the concordance does not carry that split, not that
-				the category has no speeches; speaker group, participant type and agenda item carry exact
-				links.
+				A dash in the evidence column means that breakdown cannot be linked directly to the
+				concordance; speaker group, participant type and agenda item carry direct links.
 			</p>
 		{/snippet}
 

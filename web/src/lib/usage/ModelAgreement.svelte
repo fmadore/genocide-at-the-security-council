@@ -147,7 +147,8 @@
 			<p class="quiet">
 				Agreement is the share of identical labels. Kappa corrects it for the agreement each model's
 				label counts would give by chance, and is left out where one label covers more than 99% of a
-				model's answers. PABAK corrects as if every label were equally likely.
+				model's answers. PABAK corrects as if every label were equally likely. Fleiss's κ extends
+				chance-adjusted agreement across three or more models together.
 			</p>
 
 			<h3>The same model, asked twice</h3>
