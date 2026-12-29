@@ -6,7 +6,7 @@
 	 * every word is a link a keyboard can reach, and so the export is the
 	 * drawing itself.
 	 */
-	import { colours } from './theme';
+	import { colours, FONT } from './theme';
 	import { dotPosition, dotRadius, dotScale, spreadFill } from './dotplot';
 	import { count, decimal, signed } from './format';
 	import type { Word } from './types';
@@ -82,10 +82,11 @@
 	<svg
 		bind:this={element}
 		viewBox="0 0 {WIDTH} {height}"
-		width="100%"
+		width={WIDTH}
+		{height}
 		role="group"
 		aria-label={description}
-		style:font-family="var(--sans)"
+		font-family={FONT}
 		class="dotplot"
 	>
 		<g class="axis">
@@ -151,7 +152,7 @@
 				<rect
 					x={WIDTH - 24 - SPREAD}
 					y={cy - 5}
-					width={SPREAD * spreadFill(word.dp)}
+					width={SPREAD * Math.sqrt(spreadFill(word.dp))}
 					height="10"
 					fill={$colours.inkFaint}
 				/>

@@ -1,7 +1,7 @@
 export type SliceKind = 'by_country' | 'by_period' | 'by_speaker_group';
 export type ProfileFacet = 'whole' | SliceKind;
 export type Alignment = 'rank' | 'word';
-export type KeynessView = 'matched' | 'unmatched';
+export type KeynessView = 'matched' | 'dispersed' | 'unmatched';
 
 export interface LanguageState {
 	node: string;
@@ -123,7 +123,11 @@ export function readLanguageState(
 			? askedFloor
 			: defaults.profileFloor;
 	const align = params.get('align') === 'word' ? 'word' : defaults.align;
-	const keynessView = params.get('comparison') === 'unmatched' ? 'unmatched' : defaults.keynessView;
+	const askedComparison = params.get('comparison');
+	const keynessView: KeynessView =
+		askedComparison === 'unmatched' || askedComparison === 'dispersed'
+			? askedComparison
+			: defaults.keynessView;
 	const askedPeriod = params.get('period');
 	const period =
 		askedPeriod && choices.periods.includes(askedPeriod) ? askedPeriod : defaults.period;

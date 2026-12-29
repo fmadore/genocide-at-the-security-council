@@ -93,6 +93,7 @@ def run(args: argparse.Namespace) -> None:
                 reasoning_location=args.reasoning_location,
                 max_output_tokens=annotate.output_ceiling(speech, MAX_OUTPUT_TOKENS),
                 temperature=args.temperature, top_p=args.top_p,
+                top_k=getattr(args, "top_k", None),
             )
             for level in levels for speech in speeches
         ],
@@ -129,6 +130,7 @@ def run(args: argparse.Namespace) -> None:
                 max_output_tokens=annotate.output_ceiling(speech, MAX_OUTPUT_TOKENS),
                 temperature=args.temperature,
                 top_p=args.top_p,
+                top_k=getattr(args, "top_k", None),
             )
             started = time.perf_counter()
             response = api.responses.create(**llm.sdk_request_kwargs(body)).model_dump(mode="json")
@@ -184,7 +186,11 @@ def run(args: argparse.Namespace) -> None:
         "identity_sha256": identity_sha256,
         "created": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "prompt_sha256": pack.sha256,
-        "sampling": {"temperature": args.temperature, "top_p": args.top_p},
+        "sampling": {
+            "temperature": args.temperature,
+            "top_p": args.top_p,
+            **({"top_k": args.top_k} if getattr(args, "top_k", None) is not None else {}),
+        },
         "speeches": used,
         "skipped": skipped,
         "observations": observations,
@@ -211,6 +217,7 @@ def main() -> None:
                         help="speeches beyond --speeches that may stand in for one cut off")
     parser.add_argument("--temperature", type=float, required=True)
     parser.add_argument("--top-p", type=float, required=True)
+    parser.add_argument("--top-k", type=int, default=None)
     run(parser.parse_args())
 
 

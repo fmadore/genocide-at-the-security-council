@@ -329,6 +329,25 @@ export const DATA_ENDPOINTS: readonly DataEndpoint[] = [
 		key_fields: ['codebook', 'totals', 'morphology', 'by_year', 'slices', 'occurrences']
 	},
 	{
+		id: 'institutional',
+		path: 'data/institutional/institutional.json',
+		url: dataUrl('institutional/institutional.json'),
+		format: 'json',
+		epistemic_layer: 'computed_from_record',
+		validated: true,
+		produced_by: '22_institutional.py',
+		description:
+			'UN institutional role disaggregation, meeting outcome and rotating Presidency breakdowns, within-meeting atrocity lexical substitution, canonical agenda crosswalk, and per-decade OCR-artefact proxy diagnostics.',
+		key_fields: [
+			'outcomes',
+			'presidency',
+			'un_roles',
+			'substitution',
+			'agenda_crosswalk',
+			'ocr_quality'
+		]
+	},
+	{
 		id: 'usage_summary',
 		path: 'data/usage/usage.json',
 		url: dataUrl('usage/usage.json'),
@@ -483,6 +502,7 @@ export function llmsText(): string {
 		`- Meetings index, 9,919 meetings (computed): ${dataUrl('meetings.json')}`,
 		`- Full verbatim meeting record (computed, gzipped JSON): ${dataUrl('speeches/{basename}.json.gz')}`,
 		`- Delegation totals and rates (computed): ${dataUrl('countries/countries.json')}`,
+		`- Institutional, UN-branch, outcome, substitution, and OCR diagnostics (computed): ${dataUrl('institutional/institutional.json')}`,
 		`- Annual actor table CSV (computed): ${dataUrl('actor_year/actor_year.csv')}`,
 		`- LLM occurrence classifications — UNVALIDATED PREVIEW (model-derived): ${dataUrl('usage/occurrences.json')}`,
 		`- LLM usage aggregates — UNVALIDATED PREVIEW (model-derived): ${dataUrl('usage/usage.json')}`,

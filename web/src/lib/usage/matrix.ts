@@ -110,6 +110,8 @@ export interface MatrixPlan {
 	columnSort: string;
 	/** The top of the ramp, in the unit in force. The bottom is zero. */
 	high: number;
+	/** True when counts span a wide dynamic range and cell tone uses log1p scaling. */
+	logScale: boolean;
 	minimum: number;
 	cap: number;
 	disclosure: MatrixDisclosure;
@@ -236,11 +238,14 @@ export function matrixPlan(data: Usage, state: UsageState): MatrixPlan {
 			if (cell.state === 'drawn') high = Math.max(high, value(cell));
 		}
 	}
+	const logScale = unit === 'count' && high > 20;
+	const logHigh = logScale ? Math.log1p(high) : 0;
 	for (const row of rows) {
 		for (const cell of row.cells) {
 			if (cell.state !== 'drawn' || high <= 0) continue;
-			cell.weight = value(cell) / high;
-			cell.tone = tone(cell.weight);
+			const v = value(cell);
+			cell.weight = v / high;
+			cell.tone = logScale ? Math.log1p(v) / logHigh : tone(cell.weight);
 		}
 	}
 
@@ -268,6 +273,7 @@ export function matrixPlan(data: Usage, state: UsageState): MatrixPlan {
 		sort,
 		columnSort: state.columns,
 		high,
+		logScale,
 		minimum: data.minimum_occurrences,
 		cap: ROW_CAP,
 		disclosure,

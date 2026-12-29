@@ -20,7 +20,7 @@
 	import { provenanceOf } from '#lib/export.js';
 	import type { ExportRequest } from '#lib/export.js';
 	import { count, points } from '#lib/format.js';
-	import { colours, FONT, neutral } from '#lib/theme.js';
+	import { colours, FONT } from '#lib/theme.js';
 	import {
 		EXPORT_COLUMNS,
 		THIN_USING,
@@ -419,14 +419,24 @@
 									stroke-width="1.5"
 								/>
 							{/if}
-							{#each [{ range: pair.compositionBounds, y: row.bars + BAR / 2, over: neutral(p) }, { range: pair.withinBounds, y: row.bars + BAR + GAP + BAR / 2, over: p.ink }] as whisker (whisker.y)}
+							{#each [{ range: pair.compositionBounds, y: row.bars + BAR / 2, over: p.ink, halo: true }, { range: pair.withinBounds, y: row.bars + BAR + GAP + BAR / 2, over: p.ink, halo: false }] as whisker (whisker.y)}
+								{#if whisker.halo}
+									<line
+										x1={x(whisker.range[0])}
+										x2={x(whisker.range[1])}
+										y1={whisker.y}
+										y2={whisker.y}
+										stroke={p.paper}
+										stroke-width="3"
+									/>
+								{/if}
 								<line
 									x1={x(whisker.range[0])}
 									x2={x(whisker.range[1])}
 									y1={whisker.y}
 									y2={whisker.y}
 									stroke={whisker.over}
-									stroke-width="1"
+									stroke-width="1.2"
 								/>
 							{/each}
 							<line

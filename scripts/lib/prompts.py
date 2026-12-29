@@ -189,7 +189,7 @@ def load_prompt(path: Path) -> PromptPack:
         constraints=constraints,
     )
     user_placeholders = (
-        (*USER_PLACEHOLDERS, SENTENCES_PLACEHOLDER)
+        tuple(SENTENCES_PLACEHOLDER if p == "speech" else p for p in USER_PLACEHOLDERS)
         if SENTENCE_EVIDENCE in constraints
         else USER_PLACEHOLDERS
     )
@@ -262,6 +262,7 @@ def load_prompt_library(path: Path) -> PromptLibrary:
                 system_template=pack.system_template,
                 user_template=pack.user_template,
                 name=f"{ARCHIVE}/{file.name}",
+                constraints=pack.constraints,
             )
         )
 

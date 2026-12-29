@@ -201,11 +201,12 @@ export function slicedExport(
 	};
 }
 
-/** Both readings — matched and unmatched — so the comparison survives the download. */
+/** All keyness readings — matched, dispersed, and unmatched — in one download. */
 export function keynessExport(keyness: Keyness, view: { comparison: KeynessView }): ExportRequest {
 	const rows: (string | number | boolean | null)[][] = [];
-	const readings: [string, typeof keyness.keywords][] = [
+	const readings: [string, typeof keyness.keywords | undefined][] = [
 		['matched', keyness.keywords],
+		['dispersed', keyness.keywords_dispersed],
 		['unmatched', keyness.keywords_unmatched]
 	];
 	for (const [reading, words] of readings) {
@@ -248,7 +249,8 @@ export function keynessExport(keyness: Keyness, view: { comparison: KeynessView 
 			`seed: ${keyness.seed}`,
 			`coverage: ${percent(keyness.coverage)}`
 		],
-		scope: 'both comparisons: like-for-like and whole corpus'
+		scope:
+			'all published comparisons: like-for-like token keyness, speech-level dispersed keyness, and whole corpus'
 	};
 }
 

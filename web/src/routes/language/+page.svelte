@@ -9,6 +9,7 @@
 	import PageMeta from '#lib/PageMeta.svelte';
 	import DotPlot from '#lib/DotPlot.svelte';
 	import FrameProfile from '#lib/FrameProfile.svelte';
+	import InstitutionalSubstitution from '#lib/InstitutionalSubstitution.svelte';
 	import TermMatrix from '#lib/TermMatrix.svelte';
 	import {
 		facetLabel,
@@ -195,7 +196,14 @@
 		});
 
 	const keywords = $derived(
-		keynessView === 'matched' ? data.keyness.keywords : data.keyness.keywords_unmatched
+		keynessView === 'matched'
+			? data.keyness.keywords
+			: keynessView === 'dispersed' && data.keyness.keywords_dispersed?.length
+				? data.keyness.keywords_dispersed
+				: data.keyness.keywords_unmatched
+	);
+	const stabilityByWord = $derived(
+		new Map(data.keyness.stability.keyword_log_ratio.map((row) => [row.word, row]))
 	);
 	/** The dispersion cell: speeches / meetings, with a dash where no meeting was counted. */
 	const spread = (word: { documents: number; meetings: number | null }) =>
@@ -351,9 +359,19 @@
 			profileFloor = state.profileFloor;
 			keynessView = state.keynessView;
 			period = state.period;
+			const askedFacet = params.get('frames-by');
+			const availableFacets = facets(data.frames);
+			if (askedFacet && availableFacets.includes(askedFacet)) {
+				frameFacet = askedFacet;
+			}
+			const askedMember = params.get('frames-member');
+			const availableMembers = frameMembers(data.frames, frameFacet).map((r) => r.member);
+			if (askedMember && availableMembers.includes(askedMember)) {
+				frameMember = askedMember;
+			}
 		},
-		write: () =>
-			languageParams(
+		write: () => {
+			const params = languageParams(
 				{
 					node,
 					width,
@@ -371,7 +389,13 @@
 					period
 				},
 				urlChoices
-			)
+			);
+			const defaultFacet = facets(data.frames)[0] ?? 'period';
+			const defaultMember = frameMembers(data.frames, frameFacet)[0]?.member ?? '';
+			if (frameFacet !== defaultFacet) params.set('frames-by', frameFacet);
+			if (frameMember && frameMember !== defaultMember) params.set('frames-member', frameMember);
+			return params;
+		}
 	});
 
 	/* The aligned rows and the one scale both columns share: `#lib/language`. */
@@ -434,7 +458,8 @@
 			{ title: 'The profile of a term' },
 			{ title: 'The same word in two mouths' },
 			{ title: 'Compared with a like-for-like speech' },
-			{ title: 'Which terms travel together' }
+			{ title: 'Which terms travel together' },
+			{ title: 'Saying atrocity without saying genocide' }
 		]}
 	/>
 
@@ -483,9 +508,8 @@
 		{#snippet caveat()}
 			<p>
 				The denominator is occurrences of the word. Patterns follow written rules and can miss
-				context. These lines are exploratory: intervals are not adjusted for comparing many rows or
-				for repeated mentions within meetings. They do not establish differences in political
-				positions.
+				context. Intervals allow for repeated mentions within meetings, but are not adjusted for
+				comparing many rows. They do not establish differences in political positions.
 			</p>
 		{/snippet}
 		{#snippet more()}
@@ -844,7 +868,7 @@
 		question="Do different speakers, groups or decades use it to do different work?"
 		source="05_lexical.py → lexical/collocates_sliced.json"
 		download={{
-			name: ['unsc', 'collocates-sliced', sliceKind],
+			name: ['unsc', 'collocates-sliced', sliceKind, sliceA, sliceB],
 			table: () => slicedExport(data.sliced, { kind: sliceKind, a: sliceA, b: sliceB })
 		}}
 	>
@@ -1067,7 +1091,10 @@
 			<label>
 				Comparison
 				<select bind:value={keynessView}>
-					<option value="matched">A like-for-like speech</option>
+					<option value="matched">A like-for-like speech (tokens)</option>
+					{#if data.keyness.keywords_dispersed?.length}
+						<option value="dispersed">Speech-level (dispersed)</option>
+					{/if}
 					<option value="unmatched">The whole corpus</option>
 				</select>
 			</label>
@@ -1080,12 +1107,11 @@
 		{#snippet reading()}
 			<p>
 				{#if keynessView === 'matched'}Each speech mentioning genocide is paired with one without
-					it, sharing its {matchedOn(data.keyness.matched_on)}.{:else}Speeches mentioning genocide
-					are compared with the whole corpus.{/if}
-				{#if keynessLrc}Rows rank words by a conservative estimate: the smallest frequency ratio the
-					counts support, allowing for every word tested.{:else}Rows rank words by log ratio after a
-					G² threshold.{/if}
-				Speech and meeting counts show spread.
+					it, sharing its {matchedOn(data.keyness.matched_on)}; brackets show the 50-draw stability
+					range.{:else if keynessView === 'dispersed'}Compares how many paired speeches contain each
+					word rather than raw token totals, reducing single-speech bursts.{:else}Speeches
+					mentioning genocide are compared with the whole corpus.{/if}
+				{#if keynessLrc}Rows rank by conservative log ratio.{:else}Rows rank by log ratio.{/if}
 				<a href="{resolve('/methods')}#keyness">Matching details</a>.
 			</p>
 		{/snippet}
@@ -1163,7 +1189,13 @@
 						<td class="num">{count(w.target)}</td>
 						<td class="num">{count(Math.round(w.g2))}</td>
 						{#if keynessLrc}<td class="num">{signed(keywordEffect(w))}</td>{/if}
-						<td class={['num', { point: keynessLrc }]}>{signed(w.log_ratio)}</td>
+						<td class={['num', { point: keynessLrc }]}>
+							{signed(w.log_ratio)}
+							{#if keynessView === 'matched' && stabilityByWord.has(w.word)}
+								{const st = $derived(stabilityByWord.get(w.word)!)}
+								<span class="stab">[{signed(st.p05)}, {signed(st.p95)}]</span>
+							{/if}
+						</td>
 						<td class="num">{spread(w)}</td>
 						<td class="num">{decimal(w.dp)}</td>
 						{#if keynessView === 'unmatched'}
@@ -1250,6 +1282,8 @@
 			</table>
 		</details>
 	</Figure>
+
+	<InstitutionalSubstitution data={data.institutional} />
 
 	<p class="onward">
 		The <a href={resolve('/concordance')}>Concordance</a> lets you inspect matching passages and open
@@ -1554,6 +1588,14 @@
 	/* The keyness table's point estimate, second to the conservative figure. */
 	.point {
 		color: var(--ink-3);
+	}
+
+	.stab {
+		font-size: var(--step--2);
+		color: var(--ink-3);
+		white-space: nowrap;
+		margin-left: 0.35em;
+		font-variant-numeric: tabular-nums;
 	}
 
 	/* The selection word's own forms, marked as a speaker's own name is. */

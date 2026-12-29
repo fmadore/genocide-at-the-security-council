@@ -206,11 +206,12 @@
 		gap: var(--sp-4);
 		min-width: 0;
 		margin: 0;
-		padding: 0;
+		padding: 0 1.5rem 0 0;
 		overflow-x: auto;
 		scrollbar-width: thin;
 		list-style: none;
 		counter-reset: figure;
+		mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
 	}
 
 	li {
@@ -272,6 +273,8 @@
 		ol {
 			flex-wrap: wrap;
 			overflow-x: visible;
+			padding-right: 0;
+			mask-image: none;
 		}
 	}
 </style>

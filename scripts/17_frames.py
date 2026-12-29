@@ -15,12 +15,12 @@ Three things this step is careful about, in each case a way for the table to be
 wrong while looking right.
 
 - **A share is not a count.** Every frame's share of a year or a speaker group is
-  a binomial proportion with a known denominator, so it travels with its Wilson
-  interval (`series.wilson_interval`), and the annual series is tested for a
-  change point against a null that permutes *meetings* rather than occurrences
-  (`series.meeting_blocks`, `series.rate_change_point`). One debate that used the
-  word two hundred times counts as one draw. That is the machinery roadmap S1
-  landed for the rate series, applied here to composition.
+  a binomial proportion with a known denominator, so it travels with its
+  meeting-clustered Wilson interval (`series.design_effect` + `series.wilson_interval`),
+  and the annual series is tested for a change point against a null that permutes
+  *meetings* rather than occurrences (`series.meeting_blocks`, `series.rate_change_point`).
+  One debate that used the word two hundred times counts as one draw. That is the
+  machinery roadmap S1 landed for the rate series, applied here to composition.
 - **The denominator is occurrences, not speeches.** Everything on this artefact
   divides by occurrences of the node, so it describes how the word was used, not
   how often. A frame's share rising while the rate falls is a real and different
@@ -31,9 +31,9 @@ wrong while looking right.
   1990s occurrences fall outside the codebook against a tenth of 2018's. A frame
   that gained share while the residue shrank may have gained nothing.
 
-Triangulation is optional. The migrated corpus currently has no selected model
-run, so the frames are computed from text and the model block is explicitly
-empty. A future run can be crossed with them without changing the frame counts.
+Triangulation is optional: when published model runs are listed in
+`published_runs.txt`, the frames are crossed with each run without changing the
+frame counts; `--no-model` skips triangulation and writes an empty model block.
 
 Usage:
     python scripts/17_frames.py [--trials 2000] [--no-model]
@@ -547,7 +547,11 @@ def run(width: int, trials: int, seed: int, alpha: float, use_model: bool) -> No
         "codebook": node_frames.codebook_rows(),
         "totals": {
             "frames": node_frames.share_block(
-                counts, len(occurrences), MINIMUM_OCCURRENCES, matched=matched
+                counts,
+                len(occurrences),
+                MINIMUM_OCCURRENCES,
+                matched=matched,
+                occurrences=occurrences,
             ),
             "frames_per_occurrence": [
                 {"matched": int(number), "occurrences": int(count)}

@@ -40,7 +40,11 @@ from lib.paths import (
 
 def columns_needed(lex: lexicon.Lexicon) -> list[str]:
     """Only what the extraction reads. The frame is 131 MB; most of it is text."""
-    return [*kwic.REQUIRED, *(f"{lexicon.HAS}{term.name}" for term in lex.active)]
+    return [
+        *kwic.REQUIRED,
+        *(f"{lexicon.HAS}{term.name}" for term in lex.active),
+        *(f"{lexicon.COUNT}{term.name}" for term in lex.active),
+    ]
 
 
 def write_term(
@@ -94,6 +98,10 @@ def check_against_flags(speeches: pd.DataFrame, entries: list[dict]) -> list[str
     for entry in entries:
         column = f"{lexicon.COUNT}{entry['term']}"
         if column not in speeches.columns:
+            problems.append(
+                f"{entry['term']}: count column {column!r} missing from loaded frame; "
+                "cannot verify occurrence total"
+            )
             continue
         expected = int(speeches[column].sum())
         if entry["count"] != expected:

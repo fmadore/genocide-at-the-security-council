@@ -16,6 +16,7 @@ writes a manifest of what it took.
     derived/frames/frames.json     → static/data/frames/
     derived/actor_year/            → static/data/actor_year/
     derived/semantic/              → static/data/semantic/
+    derived/institutional/         → static/data/institutional/
 
 `09_export_speeches.py` is the one exception and writes its 425 MB straight to
 `web/static/data/speeches/`. Copying that twice to preserve a symmetry nobody
@@ -48,6 +49,7 @@ from lib.paths import (
     CONTRACT,
     COUNTRIES,
     FRAMES,
+    INSTITUTIONAL,
     KWIC,
     LEXICAL,
     ROOT,
@@ -81,6 +83,7 @@ PARTS = [
     ((FRAMES,), "frames", "17_frames.py"),
     ((ACTOR_YEAR,), "actor_year", "20_actor_year.py"),
     ((SEMANTIC,), "semantic", "21_semantic_map.py"),
+    ((INSTITUTIONAL,), "institutional", "22_institutional.py"),
 ]
 
 #: Written by 09, not copied. Listed so the manifest describes the whole payload
@@ -139,6 +142,7 @@ FILE_BUDGETS: list[tuple[str, int]] = [
     ("series/*", 1_250_000),  # 904,475: monthly.json
     ("lexical/*", 250_000),  # 183,207: collocates_sliced.json
     ("frames/*", 175_000),  # 127,658: frames.json
+    ("institutional/*", 250_000),
     ("*", 100_000),  # 55,917: scopes.json
 ]
 

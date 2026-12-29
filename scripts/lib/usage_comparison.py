@@ -29,6 +29,7 @@ from .agreement import (
     _round,
     _text,
     chance_corrected,
+    fleiss_kappa,
     jaccard,
     krippendorff_alpha_masi,
     per_label_kappa,
@@ -312,6 +313,7 @@ def consensus_block(runs: Sequence[tuple[str, Rows]]) -> dict[str, object]:
         largest = [max(Counter(run[key][field] for run in read).values()) for key in shared]
         whole = sum(agreed[field])
         majority = sum(len(read) / 2 < count < len(read) for count in largest)
+        fk = fleiss_kappa([[run[key][field] for key in shared] for run in read])
         fields.append(
             {
                 "field": field,
@@ -322,6 +324,7 @@ def consensus_block(runs: Sequence[tuple[str, Rows]]) -> dict[str, object]:
                 "majority_share": _round(majority / n),
                 "no_majority": n - whole - majority,
                 "no_majority_share": _round((n - whole - majority) / n),
+                "fleiss_kappa": fk,
             }
         )
     function = sum(agreed[MULTI_LABEL_FIELD])
@@ -341,7 +344,10 @@ def consensus_block(runs: Sequence[tuple[str, Rows]]) -> dict[str, object]:
 
 
 def asked_again(
-    rows: Sequence[Mapping[str, object]], earlier: Sequence[Mapping[str, object]]
+    rows: Sequence[Mapping[str, object]],
+    earlier: Sequence[Mapping[str, object]],
+    *,
+    same_day_retest: bool = False,
 ) -> tuple[list[Mapping[str, object]], int]:
     """The rows whose passage was really put to the model a second time, and the copies.
 
@@ -349,6 +355,9 @@ def asked_again(
     rows over where nothing about the passage changed. Such a row is the earlier
     answer and not a second one, down to the rationale and the date, and
     counting it as agreement reports a model that never contradicts itself.
+    When `same_day_retest` is True (two independent runs made on the same UTC
+    date with no carry-over), identical answers are genuine retest agreement
+    rather than carried copies.
     """
     before = {_text(row.get("occurrence_id")): row for row in earlier}
     fields = ("annotated_at", "rationale", "evidence_quote", *COMPARED_FIELDS)
@@ -358,7 +367,9 @@ def asked_again(
         previous = before.get(_text(row.get("occurrence_id")))
         if previous is None:
             continue
-        if all(_text(row.get(field)) == _text(previous.get(field)) for field in fields):
+        if not same_day_retest and all(
+            _text(row.get(field)) == _text(previous.get(field)) for field in fields
+        ):
             copies += 1
         else:
             fresh.append(row)
@@ -372,6 +383,7 @@ def retest_row(
     run_id: str,
     retest_run_id: str,
     minimum: int = RETEST_MINIMUM,
+    same_day_retest: bool = False,
 ) -> dict[str, object]:
     """One model, one prompt, asked twice: how far it agrees with itself.
 
@@ -382,7 +394,7 @@ def retest_row(
     passages asked again. Not an accuracy: a model that always agrees with
     itself may always be wrong.
     """
-    fresh, copies = asked_again(rows, earlier)
+    fresh, copies = asked_again(rows, earlier, same_day_retest=same_day_retest)
     enough = len(fresh) >= minimum
     pair = pair_block(fresh, earlier)
     return {

@@ -288,6 +288,7 @@ def rebind(staged: Path, corpus: Path, excluded: frozenset[str] = frozenset()) -
                 "links_removed": links,
             }
             meta["speeches"] = len(points)
+            manifest["speeches"] = len(points)
         for number in range(256):
             name = f"neighbours/{number}.json"
             manifest["files"][name] = artifacts.sha256(staged / name)

@@ -192,10 +192,10 @@ def align(source: str, spans: list[tuple[int, int, str]]) -> Result:
         if 0 <= index < len(spans):
             start, end, candidate = spans[index]
             covered = start <= position < end
-            # `end >= position + len(word)`, not `position < end`: the tagger
-            # token has to span the whole surface token, or its lemma describes
-            # only a fragment of it.
-            if start <= position and end >= position + len(word):
+            # Exact token boundary equality: the tagger token must start and end
+            # where `lexical.tokenise` does, preventing one wide tagger span
+            # from duplicating its lemma across multiple surface sub-tokens.
+            if start == position and end == position + len(word):
                 lemma = lexical.fold(candidate.strip())
         # Only a well-formed word is accepted; anything else — a document symbol,
         # a currency sign, two words glued by OCR punctuation, or an empty string
@@ -253,6 +253,7 @@ def mapping(sources, rows, limit: int | None = None) -> list[dict[str, object]]:
     on a word appearing 40,000 times matters, and one on a hapax does not.
     """
     pairs: Counter[tuple[str, str]] = Counter()
+    unchanged: set[str] = set()
     for source, row in zip(sources, rows, strict=True):
         surface = lexical.tokenise(source).words
         lemmas = decode(row)
@@ -261,6 +262,8 @@ def mapping(sources, rows, limit: int | None = None) -> list[dict[str, object]]:
         for word, lemma in zip(surface, lemmas, strict=True):
             if word != lemma:
                 pairs[(word, lemma)] += 1
+            else:
+                unchanged.add(lemma)
 
     collapsed: dict[str, set[str]] = {}
     for (word, lemma), _ in pairs.items():
@@ -271,7 +274,7 @@ def mapping(sources, rows, limit: int | None = None) -> list[dict[str, object]]:
             "surface": word,
             "lemma": lemma,
             "occurrences": count,
-            "forms_merged_into_lemma": len(collapsed[lemma]) + 1,
+            "forms_merged_into_lemma": len(collapsed[lemma]) + (1 if lemma in unchanged else 0),
         }
         for (word, lemma), count in pairs.most_common(limit)
     ]

@@ -185,6 +185,7 @@ def annual_table(speeches: pd.DataFrame, measure: str, minimum: int = MIN_SPEECH
     if speeches[["row_id", "year", "country_org", "meeting_symbol"]].isna().any().any() or speeches.row_id.duplicated().any():
         raise ValueError("annual tables require unique speech IDs and complete grouping fields")
     has, count = series.columns_for("terms", measure)
+    has_proc = "source_procedural" in speeches.columns
     speakers = sorted(speeches.country_org.unique())
     tables = []
     for year in range(int(speeches.year.min()), int(speeches.year.max()) + 1):
@@ -196,6 +197,26 @@ def annual_table(speeches: pd.DataFrame, measure: str, minimum: int = MIN_SPEECH
         table["withheld_reason"] = ["no speeches" if n == 0 else "below minimum" if n < minimum else "" for n in table.held]
         if int(table.held.sum()) != len(selected) or int(table.speeches.sum()) != int(selected[has].sum()) or int(table.occurrences.sum()) != int(selected[count].sum()) or int(table.words.sum()) != int(selected.words.sum()):
             raise ValueError(f"annual totals do not reconcile for {year}")
+        if has_proc:
+            sub_selected = selected.loc[~procedural_mask(selected["source_procedural"])]
+            if sub_selected.empty:
+                sub = pd.DataFrame(index=speakers)
+                for col in ("held", "words", "speeches", "occurrences"):
+                    sub[col] = 0
+                for col in ("speech_rate", "speech_rate_low", "speech_rate_high", "token_rate"):
+                    sub[col] = np.nan
+                sub["sufficient"] = False
+            else:
+                sub = by_country(sub_selected, has, count).reindex(speakers)
+                for col in ("held", "words", "speeches", "occurrences"):
+                    sub[col] = sub[col].fillna(0).astype(int)
+                sub = withhold_below(sub, minimum)
+            for col in (
+                "held", "words", "speeches", "occurrences",
+                "speech_rate", "speech_rate_low", "speech_rate_high",
+                "token_rate", "sufficient",
+            ):
+                table[f"substantive_{col}"] = sub[col]
         tables.append(table.assign(year=year, measure=measure).reset_index(names="country_org"))
     return pd.concat(tables, ignore_index=True)
 
@@ -421,7 +442,12 @@ def exposure(speeches: pd.DataFrame, has_column: str) -> pd.DataFrame:
         other_first = np.where(
             own, second_at.reindex(where).to_numpy(), earliest_at.reindex(where).to_numpy()
         )
-        after = spoke["last"].to_numpy() > other_first  # False where nobody else used it
+        first_use = spoke["first_use"].to_numpy()
+        # A delegation that already introduced or used the word before another
+        # speaker's first use is neither exposed to follow nor silent when it
+        # speaks again later in the same meeting (ROADMAP #29).
+        not_already_used = np.isnan(first_use) | (first_use > other_first)
+        after = (~own) & not_already_used & (spoke["last"].to_numpy() > other_first)
         attended["after"] = after
         attended["joined_after"] = after & (spoke["last_use"].to_numpy() > other_first)
 

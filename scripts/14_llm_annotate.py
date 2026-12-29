@@ -281,6 +281,7 @@ def _run(args: argparse.Namespace) -> None:
                             reasoning_location=args.reasoning_location,
                             temperature=args.temperature,
                             top_p=args.top_p,
+                            top_k=getattr(args, "top_k", None),
                         )
                     ),
                 }
@@ -313,6 +314,7 @@ def _run(args: argparse.Namespace) -> None:
             reasoning_location=args.reasoning_location,
             temperature=args.temperature,
             top_p=args.top_p,
+            top_k=getattr(args, "top_k", None),
             workers=args.concurrency,
             raw=raw,
             on_result=record.checkpoint,
@@ -385,6 +387,7 @@ def main() -> None:
     parser.add_argument("--concurrency", type=int, default=4, help="requests in flight")
     parser.add_argument("--temperature", type=float, required=True, help="sampling temperature")
     parser.add_argument("--top-p", type=float, required=True, help="nucleus-sampling probability")
+    parser.add_argument("--top-k", type=int, default=None, help="optional top-k token cutoff")
     parser.add_argument(
         "--batch",
         action="store_true",

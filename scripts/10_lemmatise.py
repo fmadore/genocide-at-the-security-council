@@ -247,12 +247,34 @@ def run(model: str, limit: int, processes: int, batch_size: int, pairs_path: Pat
         f"— boundary disagreements and malformed lemmas"
     )
 
+    stopwords = lexical.load_stopwords()
+    # Prevent stopword-to-nonstopword leaks (e.g. `does -> doe`, `further -> far`)
+    # by reverting any stopword token whose tagger lemma escaped the stoplist.
+    reverted_leaks = 0
+    cleaned_rows: list[str] = []
+    for body, row in zip(bodies, rows, strict=True):
+        surface_words = lexical.tokenise(body).words
+        lemma_words = lemmas.decode(row)
+        if len(surface_words) == len(lemma_words):
+            fixed = []
+            for word, lemma in zip(surface_words, lemma_words, strict=True):
+                if word in stopwords and lemma not in stopwords:
+                    fixed.append(word)
+                    reverted_leaks += 1
+                else:
+                    fixed.append(lemma)
+            cleaned_rows.append(lemmas.encode(fixed))
+        else:
+            cleaned_rows.append(row)
+    rows = cleaned_rows
+    if reverted_leaks:
+        console.warn(f"reverted {reverted_leaks:,} stopword-to-nonstopword lemma leaks to surface forms")
+
     # Check every merge for stopword leakage, not just the truncated audit head.
     all_pairs = lemmas.mapping(bodies, rows)
     pairs = all_pairs[:MAPPING_LIMIT]
     console.info(f"{len(pairs):,} surface forms changed")
 
-    stopwords = lexical.load_stopwords()
     leaks = lemmas.stopword_check(stopwords, all_pairs)
     # Capped: a systematic fault produces hundreds of these, and a log that
     # scrolls for a screen is a log nobody reads to the end. The full list goes

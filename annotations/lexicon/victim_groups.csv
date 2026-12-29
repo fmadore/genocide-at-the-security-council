@@ -79,7 +79,7 @@ arabs—and particularly palestinians,,Arabs,no
 inhabitants of the occupied arab lands,,Arabs,no
 inhabitants of the occupied arab territories,,Arabs,no
 local arab population,,Arabs,no
-non-arab populations,,Arabs,no
+non-arab populations,darfur,"Fur, Masalit and Zaghawa (Darfur)",no
 peaceful arab inhabitants,,Arabs,no
 population in the occupied arab territories,,Arabs,no
 1.5 million armenians,,Armenians,no
@@ -119,7 +119,7 @@ population of what was then east pakistan,,Bengalis (East Pakistan),no
 "refugees from bangladesh, then east pakistan",,Bengalis (East Pakistan),no
 20 million black africans,,Black South Africans,no
 black majority,,Black South Africans,no
-black people,,Black South Africans,no
+black people,apartheid_south_africa,Black South Africans,no
 black people of south africa,,Black South Africans,no
 black people of south africa themselves,,Black South Africans,no
 black population,,Black South Africans,no
@@ -503,7 +503,7 @@ iraqi people,,Iraqis,no
 iraqi population,,Iraqis,no
 iraqi shiites in the south,,Iraqis,no
 iraqis,,Iraqis,no
-over 2 million iraqi kurds,,Iraqis,no
+over 2 million iraqi kurds,,Kurds,no
 "over 4 million iraqis — muslims, yazidis and christians",,Iraqis,no
 people of iraq,,Iraqis,no
 people of iraq and syria,,Iraqis,no
@@ -1021,9 +1021,9 @@ people of south ossetia,,South Ossetians,no
 his own citizens in the south of sudan,,South Sudanese,no
 population of south sudan,,South Sudanese,no
 populations of south sudan,,South Sudanese,no
-his people,,Speaker's own people (unspecified),no
+his people,,Civilians and populations (unspecified),no
 hundreds of thousands of our fellow human beings,,Speaker's own people (unspecified),no
-its own people,,Speaker's own people (unspecified),no
+its own people,,Civilians and populations (unspecified),no
 more than one million of our people,,Speaker's own people (unspecified),no
 my people,,Speaker's own people (unspecified),no
 my people in europe,,Speaker's own people (unspecified),no
@@ -1052,7 +1052,7 @@ turkish cypriot people,,Turkish Cypriots,no
 turkish cypriots,,Turkish Cypriots,no
 turkish race,,Turkish Cypriots,no
 turks,,Turkish Cypriots,no
-a targeted group,,Tutsi,no
+a targeted group,,Civilians and populations (unspecified),no
 "approximately 2,000 tutsi refugees",,Tutsi,no
 "approximately 800,000 tutsi and moderate hutu",,Tutsi,no
 communities and families belonging to a particular ethnic group in rwanda,,Tutsi,no

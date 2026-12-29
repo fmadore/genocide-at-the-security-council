@@ -928,7 +928,7 @@ def test_a_kappa_that_was_never_defined_is_not_reported_as_withheld() -> None:
     # the two readings are different findings.
     undefined = agreement.chance_corrected(["a"] * 5, ["a"] * 5, categories=3)
     assert undefined["kappa"] is None
-    assert undefined["kappa_withheld"] is True
+    assert undefined["kappa_withheld"] is False
     empty = agreement.chance_corrected([], [], categories=3)
     assert (empty["kappa"], empty["kappa_withheld"], empty["pabak"]) == (None, False, None)
 
@@ -1864,8 +1864,19 @@ def test_a_corrected_share_counts_only_eligible_occurrences() -> None:
     # 10 of the 70 eligible are `rejects`; the coders agree, so nothing moves.
     assert rejects["model_share"] == pytest.approx(10 / 70)
     assert rejects["corrected_share"] == pytest.approx(10 / 70)
-    # No superpopulation term: a model the coders never contradict has no spread.
-    assert rejects["low"] == rejects["high"] == pytest.approx(10 / 70)
+    # A partial sample (pi = 0.7 < 1) with zero observed discrepancy carries a
+    # finite-population-corrected Wilson uncertainty bound rather than a
+    # degenerate zero-width Wald interval.
+    assert 0.0 <= rejects["low"] < rejects["corrected_share"] < rejects["high"] <= 1.0
+    # Under a full census (pi = 1.0), finite-population sampling error is truly 0.
+    census = pd.DataFrame({"occurrence_id": model["occurrence_id"], "pi_union": 1.0})
+    census_shares = {
+        b["field"]: b for b in gold_estimates.corrected_shares(annotations, model, census)
+    }
+    census_rejects = next(
+        row for row in census_shares["speaker_position"]["categories"] if row["category"] == "rejects"
+    )
+    assert census_rejects["low"] == census_rejects["high"] == pytest.approx(10 / 70)
 
 
 def test_an_unadjudicated_disagreement_holds_the_weighted_figures() -> None:
@@ -2038,7 +2049,9 @@ def test_pending_adjudication_in_incomplete_frame_does_not_block_completed_frame
     design = pd.DataFrame(
         {
             "occurrence_id": [*ids, "cov0", "cov1"],
-            "pi_probability": [*[0.5] * 40, 0.0, 0.0],
+            # Probability frame spans the entire population (every unit has pi > 0),
+            # while cov0/cov1 were drawn only into the incomplete coverage frame.
+            "pi_probability": [0.5] * 42,
             "pi_coverage": [*[0.0] * 40, 1.0, 1.0],
             "pi_union": [*[0.5] * 40, 1.0, 1.0],
         }
@@ -2056,6 +2069,47 @@ def test_pending_adjudication_in_incomplete_frame_does_not_block_completed_frame
     }
     assert cs["speaker_position"]["state"] == "computed"
     assert cs["speaker_position"]["pending_adjudication"] == 0
+
+
+def test_purposive_frame_alone_waits_for_population_positivity() -> None:
+    """Completing only a purposive frame whose support leaves part of the corpus
+    at pi == 0 must not publish corpus-wide weighted accuracy or corrected shares."""
+    ids = [f"o{i:02d}" for i in range(40)]
+    extra = [f"u{i:02d}" for i in range(40)]
+    model = pd.DataFrame(
+        {
+            "occurrence_id": [*ids, *extra],
+            "verdict": "true_positive",
+            "evidence_valid": True,
+            "speaker_position": "asserts",
+            "concrete_case": "yes",
+        }
+    )
+    annotations_df = pd.DataFrame([row for oid in ids for row in coded(oid)])
+    candidates = pd.DataFrame(
+        {
+            "occurrence_id": [*ids, "u00"],
+            "sampling_frame": [*["model_strata"] * 40, "probability"],
+        }
+    )
+    design = pd.DataFrame(
+        {
+            "occurrence_id": [*ids, *extra],
+            "pi_probability": [0.1] * 80,
+            "pi_model_strata": [*[0.8] * 40, *[0.0] * 40],
+            "pi_union": [*[0.82] * 40, *[0.1] * 40],
+        }
+    )
+    wa = {
+        row["field"]: row
+        for row in gold_estimates.weighted_accuracy(annotations_df, model, design, candidates)
+    }
+    cs = {
+        row["field"]: row
+        for row in gold_estimates.corrected_shares(annotations_df, model, design, candidates)
+    }
+    assert wa["speaker_position"]["state"] == "waiting"
+    assert cs["speaker_position"]["state"] == "waiting"
 
 
 def test_nothing_coded_leaves_the_split_empty() -> None:

@@ -16,7 +16,7 @@ rather than a discourse.
 Every series carries three numbers for the same period — speeches, occurrences,
 and both rates — because the three tell different stories and the raw one tells
 the wrong story by default. Annual speech volume varies substantially across
-1946-2024; anything not divided by that is partly a chart of the Council's growth. Every
+1946-2026; anything not divided by that is partly a chart of the Council's growth. Every
 speech rate also carries its Wilson 95% interval, so a share is published with
 the width its denominator gives it rather than as a bare point.
 
@@ -304,16 +304,17 @@ def build_note(
     peak_raw = int(genocide["occurrences"].idxmax())
     peak_rate = int(genocide["speech_rate"].idxmax())
 
+    sufficient = annual.get("sufficient", [True] * len(years))
     rows = [
         [
             year,
             f"{corpus.loc[year, 'speeches']:,}",
             f"{genocide.loc[year, 'speeches']:,}",
             f"{genocide.loc[year, 'occurrences']:,}",
-            f"{genocide.loc[year, 'speech_rate']:.2%}",
-            f"{genocide.loc[year, 'token_rate']:.2f}",
+            f"{genocide.loc[year, 'speech_rate']:.2%}" if ok else "withheld",
+            f"{genocide.loc[year, 'token_rate']:.2f}" if ok else "withheld",
         ]
-        for year in years
+        for year, ok in zip(years, sufficient, strict=True)
     ]
 
     # The verdict is read off the corrected `inference` block — the numbers the

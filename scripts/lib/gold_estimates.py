@@ -19,6 +19,7 @@ from typing import Any, Final
 import numpy as np
 import pandas as pd
 
+from . import series
 from .agreement import (
     FIELD_CATEGORIES,
     SINGLE_LABEL_FIELDS,
@@ -387,6 +388,7 @@ def frame_rows(
         return []
     coded = nonempty(annotations)
     done = set(coded["occurrence_id"].map(_text)) if not coded.empty else set()
+    resolved = resolved_units(annotations)
     out: list[dict[str, object]] = []
     for name in sorted(set(candidates["sampling_frame"].map(_text))):
         part = candidates.loc[candidates["sampling_frame"].map(_text) == name]
@@ -397,6 +399,7 @@ def frame_rows(
                 "rows": len(part),
                 "occurrences": len(identifiers),
                 "coded": len(identifiers & done),
+                "double_coded": len(identifiers & resolved),
                 "weighted": name == "probability",
             }
         )
@@ -423,6 +426,33 @@ def _hajek(values: np.ndarray, probabilities: np.ndarray) -> tuple[float, float]
     mean = float((weights * values).sum() / total)
     variance = float(((1 - probabilities) / probabilities**2 * (values - mean) ** 2).sum()) / total**2
     return mean, math.sqrt(max(variance, 0.0))
+
+
+def _effective_n(probabilities: np.ndarray) -> float:
+    """Kish effective sample size for inverse-probability weights."""
+    weights = 1.0 / probabilities
+    denom = float((weights**2).sum())
+    return float((weights.sum() ** 2) / denom) if denom > 0 else 0.0
+
+
+def _covers_population(
+    inclusion: pd.DataFrame, population: Collection[str] | None = None
+) -> bool:
+    """Horvitz-Thompson positivity: every population unit must have `pi > 0`.
+
+    If only a purposive frame (`model_strata`, where 87.5% of the corpus has
+    `pi == 0`) has finished coding while `probability` and `coverage` are still
+    in progress, weighted estimates would run over a 12.5% subpopulation while
+    claiming to estimate the whole corpus.
+    """
+    if inclusion.empty:
+        return False
+    check = (
+        inclusion.loc[inclusion["occurrence_id"].isin(set(population))]
+        if population is not None
+        else inclusion
+    )
+    return not check.empty and bool((check["pi"] > 0).all())
 
 
 def pending_adjudication(
@@ -610,26 +640,118 @@ def weighted_accuracy(
         else pd.DataFrame(columns=["occurrence_id", "pi", "in_scope"])
     )
     in_scope = set(inclusion.loc[inclusion["in_scope"].astype(bool), "occurrence_id"])
+    positive = _covers_population(inclusion)
     out = []
     for field in (*SINGLE_LABEL_FIELDS,):
         units = _gold_units(annotations, model, design, field, candidates)
         n = len(units)
         pending = pending_adjudication(annotations, field, scope=in_scope)
         entry: dict[str, object] = {"field": field, "units": n, "pending_adjudication": pending}
-        if n < MINIMUM_GOLD or pending:
+        if n < MINIMUM_GOLD or pending or not positive:
             out.append({**entry, "state": "waiting", "estimate": None, "low": None, "high": None})
             continue
+        probs = units["pi"].to_numpy(dtype=float)
         correct = (units["human"] == units["model"]).to_numpy(dtype=float)
-        mean, error = _hajek(correct, units["pi"].to_numpy(dtype=float))
+        mean, error = _hajek(correct, probs)
+        if error <= 0.0:
+            if np.all(probs >= 1.0):
+                low_b, high_b = mean, mean
+            else:
+                # Zero sample disagreement produces a degenerate zero-width Wald
+                # interval; fall back to the Wilson interval on Kish n_eff.
+                n_eff = max(_effective_n(probs), 1.0)
+                lo_val, hi_val = series.wilson_interval(mean * n_eff, n_eff)
+                low_b, high_b = float(lo_val), float(hi_val)
+        else:
+            low_b = min(1.0, max(0.0, mean - 1.96 * error))
+            high_b = min(1.0, max(0.0, mean + 1.96 * error))
         out.append(
             {
                 **entry,
                 "state": "computed",
                 "estimate": _round(mean),
-                "low": _round(max(0.0, mean - 1.96 * error)),
-                "high": _round(min(1.0, mean + 1.96 * error)),
+                "low": _round(low_b),
+                "high": _round(high_b),
             }
         )
+    return out
+
+
+def per_frame_scores(
+    annotations: pd.DataFrame,
+    model: pd.DataFrame,
+    candidates: pd.DataFrame | None,
+) -> list[dict[str, object]]:
+    """Model-vs-human scores reported separately per sampling frame.
+
+    Avoids pooling unequal-probability frames unweighted (where `model_strata`
+    inflates rare-class recall by ~15-30x while estimating stratum precision).
+    """
+    if candidates is None or candidates.empty or "sampling_frame" not in candidates:
+        return []
+    out: list[dict[str, object]] = []
+    for frame_name in sorted(set(candidates["sampling_frame"].map(_text))):
+        ids = set(
+            candidates.loc[candidates["sampling_frame"].map(_text) == frame_name, "occurrence_id"].map(_text)
+        )
+        sub = annotations.loc[annotations["occurrence_id"].map(_text).isin(ids)] if not annotations.empty else annotations
+        out.append(
+            {
+                "frame": frame_name,
+                "fields": model_vs_human(sub, model),
+                "function_jaccard": function_jaccard(sub, model),
+            }
+        )
+    return out
+
+
+def weighted_per_class(
+    annotations: pd.DataFrame,
+    model: pd.DataFrame,
+    design: pd.DataFrame,
+    candidates: pd.DataFrame | None = None,
+) -> list[dict[str, object]]:
+    """Design-weighted per-class precision, recall and F1 over complete frames."""
+    inclusion = (
+        effective_inclusion(design, candidates, resolved_units(annotations))
+        if not design.empty
+        else pd.DataFrame(columns=["occurrence_id", "pi", "in_scope"])
+    )
+    if not _covers_population(inclusion):
+        return []
+    in_scope = set(inclusion.loc[inclusion["in_scope"].astype(bool), "occurrence_id"])
+    out: list[dict[str, object]] = []
+    for field in SINGLE_LABEL_FIELDS:
+        units = _gold_units(annotations, model, design, field, candidates)
+        pending = pending_adjudication(annotations, field, scope=in_scope)
+        if len(units) < MINIMUM_GOLD or pending:
+            continue
+        w = 1.0 / units["pi"].to_numpy(dtype=float)
+        human = units["human"].to_numpy()
+        pred = units["model"].to_numpy()
+        classes = []
+        for label in sorted(set(human) | set(pred)):
+            tp = float(w[(human == label) & (pred == label)].sum())
+            sup = float(w[human == label].sum())
+            prd = float(w[pred == label].sum())
+            prec = tp / prd if prd > 0 else None
+            rec = tp / sup if sup > 0 else None
+            f1 = (
+                2 * prec * rec / (prec + rec)
+                if prec is not None and rec is not None and (prec + rec) > 0
+                else (0.0 if prec is not None and rec is not None else None)
+            )
+            classes.append(
+                {
+                    "label": str(label),
+                    "precision": _round(prec) if prec is not None else None,
+                    "recall": _round(rec) if rec is not None else None,
+                    "f1": _round(f1) if f1 is not None else None,
+                    "sample_support": int((human == label).sum()),
+                    "sample_predicted": int((pred == label).sum()),
+                }
+            )
+        out.append({"field": field, "units": len(units), "classes": classes})
     return out
 
 
@@ -649,8 +771,12 @@ def model_scores(
             "run_id": run_id,
             "fields": model_vs_human(annotations, rows),
             "function_jaccard": function_jaccard(annotations, rows),
+            "per_frame": per_frame_scores(annotations, rows, candidates),
             "weighted_accuracy": (
                 [] if design is None else weighted_accuracy(annotations, rows, design, candidates)
+            ),
+            "weighted_per_class": (
+                [] if design is None else weighted_per_class(annotations, rows, design, candidates)
             ),
         }
         for run_id, rows in runs
@@ -691,6 +817,7 @@ def corrected_shares(
         else pd.DataFrame(columns=["occurrence_id", "pi", "in_scope"])
     )
     in_scope = set(inclusion.loc[inclusion["in_scope"].astype(bool), "occurrence_id"]) & population
+    positive = _covers_population(inclusion, population)
     out = []
     for field in CORRECTED_FIELDS:
         units = _gold_units(annotations, model, design, field, candidates, population)
@@ -704,10 +831,16 @@ def corrected_shares(
             "occurrences": total,
             "pending_adjudication": pending,
         }
-        if len(units) < MINIMUM_GOLD or not total or pending:
+        if len(units) < MINIMUM_GOLD or not total or pending or not positive:
             out.append({**block, "state": "waiting", "categories": []})
             continue
         probabilities = units["pi"].to_numpy(dtype=float)
+        n_eff = max(_effective_n(probabilities), 1.0)
+        # Finite-population-corrected Wilson bound when sample residuals are
+        # identically zero (0 disagreements in n_eff effective draws): exact 0
+        # for a census (all pi >= 1), non-degenerate for a partial sample.
+        fpc = math.sqrt(max(0.0, 1.0 - float(probabilities.mean())))
+        zero_spread = 0.0 if np.all(probabilities >= 1.0) else float(series.wilson_interval(0.0, n_eff)[1]) * fpc
         rows = []
         for category in categories:
             share = float((labels == category).mean())
@@ -716,14 +849,16 @@ def corrected_shares(
             ).to_numpy(dtype=float)
             rectifier, error = _hajek(difference, probabilities)
             corrected = share + rectifier
-            spread = 1.96 * error
+            spread = 1.96 * error if error > 0.0 else zero_spread
+            low_b = min(1.0, max(0.0, corrected - spread))
+            high_b = min(1.0, max(0.0, corrected + spread))
             rows.append(
                 {
                     "category": category,
                     "model_share": _round(share),
                     "corrected_share": _round(min(1.0, max(0.0, corrected))),
-                    "low": _round(max(0.0, corrected - spread)),
-                    "high": _round(min(1.0, corrected + spread)),
+                    "low": _round(low_b),
+                    "high": _round(high_b),
                 }
             )
         out.append({**block, "state": "computed", "categories": rows})

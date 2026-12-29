@@ -117,6 +117,10 @@ export interface ContestedRow {
 	date: string;
 	/** The concordance line's speaker. Nothing here re-derives who said what. */
 	actor: string;
+	/** The sentence holding the occurrence, so the reader can judge it inline. */
+	sentence: string;
+	/** True when a root gate (verdict or concrete_case) disagrees alongside other fields. */
+	cascades: boolean;
 	/** The fields read differently, ordered as they are everywhere. */
 	contested: ContestedField[];
 	reader: ReaderLink;
@@ -179,6 +183,10 @@ export function contestedList(
 			id: line.id,
 			date: line.date,
 			actor: line.country,
+			sentence: line.sent,
+			cascades:
+				contested.length > 1 &&
+				contested.some((f) => f.field === 'verdict' || f.field === 'concrete_case'),
 			contested,
 			reader: readerLink(line.id, run),
 			concordance: concordanceLink(line, run)

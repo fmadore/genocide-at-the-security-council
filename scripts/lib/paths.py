@@ -131,6 +131,7 @@ ACTOR_YEAR = DERIVED / "actor_year"  # 20
 # 21 projects the embeddings into this; a build without a GPU restores the
 # pinned release here instead (`fetch_semantic.py`).
 SEMANTIC = DERIVED / "semantic"      # 21
+INSTITUTIONAL = DERIVED / "institutional"  # 22
 MANIFESTS = DERIVED / "manifests"  # machine-readable provenance, all stages
 
 # Harvard Dataverse

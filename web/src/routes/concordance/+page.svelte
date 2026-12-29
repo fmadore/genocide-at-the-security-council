@@ -9,6 +9,7 @@
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import Check from '@lucide/svelte/icons/check';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Download from '@lucide/svelte/icons/download';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import X from '@lucide/svelte/icons/x';
@@ -172,6 +173,13 @@
 		return PAGE;
 	});
 	let expanded = $state<string | null>(null);
+	/* Secondary metadata filters sit inside a compact disclosure so the KWIC
+	   lines appear above the fold on desktop, auto-opening whenever a deep link
+	   or interaction activates any of those filters. */
+	let moreFiltersOpen = $state(false);
+	const secondaryActiveCount = $derived(
+		(group ? 1 : 0) + (participantType ? 1 : 0) + (agenda ? 1 : 0) + (month !== null ? 1 : 0)
+	);
 
 	/* Loading from the first paint, not from the first fetch.
 
@@ -208,6 +216,9 @@
 		month = state.month;
 		sort = state.sort;
 		regex = state.regex;
+		if (state.group || state.participantType || state.agenda || state.month !== null) {
+			moreFiltersOpen = true;
+		}
 	}
 
 	/**
@@ -670,31 +681,10 @@
 		{/snippet}
 
 		<div class="filters">
-			<label>
-				Speaker group
-				<select bind:value={group}>
-					<option value="">All</option>
-					{#each groups as g (g)}<option value={g}>{g}</option>{/each}
-				</select>
-			</label>
 			<SearchSelect
 				label="Speaker"
 				options={countries.map((c) => ({ value: c, label: shortCountry(c) }))}
 				bind:value={country}
-			/>
-			<label>
-				Participant type
-				<select bind:value={participantType}>
-					<option value="">All</option>
-					{#each participantTypes as type (type)}<option value={type}>{type}</option>{/each}
-				</select>
-			</label>
-			<!-- A combobox, as Speaker is: 252 agenda items in a bare select was a
-			     list to scroll, where the speaker's 300 delegations could be typed. -->
-			<SearchSelect
-				label="Agenda item"
-				options={agendas.map((a) => ({ value: a, label: a }))}
-				bind:value={agenda}
 			/>
 			<!-- A label names only the first control inside it, so each box carries
 			     its own name; without it the second was an unnamed spin button. -->
@@ -715,20 +705,6 @@
 					aria-label="Years to"
 					bind:value={to}
 				/>
-			</label>
-			<!-- The month of the year, not a month of one year: with the years above
-			     left alone this is every June in the corpus, which is the row the
-			     pooled calendar draws. It is also the disclosure for the filter — a
-			     URL asking for an impossible month reads as "All" here, and the
-			     concordance never claims a month it is not showing. -->
-			<label>
-				Month
-				<select bind:value={month}>
-					<option value={null}>All</option>
-					{#each MONTH_NAMES as name, index (name)}
-						<option value={index + 1}>{name}</option>
-					{/each}
-				</select>
 			</label>
 			{#if referentsOffered}
 				<label>
@@ -756,6 +732,51 @@
 			{/if}
 			<button class="ghost" onclick={reset}>Reset filters</button>
 		</div>
+
+		<details class="more-filters" bind:open={moreFiltersOpen}>
+			<summary>
+				<Icon icon={ChevronRight} />More filters (speaker group, role, agenda, month){#if secondaryActiveCount}
+					<span class="active-count">{secondaryActiveCount} active</span>
+				{/if}
+			</summary>
+			<div class="filters secondary">
+				<label>
+					Speaker group
+					<select bind:value={group}>
+						<option value="">All</option>
+						{#each groups as g (g)}<option value={g}>{g}</option>{/each}
+					</select>
+				</label>
+				<label>
+					Participant type
+					<select bind:value={participantType}>
+						<option value="">All</option>
+						{#each participantTypes as type (type)}<option value={type}>{type}</option>{/each}
+					</select>
+				</label>
+				<!-- A combobox, as Speaker is: 252 agenda items in a bare select was a
+				     list to scroll, where the speaker's 300 delegations could be typed. -->
+				<SearchSelect
+					label="Agenda item"
+					options={agendas.map((a) => ({ value: a, label: a }))}
+					bind:value={agenda}
+				/>
+				<!-- The month of the year, not a month of one year: with the years above
+				     left alone this is every June in the corpus, which is the row the
+				     pooled calendar draws. It is also the disclosure for the filter — a
+				     URL asking for an impossible month reads as "All" here, and the
+				     concordance never claims a month it is not showing. -->
+				<label>
+					Month
+					<select bind:value={month}>
+						<option value={null}>All</option>
+						{#each MONTH_NAMES as name, index (name)}
+							<option value={index + 1}>{name}</option>
+						{/each}
+					</select>
+				</label>
+			</div>
+		</details>
 
 		{#if inForce.length}
 			<ul class="in-force" aria-label="Filters in force">
@@ -974,7 +995,7 @@
 <style>
 	.lede {
 		max-width: var(--measure);
-		margin-bottom: var(--sp-6);
+		margin-bottom: var(--sp-4);
 	}
 
 	.standfirst {
@@ -1042,9 +1063,53 @@
 	.filters {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--sp-3) var(--sp-5);
+		gap: var(--sp-2) var(--sp-4);
 		align-items: center;
-		padding: var(--sp-3) 0;
+		padding: var(--sp-2) 0;
+	}
+
+	.more-filters {
+		margin-bottom: var(--sp-2);
+		border-top: var(--hair) solid var(--rule);
+		padding-top: var(--sp-1);
+	}
+
+	.more-filters summary {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--sp-1);
+		min-height: 1.75rem;
+		font-family: var(--sans);
+		font-size: var(--step--1);
+		font-weight: 500;
+		color: var(--ink-2);
+		cursor: pointer;
+		list-style: none;
+	}
+
+	.more-filters summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.more-filters[open] summary :global(.icon) {
+		transform: rotate(90deg);
+	}
+
+	.more-filters summary :global(.icon) {
+		transition: transform var(--dur) var(--ease);
+	}
+
+	.more-filters .active-count {
+		margin-left: var(--sp-1);
+		padding: 0 0.35rem;
+		background: var(--ink);
+		color: var(--paper);
+		font-size: var(--step--2);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.filters.secondary {
+		padding-top: var(--sp-2);
 	}
 
 	.filters > label {
@@ -1533,8 +1598,8 @@
 	   act on, and the source line is here because everything with numbers on
 	   this site says where they came from. */
 	.reading-set {
-		margin-bottom: var(--sp-6);
-		padding-bottom: var(--sp-4);
+		margin-bottom: var(--sp-4);
+		padding-bottom: var(--sp-3);
 		border-bottom: var(--hair) solid var(--rule);
 	}
 

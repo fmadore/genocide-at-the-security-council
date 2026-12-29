@@ -303,6 +303,10 @@ export interface Breakdowns {
 	/** Speeches a cell needs before its rates are written. */
 	minimum_speeches?: number;
 	measures: Record<string, Record<string, { categories: string[]; rows: BreakdownRow[] }>>;
+	/** Same breakdowns computed over substantive turns only (~source_procedural). */
+	substantive?: {
+		measures: Record<string, Record<string, { categories: string[]; rows: BreakdownRow[] }>>;
+	};
 }
 
 export interface Break {
@@ -470,9 +474,11 @@ export interface Keyness {
 	/** The family-wise error rate the conservative estimate is computed at. */
 	lrc_alpha?: number;
 	/** Each table's Bonferroni family: the words its target was tested on. */
-	tests?: { keywords: number; keywords_unmatched: number };
+	tests?: { keywords: number; keywords_unmatched: number; keywords_dispersed?: number };
 	keywords: Word[];
 	keywords_unmatched: Word[];
+	/** Speech-level document-frequency keyness (Egbert & Biber 2019), reducing burst inflation. */
+	keywords_dispersed?: Word[];
 	stability: {
 		repetitions: number;
 		seed_first: number;
@@ -982,6 +988,12 @@ export interface Countries {
 	standing: Standing;
 	silence: Silence;
 	measures: Record<string, CountryMeasure>;
+	/** Same per-speaker periods, standing, and rates over substantive turns only. */
+	substantive?: {
+		periods: CountryPeriod[];
+		standing: Standing;
+		measures: Record<string, CountryMeasure>;
+	};
 }
 
 /* --- 17_frames.py --------------------------------------------------------- *
@@ -1385,6 +1397,8 @@ export interface UsageDiffusionReferent {
 	 * assigned occurrence named this referent.
 	 */
 	exposed: number;
+	/** Cumulative risk-set size by meeting date, for time-varying adoption shares. */
+	exposed_series?: { date: string; exposed: number }[];
 }
 
 /**
@@ -1544,6 +1558,12 @@ export interface UsageRetest {
 	identical: number;
 	minimum: number;
 	sufficient: boolean;
+	/**
+	 * True when the compared runs were recorded on the same date (within-day retest).
+	 *
+	 * @uncontracted Written only when a retest pair shares a date; none of the committed pairs do.
+	 */
+	same_day_retest?: boolean;
 	fields: UsageComparisonField[];
 	function_jaccard: number | null;
 }
@@ -1589,6 +1609,7 @@ export interface UsageConsensusField {
 	majority_share: number;
 	no_majority: number;
 	no_majority_share: number;
+	fleiss_kappa?: number | null;
 }
 
 /** Every published model at once, over the occurrences all of them labelled. */
@@ -1651,6 +1672,7 @@ export interface UsageGoldFrame {
 	rows: number;
 	occurrences: number;
 	coded: number;
+	double_coded?: number;
 	weighted: boolean;
 }
 
@@ -1846,4 +1868,131 @@ export interface Decomposition {
 	populations: { id: string; label: string; definition: string; speeches: number }[];
 	/** Population id, then grouping column, then one row per pair of decades. */
 	splits: Record<string, Record<string, DecompositionRow[]>>;
+}
+
+/* --- 22_institutional.py: institutional/institutional.json ---------------- */
+
+export interface InstitutionalOutcome {
+	outcome: string;
+	label: string;
+	meetings: number;
+	speeches: number;
+	words: number;
+	genocide_speeches: number;
+	genocide_occurrences: number;
+	sufficient: boolean;
+	speech_rate: number | null;
+	speech_rate_low: number | null;
+	speech_rate_high: number | null;
+	token_rate: number | null;
+	top_frames: { frame: string; occurrences: number; share: number }[];
+}
+
+export interface InstitutionalPresidency {
+	country_org: string;
+	years_presided: number;
+	presided_meetings: number;
+	presided_speeches: number;
+	presided_genocide: number;
+	presided_rate: number | null;
+	presided_rate_low: number | null;
+	presided_rate_high: number | null;
+	same_year_other_speeches: number;
+	same_year_other_rate: number | null;
+	rate_ratio: number | null;
+}
+
+export interface InstitutionalUnBranch {
+	branch: string;
+	label: string;
+	speeches: number;
+	meetings: number;
+	words: number;
+	genocide_speeches: number;
+	genocide_occurrences: number;
+	sufficient: boolean;
+	speech_rate: number | null;
+	speech_rate_low: number | null;
+	speech_rate_high: number | null;
+	token_rate: number | null;
+	top_roles: { role: string; speeches: number }[];
+}
+
+export interface SubstitutionSlice {
+	meetings: number;
+	non_genocide_speeches: number;
+	substitute_speeches: number;
+	sufficient: boolean;
+	substitute_rate: number | null;
+	substitute_rate_low: number | null;
+	substitute_rate_high: number | null;
+	by_term: Record<string, { speeches: number; rate: number | null }>;
+}
+
+export interface SubstitutionOverall extends SubstitutionSlice {
+	scope: string;
+}
+
+export interface SubstitutionByGroup extends SubstitutionSlice {
+	speaker_group: string;
+}
+
+export interface SubstitutionByDecade extends SubstitutionSlice {
+	decade: number;
+}
+
+export interface Institutional {
+	meta: LexiconMeta;
+	outcomes: InstitutionalOutcome[];
+	presidency: InstitutionalPresidency[];
+	un_roles: {
+		total_speeches: number;
+		total_meetings: number;
+		minimum_speeches: number;
+		branches: InstitutionalUnBranch[];
+	};
+	substitution: {
+		terms: string[];
+		alternatives: string[];
+		minimum_speeches: number;
+		genocide_meetings: number;
+		by_decade: {
+			decade: number;
+			substantive_speeches: number;
+			atrocity_speeches: number;
+			sufficient: boolean;
+			counts: Record<string, number>;
+			shares: Record<string, number | null>;
+		}[];
+		within_meeting: {
+			overall: SubstitutionOverall;
+			by_speaker_group: SubstitutionByGroup[];
+			by_decade: SubstitutionByDecade[];
+		};
+	};
+	agenda_crosswalk: {
+		raw_distinct: number;
+		canonical_distinct: number;
+		collapsed_variants: number;
+		speeches_remapped: number;
+		unified: {
+			canonical: string;
+			speeches_remapped: number;
+			raw_variants: { raw: string; speeches: number }[];
+		}[];
+	};
+	ocr_quality: {
+		method: string;
+		baseline_decade: number | null;
+		decades: {
+			decade: number;
+			speeches: number;
+			tokens: number;
+			digit_letter_per_10k: number;
+			consonant_garble_per_10k: number;
+			spaced_runs_per_10k: number;
+			combined_noise_per_10k: number;
+			ratio_to_latest: number | null;
+		}[];
+	};
 }

@@ -1,9 +1,11 @@
 <script lang="ts">
 	import '../app.css';
 	import textFace from '../fonts/HankenGrotesk-Variable.woff2?url';
+	import { browser } from '$app/env';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { DEFAULT_SCOPE, readScope } from '#lib/scope.js';
 	import Menu from '@lucide/svelte/icons/menu';
 	import X from '@lucide/svelte/icons/x';
 	import BackToTop from '#lib/BackToTop.svelte';
@@ -82,6 +84,15 @@
 	   scope changes nothing. */
 	const SCOPED = ['/chronology', '/actors', '/concordance'] as const;
 	const isScoped = $derived(isReader || SCOPED.some((href) => isCurrent(href)));
+	const activeScope = $derived(browser ? readScope(page.url.searchParams) : DEFAULT_SCOPE);
+
+	function navHref(href: (typeof sections)[number]['href']): string {
+		const base = resolve(href);
+		if (activeScope !== DEFAULT_SCOPE && (SCOPED as readonly string[]).includes(href)) {
+			return `${base}?scope=${encodeURIComponent(activeScope)}`;
+		}
+		return base;
+	}
 
 	/* The masthead's height, published for whatever else has to stick under it.
 	   It is measured rather than declared because the row wraps: eight sections,
@@ -221,7 +232,7 @@
 				{#each sections as section (section.href)}
 					<li>
 						<a
-							href={resolve(section.href)}
+							href={navHref(section.href)}
 							title={`${section.blurb}${originOf(section.href) ? ` · ${PROVENANCE_LABELS[originOf(section.href)!]}` : ''}`}
 							aria-current={isCurrent(section.href) ? 'page' : undefined}
 							class={{
@@ -279,9 +290,9 @@
 		</p>
 		<!-- Linked from the Overview's share, the first count it qualifies. -->
 		<p class="quiet" id="english-record">
-			The transcripts are in English, including translations. The source does not reliably identify
-			the language spoken. Results describe the English records and should be checked against the
-			passages when interpreting a speaker's position.
+			&dagger;&nbsp;The transcripts are in English, including translations. The source does not
+			reliably identify the language spoken. Results describe the English records and should be
+			checked against the passages when interpreting a speaker's position.
 		</p>
 		<p class="quiet">
 			By <a href="https://www.frederickmadore.com/">Frédérick Madore</a> (University of Bayreuth).

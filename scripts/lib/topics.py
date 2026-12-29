@@ -430,7 +430,12 @@ def fit_nmf(
     # and much weaker claim than the topics being robust.
     def factorise(target):
         model = NMF(n_components=k, init="random", random_state=seed, max_iter=600)
-        return model.fit_transform(target), model
+        w = model.fit_transform(target)
+        # Absorb each component's H row-norm into W so dominant_share() and
+        # argmax() are invariant to NMF's arbitrary column/row scaling.
+        h_norms = np.linalg.norm(model.components_, ord=1, axis=1)
+        scale = np.where(h_norms > 0, h_norms, 1.0)
+        return w * scale[None, :], model
 
     weights, model = factorise(matrix)
     shares = dominant_share(weights)
@@ -628,17 +633,19 @@ def npmi_coherence(
         for i, first in enumerate(terms):
             for second in terms[i + 1 :]:
                 key = (first, second) if first < second else (second, first)
-                # +1 smoothing: an unobserved pair is evidence against the
-                # topic, not a division by zero to be dropped from the mean.
-                # Clamped at 1.0, because the smoothing can push a pair present
-                # in every document past a probability of one.
-                p_joint = min((joint.get(key, 0) + 1) / total, 1.0)
-                p_first = min((counts.get(first, 0) + 1) / total, 1.0)
-                p_second = min((counts.get(second, 0) + 1) / total, 1.0)
+                co = joint.get(key, 0)
+                c1 = counts.get(first, 0)
+                c2 = counts.get(second, 0)
+                if co == 0 or c1 == 0 or c2 == 0:
+                    # An unobserved pair is maximum negative evidence (-1.0 in
+                    # exact NPMI), avoiding +1 Laplace smoothing which turns
+                    # never-co-occurring rare pairs strongly positive.
+                    scores.append(-1.0)
+                    continue
+                p_joint = min(co / total, 1.0)
+                p_first = min(c1 / total, 1.0)
+                p_second = min(c2 / total, 1.0)
                 if p_joint >= 1.0:
-                    # Two words that share every document. NPMI tends to +1 here
-                    # and the formula tends to 0/0 — a topic of Council boilerplate
-                    # would otherwise end a run with a ZeroDivisionError.
                     scores.append(1.0)
                 else:
                     scores.append(math.log(p_joint / (p_first * p_second)) / -math.log(p_joint))
@@ -693,17 +700,23 @@ def sensitivity(frame: pd.DataFrame, labels: np.ndarray, formulaic: frozenset[st
 
 
 def _length_correlation(table: pd.DataFrame) -> float:
-    """Spearman correlation between topic identity and speech length.
+    """Kruskal-Wallis epsilon-squared effect size of speech length across topics.
 
-    Computed on topic *median* length against topic rank, which is a blunt
-    instrument on purpose: it is a smoke alarm for "the model sorted by length",
-    not a statistic anyone should report.
+    Permutation-invariant across arbitrary topic IDs: measures how much of the
+    rank variance in speech length is explained by topic assignment (`0.0` = no
+    length sorting, `1.0` = topics are pure length bands).
     """
     assigned = table[table["topic"] != UNASSIGNED]
-    if assigned["topic"].nunique() < 3:
+    k = int(assigned["topic"].nunique())
+    n = len(assigned)
+    if k < 2 or n <= k:
         return 0.0
-    medians = assigned.groupby("topic")["tokens"].median()
-    return float(medians.rank().corr(pd.Series(medians.index, index=medians.index).rank()))
+    ranks = assigned["tokens"].rank(method="average")
+    grouped = ranks.groupby(assigned["topic"])
+    sums = grouped.sum().to_numpy(dtype=float)
+    sizes = grouped.size().to_numpy(dtype=float)
+    h_stat = (12.0 / (n * (n + 1.0))) * float((sums**2 / sizes).sum()) - 3.0 * (n + 1.0)
+    return float(min(1.0, max(0.0, (h_stat - k + 1.0) / (n - k))))
 
 
 #: What a human opens. The answer is not in it, and that is the entire point of

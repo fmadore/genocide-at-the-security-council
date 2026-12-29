@@ -50,6 +50,7 @@ GOLD      := $(addprefix data/interim/genocide_gold_,candidates.csv review.csv p
 USAGE     := data/derived/usage/usage.json data/derived/usage/occurrences.json
 NODE_FRAMES := data/derived/frames/frames.json data/derived/frames/occurrences.json
 ACTOR_YEAR := data/derived/actor_year/actor_year.csv
+INSTITUTIONAL := data/derived/institutional/institutional.json
 PAYLOAD   := web/static/data/manifest.json
 
 EMBEDDINGS := data/derived/embeddings/manifest.json
@@ -123,10 +124,13 @@ $(NODE_FRAMES) &: $(FLAGGED) scripts/17_frames.py $(LIB_17_FRAMES) config/lexico
 $(ACTOR_YEAR): $(FLAGGED) scripts/20_actor_year.py $(LIB_20_ACTOR_YEAR)
 	$(PY) scripts/20_actor_year.py
 
-derived: $(SERIES) $(LEXICAL) $(KWIC) $(SPEECHES_WEB) $(SCOPES_WEB) $(COUNTRIES) $(SPEAKER_KEYNESS) $(GOLD) $(USAGE) $(NODE_FRAMES) $(ACTOR_YEAR)
+$(INSTITUTIONAL): $(FLAGGED) $(MEETINGS) scripts/22_institutional.py $(LIB_22_INSTITUTIONAL) config/lexicon.yml
+	$(PY) scripts/22_institutional.py
+
+derived: $(SERIES) $(LEXICAL) $(KWIC) $(SPEECHES_WEB) $(SCOPES_WEB) $(COUNTRIES) $(SPEAKER_KEYNESS) $(GOLD) $(USAGE) $(NODE_FRAMES) $(ACTOR_YEAR) $(INSTITUTIONAL)
 
 # --- The site's payload -------------------------------------------------------
-$(PAYLOAD): $(SERIES) $(LEXICAL) $(KWIC) $(SPEECHES_WEB) $(SCOPES_WEB) $(COUNTRIES) $(SPEAKER_KEYNESS) $(USAGE) $(NODE_FRAMES) scripts/export_web.py $(LIB_EXPORT_WEB) tests/contract/payload.json config/semantic-release.json config/source_repairs.yml $(ACTOR_YEAR) $(wildcard data/derived/semantic/manifest.json)
+$(PAYLOAD): $(SERIES) $(LEXICAL) $(KWIC) $(SPEECHES_WEB) $(SCOPES_WEB) $(COUNTRIES) $(SPEAKER_KEYNESS) $(USAGE) $(NODE_FRAMES) $(INSTITUTIONAL) scripts/export_web.py $(LIB_EXPORT_WEB) tests/contract/payload.json config/semantic-release.json config/source_repairs.yml $(ACTOR_YEAR) $(wildcard data/derived/semantic/manifest.json)
 	$(PY) scripts/export_web.py
 
 payload: $(PAYLOAD)
@@ -182,7 +186,7 @@ semantic: $(FLAGGED) $(EMBEDDINGS)
 # this Makefile cannot rebuild: the corpus, the semantic release, the GPU-only
 # embeddings, lemmas and topics, the model runs' raw responses and probes, and
 # anything kept there by hand.
-PAYLOAD_DIRS := $(sort $(patsubst %/,%,$(dir $(SERIES) $(LEXICAL) $(KWIC) $(COUNTRIES) $(SPEAKER_KEYNESS) $(USAGE) $(NODE_FRAMES) $(ACTOR_YEAR))))
+PAYLOAD_DIRS := $(sort $(patsubst %/,%,$(dir $(SERIES) $(LEXICAL) $(KWIC) $(COUNTRIES) $(SPEAKER_KEYNESS) $(USAGE) $(NODE_FRAMES) $(ACTOR_YEAR) $(INSTITUTIONAL))))
 PAYLOAD_SIDE_FILES := \
 	$(addprefix data/derived/manifests/,01_build_parquet.json 02_normalise.json 03_lexicon.json 13_gold_sample.json 15_usage.json) \
 	$(addprefix data/interim/lexicon_audit_,candidates.csv review.csv probability.csv coverage.csv negative.csv) \

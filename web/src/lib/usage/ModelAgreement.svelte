@@ -81,6 +81,7 @@
 								<th scope="col" class="num">Share</th>
 								<th scope="col" class="num">Most agree</th>
 								<th scope="col" class="num">No majority</th>
+								<th scope="col" class="num">Fleiss's κ</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -91,6 +92,7 @@
 									<td class="num">{row.unanimousShareText}</td>
 									<td class="num">{count(row.majority)}</td>
 									<td class="num">{count(row.noMajority)}</td>
+									<td class="num">{row.fleissKappaText}</td>
 								</tr>
 							{/each}
 						</tbody>

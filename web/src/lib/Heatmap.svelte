@@ -70,67 +70,69 @@
 	 * 9 and rendered 2.5. The cell keeps its height: 79 rows at 16 is a
 	 * 1,400px column of months, and that is a scroll, not a wall.
 	 */
-	const HEADER = 18;
-	/** The month initials again, under the last year: 80 rows below the first. */
+	const HEADER = 20;
 	const FOOT = 18;
 	const CELL_H = 16;
 	const GAP = 2;
-	/** The size the drawing is built at before anything has been measured. */
 	const ASSUMED = 1220;
 
 	let frame = $state<HTMLDivElement | null>(null);
 	let available = $state(ASSUMED);
+
+	/* Horizontal calendar strip (12 month rows × N year columns) on wide screens
+	   for long multi-decade grids, keeping the whole 1946–2026 record readable in
+	   one screenful (~340px tall instead of ~1,600px). Narrow screens (< 640px)
+	   and short grids (<= 12 years) stay vertical so every label stays >= 12px. */
+	const horizontal = $derived(available >= 640 && plan.years.length > 12);
 
 	$effect(() => {
 		const node = frame;
 		if (!node) return;
 		const observer = new ResizeObserver(([entry]) => {
 			const measured = Math.round(entry!.contentRect.width);
-			// A zero arrives while the plate is still collapsed, and building the
-			// grid to it would divide the cell into nothing.
 			if (measured > 0) available = measured;
 		});
 		observer.observe(node);
 		return () => observer.disconnect();
 	});
 
-	/* Room for a four-digit year at 12px, and no more than that. */
 	const GUTTER = $derived(available < 520 ? 38 : 44);
-	/* Wide enough for a month initial at 12px, narrow enough that twelve of them
-	   fit a 320px window without the drawing being scaled down again; capped so
-	   the calendar does not become a field of stripes on a desk. */
 	const CELL_W = $derived(
-		Math.max(17, Math.min(96, Math.floor((available - GUTTER) / plan.months.length) - GAP))
+		horizontal
+			? Math.max(8, Math.min(20, Math.floor((available - GUTTER) / plan.years.length) - GAP))
+			: Math.max(17, Math.min(96, Math.floor((available - GUTTER) / plan.months.length) - GAP))
 	);
 
-	const width = $derived(GUTTER + plan.months.length * (CELL_W + GAP));
-	const rows = $derived(plan.years.length);
-	/* The key carries four things: the ramp, what it measures, and the two
-	   refusals. The refusals always take a row of their own — pinned to the
-	   right of a wide drawing they sat under the floating back-to-top control —
-	   and below about 420 units the unit label drops to a row of its own too. */
+	const colCount = $derived(horizontal ? plan.years.length : plan.months.length);
+	const rowCount = $derived(horizontal ? plan.months.length : plan.years.length);
+	const width = $derived(GUTTER + colCount * (CELL_W + GAP));
 	const stacked = $derived(width < 420);
-	/* A third refusal key, for months after the record ends, takes a row of
-	   its own wherever it would not fit beside the other two (about 600 units
-	   from the gutter). */
 	const beyondRow = $derived(plan.beyond > 0 && width < GUTTER + 480);
 	const LEGEND = $derived((stacked ? 92 : 80) + (beyondRow ? 20 : 0));
-	const foot = $derived(HEADER + rows * (CELL_H + GAP));
+	const foot = $derived(HEADER + rowCount * (CELL_H + GAP));
 	const height = $derived(foot + FOOT + LEGEND);
 
-	const x = $derived((month: number) => GUTTER + (month - 1) * (CELL_W + GAP));
-	const y = $derived((year: number) => HEADER + plan.years.indexOf(year) * (CELL_H + GAP));
+	const cellX = $derived((cell: Cell) =>
+		horizontal
+			? GUTTER + plan.years.indexOf(cell.year) * (CELL_W + GAP)
+			: GUTTER + (cell.month - 1) * (CELL_W + GAP)
+	);
+	const cellY = $derived((cell: Cell) =>
+		horizontal
+			? HEADER + (cell.month - 1) * (CELL_H + GAP)
+			: HEADER + plan.years.indexOf(cell.year) * (CELL_H + GAP)
+	);
 
+	const yearStep = $derived(CELL_W < 11 ? 10 : 5);
+	const monthShort = (month: number) =>
+		['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][
+			month - 1
+		] ?? '';
 	const initial = (month: number) =>
 		['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'][month - 1] ?? '';
 
-	/* Ten stops rather than a gradient element: a `<linearGradient>` referenced by
-	   id survives serialisation but not every SVG consumer, and the legend is a
-	   key rather than a figure. */
 	const STOPS = 10;
-	/** One swatch of the ramp; ten of them make the key. */
 	const SWATCH = 16;
-	/** The mark at the centre of a month the Council did not speak in. */
 	const DOT = 4;
 
 	const fillOf = (cell: Cell) => (cell.state === 'drawn' ? ramp(cell.tone) : $colours.paper);
@@ -157,10 +159,6 @@
 	>
 		<title id={captionId}>{description}</title>
 		<defs>
-			<!-- The soft rule at a 6-unit pitch. It was ink at 1.4 every 4 units,
-			     which made the withheld months the loudest marks on the grid, and
-			     louder still in dark (review of 10 November 2026); the cells that
-			     carry a rate should lead. -->
 			<pattern
 				id={hatchId}
 				width="6"
@@ -172,38 +170,72 @@
 			</pattern>
 		</defs>
 
-		{#each [HEADER - 6, foot + FOOT - 6] as base (base)}
+		{#if horizontal}
+			{#each [HEADER - 6, foot + FOOT - 4] as base (base)}
+				{#each plan.years as year, idx (year)}
+					{#if idx === 0 || idx === plan.years.length - 1 || (year % yearStep === 0 && idx >= 3 && plan.years.length - 1 - idx >= 3)}
+						<text
+							x={GUTTER + idx * (CELL_W + GAP) + CELL_W / 2}
+							y={base}
+							text-anchor={idx === 0 ? 'start' : idx === plan.years.length - 1 ? 'end' : 'middle'}
+							font-family={FONT}
+							font-size="11"
+							fill={$colours.inkFaint}
+						>
+							{year}
+						</text>
+					{/if}
+				{/each}
+			{/each}
+
 			{#each plan.months as month (month)}
 				<text
-					x={x(month) + CELL_W / 2}
-					y={base}
-					text-anchor="middle"
+					x={GUTTER - 8}
+					y={HEADER + (month - 1) * (CELL_H + GAP) + CELL_H - 4}
+					text-anchor="end"
 					font-family={FONT}
 					font-size="12"
 					fill={$colours.inkFaint}
 				>
-					{initial(month)}
+					{monthShort(month)}
 				</text>
 			{/each}
-		{/each}
+		{:else}
+			{#each [HEADER - 6, foot + FOOT - 6] as base (base)}
+				{#each plan.months as month (month)}
+					<text
+						x={GUTTER + (month - 1) * (CELL_W + GAP) + CELL_W / 2}
+						y={base}
+						text-anchor="middle"
+						font-family={FONT}
+						font-size="12"
+						fill={$colours.inkFaint}
+					>
+						{initial(month)}
+					</text>
+				{/each}
+			{/each}
 
-		{#each plan.years as year (year)}
-			<text
-				x={GUTTER - 8}
-				y={y(year) + CELL_H - 4}
-				text-anchor="end"
-				font-family={FONT}
-				font-size="12"
-				fill={$colours.inkFaint}
-			>
-				{year}
-			</text>
-		{/each}
+			{#each plan.years as year, idx (year)}
+				<text
+					x={GUTTER - 8}
+					y={HEADER + idx * (CELL_H + GAP) + CELL_H - 4}
+					text-anchor="end"
+					font-family={FONT}
+					font-size="12"
+					fill={$colours.inkFaint}
+				>
+					{year}
+				</text>
+			{/each}
+		{/if}
 
 		{#each plan.cells as cell (cell.period)}
+			{const cx = $derived(cellX(cell))}
+			{const cy = $derived(cellY(cell))}
 			<rect
-				x={x(cell.month)}
-				y={y(cell.year)}
+				x={cx}
+				y={cy}
 				width={CELL_W}
 				height={CELL_H}
 				fill={cell.state === 'withheld'
@@ -217,15 +249,10 @@
 			>
 				<title>{label(cell)}</title>
 			</rect>
-			<!-- A month in which the Council held no speeches at all. An empty
-			     cell with a mark at its centre, because the two things it must not
-			     be confused with are a hatched cell (a rate we decline to publish)
-			     and a pale drawn cell (a rate that is nearly zero). A mark is
-			     neither, and it survives greyscale and print as a hue would not. -->
 			{#if cell.state === 'unobserved'}
 				<rect
-					x={x(cell.month) + CELL_W / 2 - DOT / 2}
-					y={y(cell.year) + CELL_H / 2 - DOT / 2}
+					x={cx + CELL_W / 2 - DOT / 2}
+					y={cy + CELL_H / 2 - DOT / 2}
 					width={DOT}
 					height={DOT}
 					fill={$colours.inkFaint}

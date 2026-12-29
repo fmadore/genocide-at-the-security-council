@@ -33,13 +33,16 @@ def meeting_influence(
     target_meetings: Sequence[str],
     control_meetings: Sequence[str],
     words: Sequence[str],
+    *,
+    tests: int | None = None,
 ) -> tuple[list[dict], list[dict]]:
     """All leave-one-meeting-out effects for preselected words, plus exclusions.
 
     Invalid replicates (an empty arm) are explicitly excluded. Absence of a word
     from both arms yields no effect, not a ratio of two artificial half-counts.
-    Eligibility is recomputed using the primary count and G² floors, but words
-    are not reselected. No percentile here has a sampling interpretation.
+    Eligibility is recomputed using the published count and one-sided Bonferroni
+    conservative log-ratio (`lrc > 0`) floors, but words are not reselected.
+    No percentile here has a sampling interpretation.
     """
     totals: list[Counter[str]] = [Counter(), Counter()]
     blocks: dict[str, list[Counter]] = {}
@@ -52,6 +55,7 @@ def meeting_influence(
             totals[arm].update(counts)
             blocks.setdefault(meeting, [Counter(), Counter()])[arm].update(counts)
     sizes = [sum(counts.values()) for counts in totals]
+    family = max(int(tests) if tests is not None else len(totals[0]), 1)
     effects, deletions = [], []
     for meeting, removed in sorted(blocks.items()):
         remaining = [sizes[i] - sum(removed[i].values()) for i in range(2)]
@@ -65,11 +69,15 @@ def meeting_influence(
             continue
         for word in words:
             a, b = [totals[i][word] - removed[i][word] for i in range(2)]
-            g2 = lexical.log_likelihood(a, b, *remaining)
+            lrc = (
+                lexical.conservative_log_ratio(a, b, *remaining, tests=family)
+                if a >= lexical.MIN_COUNT
+                else 0.0
+            )
             effects.append({
                 "word": word, "meeting": meeting, "target": a, "control": b,
                 "log_ratio": lexical.log_ratio(a, b, *remaining) if a + b else None,
-                "eligible": a >= lexical.MIN_COUNT and abs(g2) >= lexical.G2_FLOOR,
+                "eligible": a >= lexical.MIN_COUNT and lrc > 0,
             })
     return effects, deletions
 

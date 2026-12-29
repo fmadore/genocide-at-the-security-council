@@ -98,11 +98,14 @@
 </script>
 
 <div class="key">
-	<span class="label">{unit}</span>
+	<span class="label">
+		{unit}{#if plan.logScale}
+			(log scale){/if}
+	</span>
 	<span class="ramp">
 		<span class="zero">0</span>
 		{#each stops as stop (stop)}
-			<i style:--fill={fill(tone(stop))}></i>
+			<i style:--fill={fill(plan.logScale ? stop : tone(stop))}></i>
 		{/each}
 		<span class="top">{plan.high > 0 ? format(plan.high) : ''}</span>
 	</span>
@@ -288,7 +291,7 @@
 		/* Vertical, because twenty-eight referent names set horizontally is a
 		   table five screens wide. Rotated bottom-to-top, which is the direction a
 		   reader tilts their head for. */
-		height: 9rem;
+		height: 11rem;
 		vertical-align: bottom;
 		background: var(--paper);
 		position: sticky;
@@ -320,7 +323,7 @@
 	thead .head {
 		writing-mode: vertical-rl;
 		rotate: 180deg;
-		max-height: 8.5rem;
+		max-height: 10.5rem;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		width: 100%;

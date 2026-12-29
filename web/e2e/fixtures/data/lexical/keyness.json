@@ -79,7 +79,8 @@
 	"lrc_alpha": 0.05,
 	"tests": {
 		"keywords": 17662,
-		"keywords_unmatched": 17662
+		"keywords_unmatched": 17662,
+		"keywords_dispersed": 17662
 	},
 	"keywords": [
 		{
@@ -892,5 +893,307 @@
 				"lrc_high": 1.2
 			}
 		]
-	}
+	},
+	"keywords_dispersed": [
+		{
+			"word": "genocide",
+			"target": 7055,
+			"reference": 0,
+			"g2": 6685.594,
+			"log_ratio": 13.062,
+			"lrc": 8.309,
+			"documents": 4071,
+			"meetings": 1575,
+			"dp": 0.3727,
+			"node": true
+		},
+		{
+			"word": "genocidal",
+			"target": 681,
+			"reference": 0,
+			"g2": 645.342,
+			"log_ratio": 9.689,
+			"lrc": 4.923,
+			"documents": 492,
+			"meetings": 398,
+			"dp": 0.865,
+			"node": true
+		},
+		{
+			"word": "sikhs",
+			"target": 152,
+			"reference": 1,
+			"g2": 133.936,
+			"log_ratio": 6.526,
+			"lrc": 2.424,
+			"documents": 11,
+			"meetings": 11,
+			"dp": 0.979,
+			"node": false
+		},
+		{
+			"word": "punjab",
+			"target": 304,
+			"reference": 12,
+			"g2": 209.432,
+			"log_ratio": 3.941,
+			"lrc": 2.246,
+			"documents": 13,
+			"meetings": 13,
+			"dp": 0.9707,
+			"node": false
+		},
+		{
+			"word": "sikh",
+			"target": 121,
+			"reference": 1,
+			"g2": 105.014,
+			"log_ratio": 6.197,
+			"lrc": 2.076,
+			"documents": 8,
+			"meetings": 8,
+			"dp": 0.9813,
+			"node": false
+		},
+		{
+			"word": "tutsi",
+			"target": 237,
+			"reference": 11,
+			"g2": 155.983,
+			"log_ratio": 3.707,
+			"lrc": 1.937,
+			"documents": 141,
+			"meetings": 103,
+			"dp": 0.9695,
+			"node": false
+		},
+		{
+			"word": "ex-far",
+			"target": 82,
+			"reference": 0,
+			"g2": 77.706,
+			"log_ratio": 6.635,
+			"lrc": 1.764,
+			"documents": 21,
+			"meetings": 17,
+			"dp": 0.9939,
+			"node": false
+		},
+		{
+			"word": "hindu",
+			"target": 147,
+			"reference": 5,
+			"g2": 105.07,
+			"log_ratio": 4.155,
+			"lrc": 1.736,
+			"documents": 24,
+			"meetings": 22,
+			"dp": 0.9584,
+			"node": false
+		},
+		{
+			"word": "hindus",
+			"target": 147,
+			"reference": 5,
+			"g2": 105.07,
+			"log_ratio": 4.155,
+			"lrc": 1.736,
+			"documents": 22,
+			"meetings": 22,
+			"dp": 0.9615,
+			"node": false
+		},
+		{
+			"word": "pakistan",
+			"target": 2843,
+			"reference": 421,
+			"g2": 1004.988,
+			"log_ratio": 2.033,
+			"lrc": 1.688,
+			"documents": 198,
+			"meetings": 165,
+			"dp": 0.9108,
+			"node": false
+		},
+		{
+			"word": "genocides",
+			"target": 75,
+			"reference": 0,
+			"g2": 71.073,
+			"log_ratio": 6.506,
+			"lrc": 1.624,
+			"documents": 68,
+			"meetings": 56,
+			"dp": 0.9867,
+			"node": true
+		},
+		{
+			"word": "interahamwe",
+			"target": 144,
+			"reference": 6,
+			"g2": 97.771,
+			"log_ratio": 3.863,
+			"lrc": 1.595,
+			"documents": 58,
+			"meetings": 47,
+			"dp": 0.9836,
+			"node": false
+		},
+		{
+			"word": "humanity",
+			"target": 2564,
+			"reference": 415,
+			"g2": 833.301,
+			"log_ratio": 1.905,
+			"lrc": 1.555,
+			"documents": 1883,
+			"meetings": 809,
+			"dp": 0.6313,
+			"node": false
+		},
+		{
+			"word": "jammu",
+			"target": 537,
+			"reference": 63,
+			"g2": 228.551,
+			"log_ratio": 2.369,
+			"lrc": 1.523,
+			"documents": 47,
+			"meetings": 41,
+			"dp": 0.9471,
+			"node": false
+		},
+		{
+			"word": "kashmir",
+			"target": 1605,
+			"reference": 265,
+			"g2": 511.311,
+			"log_ratio": 1.876,
+			"lrc": 1.44,
+			"documents": 61,
+			"meetings": 50,
+			"dp": 0.944,
+			"node": false
+		},
+		{
+			"word": "india",
+			"target": 2645,
+			"reference": 472,
+			"g2": 775.878,
+			"log_ratio": 1.764,
+			"lrc": 1.433,
+			"documents": 136,
+			"meetings": 117,
+			"dp": 0.9212,
+			"node": false
+		},
+		{
+			"word": "muslims",
+			"target": 736,
+			"reference": 115,
+			"g2": 247.549,
+			"log_ratio": 1.956,
+			"lrc": 1.306,
+			"documents": 175,
+			"meetings": 126,
+			"dp": 0.926,
+			"node": false
+		},
+		{
+			"word": "azad",
+			"target": 127,
+			"reference": 7,
+			"g2": 79.038,
+			"log_ratio": 3.459,
+			"lrc": 1.299,
+			"documents": 18,
+			"meetings": 18,
+			"dp": 0.9607,
+			"node": false
+		},
+		{
+			"word": "cleansing",
+			"target": 826,
+			"reference": 139,
+			"g2": 258.052,
+			"log_ratio": 1.849,
+			"lrc": 1.252,
+			"documents": 586,
+			"meetings": 339,
+			"dp": 0.8716,
+			"node": false
+		},
+		{
+			"word": "vietnamese",
+			"target": 288,
+			"reference": 34,
+			"g2": 122.033,
+			"log_ratio": 2.36,
+			"lrc": 1.231,
+			"documents": 21,
+			"meetings": 20,
+			"dp": 0.9899,
+			"node": false
+		},
+		{
+			"word": "crimes",
+			"target": 9520,
+			"reference": 2243,
+			"g2": 1931.005,
+			"log_ratio": 1.363,
+			"lrc": 1.206,
+			"documents": 2655,
+			"meetings": 1060,
+			"dp": 0.5539,
+			"node": false
+		},
+		{
+			"word": "karachi",
+			"target": 79,
+			"reference": 2,
+			"g2": 60.006,
+			"log_ratio": 4.581,
+			"lrc": 1.199,
+			"documents": 19,
+			"meetings": 19,
+			"dp": 0.9627,
+			"node": false
+		},
+		{
+			"word": "srinagar",
+			"target": 57,
+			"reference": 0,
+			"g2": 54.015,
+			"log_ratio": 6.111,
+			"lrc": 1.185,
+			"documents": 13,
+			"meetings": 13,
+			"dp": 0.9687,
+			"node": false
+		},
+		{
+			"word": "india's",
+			"target": 190,
+			"reference": 19,
+			"g2": 89.745,
+			"log_ratio": 2.6,
+			"lrc": 1.145,
+			"documents": 39,
+			"meetings": 35,
+			"dp": 0.9503,
+			"node": false
+		},
+		{
+			"word": "rwanda",
+			"target": 5161,
+			"reference": 1223,
+			"g2": 1037.288,
+			"log_ratio": 1.355,
+			"lrc": 1.142,
+			"documents": 1109,
+			"meetings": 452,
+			"dp": 0.7955,
+			"node": false
+		}
+	]
 }

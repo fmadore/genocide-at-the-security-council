@@ -36,7 +36,16 @@ def project(vectors: np.ndarray, seed: int, neighbours: int = 30):
     exact, _ = embeddings.top_neighbours(vectors[queries], vectors, k=10, exclude=queries)
     recalls = []
     for query, actual in zip(queries, exact, strict=True):
-        candidates = [int(i) for i in indices[query] if i != query][:10]
+        order = np.argsort(distances[query], kind="stable")
+        seen: set[int] = set()
+        candidates: list[int] = []
+        for pos in order:
+            idx = int(indices[query, pos])
+            if idx != query and idx not in seen:
+                seen.add(idx)
+                candidates.append(idx)
+                if len(candidates) == 10:
+                    break
         recalls.append(len(set(candidates) & set(actual)) / 10)
     evaluation = projection.projection_agreement(vectors, coordinates, seed=seed, max_points=1000)
     evaluation["measured_against"] = "original normalized speech embeddings"

@@ -77,11 +77,11 @@
 	.inner {
 		max-width: var(--page);
 		margin: 0 auto;
-		padding: var(--sp-2) var(--gutter);
+		padding: var(--sp-1) var(--gutter);
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
-		gap: var(--sp-2) var(--sp-5);
+		align-items: center;
+		gap: var(--sp-1) var(--sp-4);
 	}
 
 	/* The three sets as one segmented control: the legend is its name, each
@@ -118,13 +118,13 @@
 		display: inline-flex;
 		align-items: baseline;
 		gap: var(--sp-2);
-		min-height: 2rem;
+		min-height: 1.75rem;
 		padding: 0 var(--sp-3);
 		border-left: var(--hair) solid var(--ink);
 		font-family: var(--sans);
 		font-size: var(--step--1);
 		font-weight: 500;
-		line-height: 2rem;
+		line-height: 1.75rem;
 		color: var(--ink-2);
 		background: var(--paper);
 		cursor: pointer;
@@ -207,7 +207,8 @@
 		min-width: 0;
 		margin: 0;
 		font-family: var(--sans);
-		font-size: var(--step--1);
+		font-size: var(--step--2);
+		line-height: 1.4;
 		color: var(--ink-3);
 		max-width: var(--measure-notes);
 	}

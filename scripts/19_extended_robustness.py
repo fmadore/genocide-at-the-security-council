@@ -35,12 +35,12 @@ def run(repetitions: int, seed: int, speakers: list[str] | None, limit: int) -> 
     all_rows = np.arange(len(corpus))
     influence_rows, interval_rows, selections, primary_rows = [], [], [], []
 
-    def analyse(kind, name, primary, target, control, occurrences=None):
+    def analyse(kind, name, primary, target, control, occurrences=None, tests=None):
         words = [row["word"] for row in primary]
         if not words:
             return
         primary_rows.extend({"kind": kind, "profile": name, "rank": i, **row} for i, row in enumerate(primary, 1))
-        influence_rows.extend({"kind": kind, "profile": name, **row} for row in block_lexical.influence(target, control, words, occurrences))
+        influence_rows.extend({"kind": kind, "profile": name, **row} for row in block_lexical.influence(target, control, words, occurrences, tests=tests))
         interval_rows.extend({"kind": kind, "profile": name, **row} for row in uncertainty.bootstrap_ratios(target, control, words, seed=seed, repetitions=repetitions))
         print(kind, name, len(words), "words", flush=True)
 
@@ -50,7 +50,7 @@ def run(repetitions: int, seed: int, speakers: list[str] | None, limit: int) -> 
     a, b = matrix.counter(target_rows), matrix.counter(control_rows)
     primary = lexical.compare(a, a + b, sum(a.values()), sum(b.values()), stopwords, limit=limit, rank="lrc")  # the published keyword ranking
     words = [row["word"] for row in primary]
-    analyse("matched", "genocide", primary, block_lexical.blocks(matrix, corpus, target_rows, words), block_lexical.blocks(matrix, corpus, control_rows, words))
+    analyse("matched", "genocide", primary, block_lexical.blocks(matrix, corpus, target_rows, words), block_lexical.blocks(matrix, corpus, control_rows, words), tests=lexical.candidates(a, stopwords))
     for node in nodes:
         holders = corpus[corpus[f"has_{node.name}"]]
         tokenized = [(index, lexical.tokenise(bodies[index]), node.spans(bodies[index])) for index in holders.index]
@@ -82,7 +82,7 @@ def run(repetitions: int, seed: int, speakers: list[str] | None, limit: int) -> 
         a, b = matrix.counter(targets.to_numpy()), matrix.counter(controls.to_numpy())
         primary = lexical.compare(a, a + b, sum(a.values()), sum(b.values()), stopwords, limit=limit, rank="lrc")  # the published keyword ranking
         words = [row["word"] for row in primary]
-        analyse("speaker", str(speaker), primary, block_lexical.blocks(matrix, corpus, targets.to_numpy(), words), block_lexical.blocks(matrix, corpus, controls.to_numpy(), words))
+        analyse("speaker", str(speaker), primary, block_lexical.blocks(matrix, corpus, targets.to_numpy(), words), block_lexical.blocks(matrix, corpus, controls.to_numpy(), words), tests=lexical.candidates(a, stopwords))
     meta = artifacts.provenance(ROOT, "19_extended_robustness.py", inputs=[SPEECHES_FLAGGED], configs=[STOPWORDS, LEXICON], extra={
         "seed": seed, "repetitions": repetitions, "limit": limit, "speakers": speakers,
         "interval": "95% percentile meeting-block bootstrap conditional on fixed selected speeches and ranked words; same meeting weights in both arms; no rematching",

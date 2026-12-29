@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ScrollRegion from '#lib/ScrollRegion.svelte';
 	import { resolve } from '$app/paths';
-	import { count, matchedOn, percent } from '#lib/format.js';
+	import { count, decimal, matchedOn, percent } from '#lib/format.js';
 	import { decadeShare } from '#lib/overview.js';
 	import PageMeta from '#lib/PageMeta.svelte';
 	import { PAGE_METADATA, PUBLIC_ORIGIN } from '#lib/seo.js';
@@ -188,6 +188,31 @@
 			says: 'Automatic checks'
 		},
 		{
+			id: '18_lexical_robustness.py',
+			does: 'Tests sensitivity of the matched genocide keyness table to repeated draws and leave-one-meeting-out deletion.',
+			checks:
+				'Diagnostic check run alongside step 05; writes beside the published tables without replacing them.',
+			artefact: 'lexical_robustness/*.json',
+			state: 'unadopted',
+			says: 'Not displayed'
+		},
+		{
+			id: '19_extended_robustness.py',
+			does: 'Computes meeting-block bootstrap intervals for matched keyness, collocates and speaker vocabulary profiles.',
+			checks: 'Diagnostic stability check run separately from the release build.',
+			artefact: 'extended_robustness/*.json',
+			state: 'unadopted',
+			says: 'Not displayed'
+		},
+		{
+			id: '20_actor_year.py',
+			does: 'Calculates each source affiliation’s annual counts and rates, withheld below the declared minimum.',
+			checks: 'Applies the same denominator floor as step 11 and exports per-actor annual tables.',
+			artefact: 'actor_year/*.json',
+			state: 'verified',
+			says: 'Automatic checks'
+		},
+		{
 			id: '21_semantic_map.py',
 			does: 'Places speech embeddings on a two-dimensional map and lists related speeches.',
 			checks:
@@ -195,8 +220,19 @@
 			artefact: 'semantic/*.json',
 			state: 'experimental',
 			says: 'Model-based'
+		},
+		{
+			id: '22_institutional.py',
+			does: 'Disaggregates UN roles, compares meeting outcomes and Presidency effects, measures within-meeting lexical substitution, audits per-decade OCR-artefact proxies and builds the canonical agenda crosswalk.',
+			checks:
+				'Deterministic rules over existing corpus columns, with meeting-clustered Wilson intervals and same-year Presidency ratios.',
+			artefact: 'institutional/institutional.json',
+			state: 'verified',
+			says: 'Automatic checks'
 		}
 	];
+
+	const ocr = $derived(data.institutional.ocr_quality);
 </script>
 
 <PageMeta meta={PAGE_METADATA['/methods/']} />
@@ -241,14 +277,54 @@
 	</p>
 	<p>
 		<strong>Not a complete count.</strong> The text comes from scanned records. Scanning can damage a
-		word, and a damaged word is not counted, so every count is a minimum. Scanning quality has not been
-		measured decade by decade, so the shortfall may be larger in some periods than in others.
+		word, and a damaged word is not counted, so every count is a minimum. True scanning recall has not
+		been measured against page images, so the shortfall may be larger in earlier decades; the proxy table
+		below tracks text-level OCR artefacts decade by decade.
 	</p>
 	<p>
 		<strong>Not yet checked by hand.</strong> No term on the search list has a measured precision: nobody
 		has yet read a sample of its matches to see how many are real uses. How many real uses the patterns
 		miss has not been estimated either.
 	</p>
+
+	{#if ocr.decades.length}
+		<h3 id="ocr-proxy">Scanning-quality proxy by decade</h3>
+		<p>
+			As a deterministic diagnostic of historical scan quality (<code>22_institutional.py</code>),
+			each decade's texts are scanned for three text-level OCR artefacts — digit-letter hybrids
+			(such as <code>1anguage</code>), long vowel-free consonant garble, and spaced single-letter
+			runs — expressed per 10,000 words and indexed against the {ocr.baseline_decade ?? 2020}s. This
+			measures surface noise, not missed occurrences of <em>genocide</em> directly.
+		</p>
+		<ScrollRegion label="OCR artefact proxy by decade">
+			<table class="ocr-table">
+				<thead>
+					<tr>
+						<th scope="col">Decade</th>
+						<th scope="col" class="num">Speeches</th>
+						<th scope="col" class="num">Words</th>
+						<th scope="col" class="num">Artefacts / 10k words</th>
+						<th scope="col" class="num">Ratio vs. {ocr.baseline_decade ?? 2020}s</th>
+						<th scope="col" class="num">Digit-letter hybrids / 10k</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each ocr.decades as row (row.decade)}
+						<tr>
+							<th scope="row">{row.decade}s</th>
+							<td class="num">{count(row.speeches)}</td>
+							<td class="num">{count(row.tokens)}</td>
+							<td class="num">{decimal(row.combined_noise_per_10k)}</td>
+							<td class="num">
+								{row.ratio_to_latest == null ? '—' : `${decimal(row.ratio_to_latest)}×`}
+							</td>
+							<td class="num">{decimal(row.digit_letter_per_10k)}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</ScrollRegion>
+	{/if}
 
 	<h2 id="provenance">Where the results come from</h2>
 	<p>
@@ -346,11 +422,13 @@
 		Wilson interval and one from <strong>resampling whole meetings</strong>: the speeches of one
 		meeting are drawn together, so the band widens where a year's share rests on a few debates.
 		Resampling alone cannot show uncertainty about a period in which no meeting used the word, which
-		is why the Wilson interval is kept as its floor. The other intervals are
-		<strong>95% Wilson intervals</strong>: in <em>Who says it, and in what debate</em> on the
-		Chronology, <em>Speakers by rate</em> on Actors and <em>What the word is doing</em> under Words in
-		context. They treat each speech or occurrence as independent, so they ignore clustering within meetings
-		and can be too narrow. Wider intervals usually accompany smaller totals.
+		is why the Wilson interval is kept as its floor. The other intervals — in
+		<em>Who says it, and in what debate</em> on the Chronology, <em>Speakers by rate</em> on Actors,
+		<em>What the word is doing</em> under Words in context, the month-of-year calendar, and the
+		institutional breakdowns — are <strong>meeting-clustered 95% Wilson intervals</strong>, scaled
+		by each stratum's Kish design effect so repeated speeches inside the same meeting do not
+		understate uncertainty. Wider intervals usually accompany smaller totals or heavier
+		within-meeting clustering.
 	</p>
 	<p>
 		Neither kind accounts for classification errors or missing records. The observed corpus share
@@ -677,7 +755,17 @@
 	}
 
 	.state[data-state='open'] {
-		color: var(--reg-contentious);
+		color: var(--state-bad);
+	}
+
+	.ocr-table {
+		min-width: 36rem;
+	}
+
+	.ocr-table tbody th {
+		text-align: left;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.state[data-state='unadopted'] {

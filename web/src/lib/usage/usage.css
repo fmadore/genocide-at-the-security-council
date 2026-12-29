@@ -58,7 +58,7 @@
 	width: 0.625rem;
 	height: 0.625rem;
 	flex: none;
-	background: var(--state-warn);
+	background: var(--state-bad);
 }
 
 .usage .ghost {

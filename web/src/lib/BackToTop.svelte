@@ -67,15 +67,15 @@
 <style>
 	.to-top {
 		position: fixed;
-		right: var(--gutter);
-		bottom: var(--sp-5);
+		right: var(--sp-3);
+		bottom: var(--sp-3);
 		z-index: var(--z-masthead);
 
 		display: inline-flex;
 		align-items: center;
-		gap: var(--sp-2);
-		min-height: 2rem;
-		padding: 0 var(--sp-3);
+		gap: var(--sp-1);
+		min-height: 1.75rem;
+		padding: 0 var(--sp-2);
 
 		/* The ground colour and a hairline in ink, like every other chip on the
 		   site: the control is an edge of the page, not a panel floating over it.
@@ -85,7 +85,7 @@
 		text-decoration: none;
 
 		font-family: var(--sans);
-		font-size: var(--step--1);
+		font-size: var(--step--2);
 		font-weight: 500;
 		color: var(--ink);
 

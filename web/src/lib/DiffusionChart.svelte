@@ -185,15 +185,16 @@
 	}
 
 	/* Three readings, told apart by weight and dash before hue. Assertion is the
-	   question the figure is for and carries the data colour; refusal is the
+	   question the figure is for and carries Model Red (`--state-bad`, never a
+	   register hue — per DESIGN.md's Quarantine Rule); refusal is the
 	   counter-curve, in ink and dashed so it reads as the answer to the first;
 	   the envelope of everyone who placed the word at all is a hairline, because
 	   it is context rather than a finding. `--blue` appears nowhere: it belongs
 	   to what a reader can act on, never to a datum. */
 	.curve[data-milestone='asserts'],
 	.swatch[data-milestone='asserts'] i {
-		stroke: var(--reg-contentious);
-		border-top-color: var(--reg-contentious);
+		stroke: var(--state-bad);
+		border-top-color: var(--state-bad);
 		stroke-width: 2;
 	}
 
@@ -215,7 +216,7 @@
 	}
 
 	.step[data-milestone='asserts'] {
-		fill: var(--reg-contentious);
+		fill: var(--state-bad);
 	}
 
 	.step[data-milestone='rejects'] {

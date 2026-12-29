@@ -11,6 +11,7 @@
 	import Figure from '#lib/Figure.svelte';
 	import Heatmap from '#lib/Heatmap.svelte';
 	import RateSplit from '#lib/RateSplit.svelte';
+	import { formatP, pFloor } from '#lib/ratesplit.js';
 	import {
 		availableSplits as partsSplitsOf,
 		defaultSplit,
@@ -154,6 +155,7 @@
 	const kindStroke = (kind: string, p = $colours) =>
 		categoricalNeutral(p)[EVENT_KINDS.indexOf(kind) % 6]!.color;
 	let split = $state<string>('speaker_group');
+	let splitPopulation = $state<'all' | 'substantive'>('all');
 
 	const source = $derived(grain === 'year' ? data.year : data.quarter);
 	const periods = $derived(source.periods.map(String));
@@ -730,7 +732,11 @@
 	});
 
 	const splitBlock = $derived(
-		split === 'none' ? null : (data.splits.measures.genocide?.[split] ?? null)
+		split === 'none'
+			? null
+			: splitPopulation === 'substantive' && data.splits.substantive?.measures.genocide?.[split]
+				? data.splits.substantive.measures.genocide[split]!
+				: (data.splits.measures.genocide?.[split] ?? null)
 	);
 
 	/** Speeches a cell of the split needs before its share is drawn. */
@@ -762,7 +768,7 @@
 			// Room above the plot for the legend row, so neither it nor its pager
 			// on a phone is printed over the top tick label.
 			grid: { ...grid(), top: 40 },
-			legend: { ...legend(p), data: block.categories },
+			legend: lineLegend(p, block.categories),
 			tooltip: {
 				...tooltip(p),
 				trigger: 'axis',
@@ -835,6 +841,7 @@
 						return row ? { value: row.speech_rate, held: row.held } : null;
 					}),
 					connectNulls: false,
+					clip: false,
 					symbol: 'none',
 					lineStyle: {
 						width: 2,
@@ -1260,8 +1267,20 @@
 							     red-up / green-down asked the reader to hear a verdict the study
 							     does not make; the sign is carried by the number itself. -->
 							<td class="num">{result.ratio == null ? '—' : `${decimal(result.ratio)}×`}</td>
-							<td class="num"><strong>{result.p_value.toFixed(4)}</strong></td>
-							<td class="num">{result.p_value_independent.toFixed(4)}</td>
+							<td class="num">
+								<strong>
+									{formatP(
+										result.p_value,
+										result.p_value <= pFloor(data.breaks.inference.trials) + 1e-12
+									)}
+								</strong>
+							</td>
+							<td class="num">
+								{formatP(
+									result.p_value_independent,
+									result.p_value_independent <= pFloor(data.breaks.inference.trials) + 1e-12
+								)}
+							</td>
 						</tr>
 					{/if}
 				{/each}
@@ -1546,6 +1565,24 @@
 					{#each SPLITS as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
 				</select>
 			</label>
+			{#if data.splits.substantive?.measures.genocide}
+				<div class="segmented" role="group" aria-label="Speeches counted in breakdown">
+					<button
+						type="button"
+						aria-pressed={splitPopulation === 'all'}
+						onclick={() => (splitPopulation = 'all')}
+					>
+						All turns
+					</button>
+					<button
+						type="button"
+						aria-pressed={splitPopulation === 'substantive'}
+						onclick={() => (splitPopulation = 'substantive')}
+					>
+						Without procedural turns
+					</button>
+				</div>
+			{/if}
 		{/snippet}
 		{#snippet reading()}
 			<p>

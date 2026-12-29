@@ -246,14 +246,57 @@ def chance_corrected(
     with `kappa_withheld` false, because nothing was suppressed.
     """
     share = minority_share(left, right)
-    withheld = share is not None and share < KAPPA_MINORITY_FLOOR
+    kappa_value = cohens_kappa(left, right)
+    # Undefined kappa (one category across both raters, or empty comparison)
+    # is not suppressed: withhold only when kappa is mathematically defined
+    # yet unstable because the smaller margin falls below KAPPA_MINORITY_FLOOR.
+    withheld = kappa_value is not None and share is not None and share < KAPPA_MINORITY_FLOOR
     return {
         "observed": observed_agreement(left, right),
-        "kappa": None if withheld else cohens_kappa(left, right),
+        "kappa": None if withheld else kappa_value,
         "kappa_withheld": bool(withheld),
         "minority_share": share,
         "pabak": pabak(left, right, categories=categories),
     }
+
+
+def fleiss_kappa(ratings: Sequence[Sequence[object]]) -> float | None:
+    """Fleiss's multi-rater kappa across `k >= 2` raters on aligned items.
+
+    Each element of `ratings` is one rater's sequence of labels; items where any
+    rater is blank are omitted. Returns `None` when fewer than 2 raters exist,
+    no complete items remain, or expected agreement is 1.0 (one label used
+    throughout).
+    """
+    if len(ratings) < 2:
+        return None
+    raters = len(ratings)
+    n_items = min(len(side) for side in ratings)
+    items: list[list[str]] = []
+    for i in range(n_items):
+        row = [_text(side[i]) for side in ratings]
+        if all(row):
+            items.append(row)
+    if not items:
+        return None
+    categories = sorted({label for row in items for label in row})
+    if len(categories) < 2:
+        return None
+    n = len(items)
+    p_i_sum = 0.0
+    col_totals: dict[str, int] = dict.fromkeys(categories, 0)
+    for row in items:
+        counts: dict[str, int] = {}
+        for label in row:
+            counts[label] = counts.get(label, 0) + 1
+            col_totals[label] += 1
+        p_i_sum += (sum(c * c for c in counts.values()) - raters) / (raters * (raters - 1))
+    p_bar = p_i_sum / n
+    total_ratings = n * raters
+    p_e = sum((count / total_ratings) ** 2 for count in col_totals.values())
+    if math.isclose(1.0 - p_e, 0.0):
+        return None
+    return _round((p_bar - p_e) / (1.0 - p_e))
 
 
 # --- The multi-label field ---------------------------------------------------
@@ -442,13 +485,20 @@ def per_class(
         f1 = (
             2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
         )
-        measurable = support >= floor
+        recall_ok = support >= floor
+        precision_ok = predicted_total >= floor
+        # Precision requires enough predicted instances (not just reference
+        # support), recall requires enough reference support, and F1 requires
+        # both (except when support >= floor and nothing was predicted, where
+        # precision/recall/F1 are all cleanly 0.0).
+        f1_ok = recall_ok and (precision_ok or predicted_total == 0)
+        measurable = recall_ok
         out.append(
             {
                 "label": label,
-                "precision": _round(precision) if measurable else None,
-                "recall": _round(recall) if measurable else None,
-                "f1": _round(f1) if measurable else None,
+                "precision": _round(precision) if (precision_ok or (recall_ok and predicted_total == 0)) else None,
+                "recall": _round(recall) if recall_ok else None,
+                "f1": _round(f1) if f1_ok else None,
                 "support": int(support),
                 "predicted": int(predicted_total),
                 "correct": int(true_positive),

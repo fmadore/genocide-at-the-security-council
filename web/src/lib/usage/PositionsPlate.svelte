@@ -139,7 +139,14 @@
 							<!-- Counts without their shares: a denominator of 0 leaves them out,
 							     as the figure itself does until the label has been checked. -->
 							<th scope="row" title={describePositions(row.positions)}>
-								{shortCountry(row.actor)}
+								<a
+									class="actor-link"
+									href="{resolve('/concordance')}?term=genocide&country={encodeURIComponent(
+										row.actor
+									)}"
+								>
+									{shortCountry(row.actor)}
+								</a>
 							</th>
 							<td class="num">{count(row.eligible)}</td>
 							<td class="num">{count(row.rejectingSpeeches)}</td>
@@ -227,8 +234,18 @@
 		--position-reports-without-position: color-mix(in oklab, var(--ink) 68%, var(--paper));
 		--position-conditional: color-mix(in oklab, var(--ink) 48%, var(--paper));
 		--position-asserts: color-mix(in oklab, var(--ink) 28%, var(--paper));
-		--position-unclear: color-mix(in oklab, var(--ink) 9%, var(--paper));
+		--position-unclear: color-mix(in oklab, var(--ink) 15%, var(--paper));
 		--position-no-position: var(--paper);
+	}
+
+	.actor-link {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.actor-link:hover {
+		color: var(--blue);
+		text-decoration: underline;
 	}
 
 	.key {

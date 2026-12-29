@@ -270,6 +270,12 @@
 						"speaker_position": "rejects",
 						"id": "SC07000-01-001#2"
 					}
+				],
+				"exposed_series": [
+					{
+						"date": "2014-06-11",
+						"exposed": 1
+					}
 				]
 			},
 			{
@@ -290,6 +296,12 @@
 						"speaker_position": "rejects",
 						"id": "SC07481-01-007#1"
 					}
+				],
+				"exposed_series": [
+					{
+						"date": "2015-07-08",
+						"exposed": 1
+					}
 				]
 			}
 		]
@@ -307,14 +319,16 @@
 				"rows": 80,
 				"occurrences": 80,
 				"coded": 0,
-				"weighted": false
+				"weighted": false,
+				"double_coded": 0
 			},
 			{
 				"frame": "probability",
 				"rows": 120,
 				"occurrences": 120,
 				"coded": 0,
-				"weighted": true
+				"weighted": true,
+				"double_coded": 0
 			}
 		],
 		"human_agreement": [],
@@ -331,19 +345,58 @@
 				"run_id": "2026-09-01-alder-v1",
 				"fields": [],
 				"function_jaccard": null,
-				"weighted_accuracy": []
+				"weighted_accuracy": [],
+				"per_frame": [
+					{
+						"frame": "coverage",
+						"fields": [],
+						"function_jaccard": null
+					},
+					{
+						"frame": "probability",
+						"fields": [],
+						"function_jaccard": null
+					}
+				],
+				"weighted_per_class": []
 			},
 			{
 				"run_id": "2026-09-06-birch-v1",
 				"fields": [],
 				"function_jaccard": null,
-				"weighted_accuracy": []
+				"weighted_accuracy": [],
+				"per_frame": [
+					{
+						"frame": "coverage",
+						"fields": [],
+						"function_jaccard": null
+					},
+					{
+						"frame": "probability",
+						"fields": [],
+						"function_jaccard": null
+					}
+				],
+				"weighted_per_class": []
 			},
 			{
 				"run_id": "2026-09-08-cedar-v1",
 				"fields": [],
 				"function_jaccard": null,
-				"weighted_accuracy": []
+				"weighted_accuracy": [],
+				"per_frame": [
+					{
+						"frame": "coverage",
+						"fields": [],
+						"function_jaccard": null
+					},
+					{
+						"frame": "probability",
+						"fields": [],
+						"function_jaccard": null
+					}
+				],
+				"weighted_per_class": []
 			}
 		]
 	},
@@ -828,7 +881,8 @@
 					"majority": 0,
 					"majority_share": 0.0,
 					"no_majority": 0,
-					"no_majority_share": 0.0
+					"no_majority_share": 0.0,
+					"fleiss_kappa": 0.85
 				},
 				{
 					"field": "quotation",
@@ -838,7 +892,8 @@
 					"majority": 0,
 					"majority_share": 0.0,
 					"no_majority": 0,
-					"no_majority_share": 0.0
+					"no_majority_share": 0.0,
+					"fleiss_kappa": 0.85
 				},
 				{
 					"field": "concrete_case",
@@ -848,7 +903,8 @@
 					"majority": 0,
 					"majority_share": 0.0,
 					"no_majority": 0,
-					"no_majority_share": 0.0
+					"no_majority_share": 0.0,
+					"fleiss_kappa": 0.85
 				},
 				{
 					"field": "speaker_position",
@@ -858,7 +914,8 @@
 					"majority": 2,
 					"majority_share": 0.5,
 					"no_majority": 0,
-					"no_majority_share": 0.0
+					"no_majority_share": 0.0,
+					"fleiss_kappa": 0.85
 				},
 				{
 					"field": "referent",
@@ -868,7 +925,8 @@
 					"majority": 1,
 					"majority_share": 0.25,
 					"no_majority": 0,
-					"no_majority_share": 0.0
+					"no_majority_share": 0.0,
+					"fleiss_kappa": 0.85
 				}
 			],
 			"function_unanimous": 3,

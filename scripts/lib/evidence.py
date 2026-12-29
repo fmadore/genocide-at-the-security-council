@@ -246,7 +246,8 @@ def locate_evidence(
         return None, None, False, False
 
     start, end = _choose(spans, occurrence_start, occurrence_end)
-    return start, end, start <= occurrence_start and occurrence_end <= end, relocated
+    valid = start <= occurrence_start and occurrence_end <= end
+    return start, end, valid, relocated and valid
 
 
 # --- Evidence by sentence number -------------------------------------------

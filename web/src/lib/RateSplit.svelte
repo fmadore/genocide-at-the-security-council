@@ -18,6 +18,7 @@
 		formatRate,
 		isStep,
 		rateCeiling,
+		rateStep,
 		rateSteps,
 		valueTicks,
 		verdict,
@@ -29,7 +30,19 @@
 	let { breaks, annual }: { breaks: ChangePoints; annual: AnnualSeries | null } = $props();
 
 	const rows = $derived(rateSteps(breaks, annual?.periods ?? []));
-	const steps = $derived(rows.filter(isStep));
+	/** The same test of the share of speeches, without the presidency's procedural turns. */
+	const without = $derived(breaks.inference.sensitivity.substantive);
+	const substantiveStep = $derived.by((): RateStep | null => {
+		if (!without) return null;
+		const parsed = rateStep('speech_rate', without, annual?.periods ?? [], breaks.inference.trials);
+		return parsed && isStep(parsed)
+			? { ...parsed, label: 'Share of speeches (without procedural turns)' }
+			: null;
+	});
+	const steps = $derived([
+		...rows.filter(isStep).map((step) => ({ step, substantive: false })),
+		...(substantiveStep ? [{ step: substantiveStep, substantive: true }] : [])
+	]);
 
 	let width = $state(0);
 	let element = $state<SVGSVGElement | null>(null);
@@ -49,13 +62,15 @@
 		return steps.length ? element : null;
 	}
 
-	/** The same test of the share of speeches, without the presidency's procedural turns. */
-	const without = $derived(breaks.inference.sensitivity.substantive);
-
 	const p = $derived($colours);
 
-	function panel(step: RateStep, index: number) {
-		const points = annualPoints(annual, step.unit);
+	function panel(step: RateStep, index: number, substantive: boolean) {
+		const points = substantive
+			? (annual?.periods.map((period, idx) => ({
+					year: Number(period),
+					value: annual.substantive?.terms.genocide?.speech_rate[idx] ?? null
+				})) ?? [])
+			: annualPoints(annual, step.unit);
 		const ceiling = rateCeiling(
 			step,
 			points.map((point) => point.value)
@@ -85,14 +100,15 @@
 					role="img"
 					aria-label={steps
 						.map(
-							(step) =>
+							({ step }) =>
 								`${step.label}: ${formatRate(step.unit, step.before.value)} before ${step.split}, ` +
 								`${formatRate(step.unit, step.after.value)} from ${step.split}. ${verdict(step)}`
 						)
 						.join(' ')}
 				>
-					{#each steps as step, index (step.unit)}
-						{const g = $derived(panel(step, index))}
+					{#each steps as item, index (`${item.step.unit}-${item.substantive}`)}
+						{const step = $derived(item.step)}
+						{const g = $derived(panel(step, index, item.substantive))}
 						{const strong = $derived(step.accepted)}
 						{const stroke = $derived(strong ? p.ink : p.inkFaint)}
 						{const dash = $derived(strong ? undefined : '6 4')}
@@ -139,10 +155,12 @@
 									<circle
 										cx={g.x(point.year + 0.5)}
 										cy={g.y(point.value)}
-										r="2"
+										r="2.2"
 										fill={p.inkFaint}
 										fill-opacity="0.6"
-									/>
+									>
+										<title>{point.year}: {formatRate(step.unit, point.value)}</title>
+									</circle>
 								{/if}
 							{/each}
 							<!-- 95% intervals of the two rates -->

@@ -280,22 +280,41 @@
 				{#each plan.rows as row (row.word)}
 					<tr>
 						<th scope="row">
-							<span
-								class={['bar', { under: row.effect < 0 }]}
-								style="--weight: {row.weight}"
-								aria-hidden="true"
-							></span>
 							<span class="word">
-								{row.word}{#if row.selfReference}<abbr title="A word from this speaker's own name.">
+								<a
+									class="word-link"
+									href="{resolve('/concordance')}?term=genocide&country={encodeURIComponent(
+										speaker.country_org
+									)}&q={encodeURIComponent(row.word)}"
+									title="Search concordance lines mentioning genocide by {shortCountry(
+										speaker.country_org
+									)} containing “{row.word}”"
+								>
+									{row.word}
+								</a>{#if row.selfReference}<abbr title="A word from this speaker's own name.">
 										*
 									</abbr>{/if}
 							</span>
 						</th>
 						{#if lrc}
-							<td class="num">{signed(row.effect)}</td>
+							<td class="num effect-cell">
+								<span
+									class={['bar', { under: row.effect < 0 }]}
+									style="--weight: {row.weight}"
+									aria-hidden="true"
+								></span>
+								<span class="val">{signed(row.effect)}</span>
+							</td>
 						{/if}
-						<td class={['num', { point: lrc }]}>
-							{signed(row.logRatio)}
+						<td class={['num', { point: lrc, 'effect-cell': !lrc }]}>
+							{#if !lrc}
+								<span
+									class={['bar', { under: row.effect < 0 }]}
+									style="--weight: {row.weight}"
+									aria-hidden="true"
+								></span>
+							{/if}
+							<span class="val">{signed(row.logRatio)}</span>
 							{#if row.interval}
 								<span class="interval">
 									[{signed(row.interval.low)}, {signed(row.interval.high)}]
@@ -412,17 +431,29 @@
 	}
 
 	.bars th[scope='row'] {
-		position: relative;
 		font-weight: 400;
 		text-align: left;
 		padding-left: var(--sp-2);
-		min-width: 12rem;
+		min-width: 10rem;
 	}
 
-	/* The bar is the row's own background rather than a second drawing of the
-	   same number. Direction is told by the mark, not by hue: over-use a wash of
-	   ink closed by an ink end rule, under-use an open dashed box. A wash rather
-	   than the sunk stock, which the zebra stripe already owns. */
+	.word-link {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.word-link:hover {
+		color: var(--blue);
+		text-decoration: underline;
+	}
+
+	/* The bar sits behind the numeric effect cell rather than behind the word
+	   label, keeping text crisp while visually aligning magnitude with its value. */
+	.effect-cell {
+		position: relative;
+		min-width: 6.5rem;
+	}
+
 	.bar {
 		position: absolute;
 		inset: 2px auto 2px 0;
@@ -437,7 +468,8 @@
 		border: var(--hair) dashed var(--ink-3);
 	}
 
-	.word {
+	.word,
+	.val {
 		position: relative;
 	}
 

@@ -21,6 +21,7 @@ import type {
 	Countries,
 	Decomposition,
 	Events,
+	Institutional,
 	Keyness,
 	KwicFile,
 	KwicIndex,
@@ -1150,6 +1151,15 @@ export const REQUIRED = {
 		occurrences: 'number',
 		minimum_occurrences: 'number'
 	},
+	'institutional/institutional.json': {
+		meta: 'object',
+		outcomes: 'array',
+		presidency: 'array',
+		un_roles: 'object',
+		substitution: 'object',
+		agenda_crosswalk: 'object',
+		ocr_quality: 'object'
+	},
 	'kwic/index.json': { meta: 'object', terms: 'array' },
 	'kwic/*.json': { meta: 'object', term: 'string', lines: 'array' },
 	'meetings.json': { meta: 'object', corpus: 'object', scopes: 'array', meetings: 'array' },
@@ -1231,6 +1241,9 @@ export const usageReferents = ofRun<UsageReferents>('referents', validateUsageRe
    draws is a megabyte nobody should download. They stay in the derived tables
    for a reader who wants to check the table by hand. */
 export const nodeFrames = at<NodeFrames>('frames/frames.json', validateNodeFrames);
+
+/* 22's zero-new-data institutional, UN-role, substitution and OCR diagnostics. */
+export const institutional = at<Institutional>('institutional/institutional.json');
 
 /* 04's decade-to-decade decomposition of the genocide rate (RV18). */
 export const decomposition = at<Decomposition>('series/decomposition.json');

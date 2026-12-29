@@ -46,9 +46,25 @@ class VictimGroupError(ValueError):
     """`victim_groups.csv` breaks a rule of the table."""
 
 
+#: Groups ending with UNSPECIFIED that nonetheless name a specific religious or
+#: demographic group rather than generic civilians/victims.
+_NAMED_DESPITE_SUFFIX = frozenset({"Muslims (unspecified)"})
+
+
+def _is_unspecified(group: str) -> bool:
+    return group.endswith(UNSPECIFIED) and group not in _NAMED_DESPITE_SUFFIX
+
+
 def key(label: str) -> str:
-    """The form a label is looked up under: case, a leading "the" and spacing set aside."""
-    flat = label.replace("\N{RIGHT SINGLE QUOTATION MARK}", "'").strip().casefold()
+    """The form a label is looked up under: case, curly quotes, a leading "the" and spacing set aside."""
+    flat = (
+        label.replace("\N{RIGHT SINGLE QUOTATION MARK}", "'")
+        .replace("\N{LEFT SINGLE QUOTATION MARK}", "'")
+        .replace("\N{LEFT DOUBLE QUOTATION MARK}", '"')
+        .replace("\N{RIGHT DOUBLE QUOTATION MARK}", '"')
+        .strip()
+        .casefold()
+    )
     return re.sub(r"^the ", "", re.sub(r"\s+", " ", flat))
 
 
@@ -69,9 +85,10 @@ class VictimGroups:
         return self.rows.get((found, referent)) or self.rows.get((found, ""), "")
 
 
-def read(path: Path) -> VictimGroups:
+def read(path: Path, *, known_referents: Iterable[str] | None = None) -> VictimGroups:
     """Parse the table, refusing a row that would make a label mean two things."""
     where = rel(path)
+    valid_referents = None if known_referents is None else set(known_referents)
     frame = pd.read_csv(path, encoding="utf-8", comment="#", dtype=str, keep_default_na=False)
     missing = set(COLUMNS) - set(frame.columns)
     if missing:
@@ -86,6 +103,10 @@ def read(path: Path) -> VictimGroups:
         if label != key(label):
             raise VictimGroupError(
                 f"{where}, row {number}: {label!r} is not in lookup form; write {key(label)!r}"
+            )
+        if referent and valid_referents is not None and referent not in valid_referents:
+            raise VictimGroupError(
+                f"{where}, row {number}: unknown referent {referent!r}"
             )
         if checked not in {"yes", "no"}:
             raise VictimGroupError(f"{where}, row {number}: checked is {checked!r}, not yes or no")
@@ -111,6 +132,7 @@ def review_rows(
     """
     counts: Counter[str] = Counter()
     grouped: Counter[str] = Counter()
+    assigned_groups: dict[str, Counter[str]] = {}
     spellings: dict[str, Counter[str]] = {}
     for label, referent in occurrences:
         if not label:
@@ -118,14 +140,19 @@ def review_rows(
         found = key(label)
         counts[found] += 1
         spellings.setdefault(found, Counter())[label] += 1
-        if table.group(label, referent):
+        resolved = table.group(label, referent)
+        if resolved:
             grouped[found] += 1
+            assigned_groups.setdefault(found, Counter())[resolved] += 1
     return [
         {
             "label": found,
             "occurrences": total,
             "grouped": grouped[found],
-            "group": table.rows.get((found, ""), ""),
+            "group": (
+                table.rows.get((found, ""), "")
+                or " | ".join(g for g, _ in assigned_groups.get(found, Counter()).most_common())
+            ),
             "spellings": " | ".join(s for s, _ in spellings[found].most_common()),
         }
         for found, total in sorted(counts.items(), key=lambda item: (-item[1], item[0]))
@@ -160,13 +187,17 @@ def victims_block(rows: pd.DataFrame, table: VictimGroups) -> dict[str, object]:
     if years.isna().any():
         raise ValueError("a victim count needs a date, and some eligible rows carry none")
     labels = kept["victim_group"].fillna("").astype(str)
+    # Abstract / general mentions (`concrete_case == "no"`) name no case victim.
+    if "concrete_case" in kept.columns:
+        no_case = kept["concrete_case"].fillna("").astype(str).str.strip() == "no"
+        labels = labels.where(~no_case, "")
     referents = kept["referent"].fillna("").astype(str)
     groups = pd.Series(
         [table.group(label, referent) for label, referent in zip(labels, referents, strict=True)],
         index=kept.index,
     )
     kind = pd.Series("people", index=kept.index)
-    kind[groups.str.endswith(UNSPECIFIED)] = "unspecified"
+    kind[groups.map(_is_unspecified)] = "unspecified"
     kind[(groups == "") & (labels.str.strip() != "")] = "ungrouped"
     kind[labels.str.strip() == ""] = "none"
     frame = pd.DataFrame(
@@ -182,7 +213,7 @@ def victims_block(rows: pd.DataFrame, table: VictimGroups) -> dict[str, object]:
     group_rows = [
         {
             "group": str(group),
-            "unspecified": str(group).endswith(UNSPECIFIED),
+            "unspecified": _is_unspecified(str(group)),
             "count": len(here),
             "actors": int(here["actor"].nunique()),
         }

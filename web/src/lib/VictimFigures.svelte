@@ -10,6 +10,7 @@
 	 */
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import type { BarSeriesOption, EChartsOption } from 'echarts';
+	import { resolve } from '$app/paths';
 	import Chart from '#lib/Chart.svelte';
 	import Figure from '#lib/Figure.svelte';
 	import Icon from '#lib/Icon.svelte';
@@ -111,7 +112,12 @@
 					return [head, ...lines].join('<br>');
 				}
 			},
-			xAxis: { ...axisX(p), type: 'category', data: naming.map((d) => d.label) },
+			xAxis: {
+				...axisX(p),
+				type: 'category',
+				data: naming.map((d) => `${d.label}\nn=${count(d.eligible)}`),
+				axisLabel: { ...axisX(p).axisLabel, lineHeight: 14 }
+			},
 			yAxis: {
 				...axisY(p),
 				type: 'value',
@@ -197,6 +203,8 @@
 			plan={byDecade}
 			rowName="Group"
 			unit="occurrences"
+			cellHref={(_group, decade) =>
+				`${resolve('/concordance')}?term=genocide&from=${decade}&to=${Number(decade) + 9}`}
 			description="Victim groups down the side, decades across; each cell counts the occurrences naming that group."
 		/>
 		{#if byDecade.hidden.rows}<p class="disclosure">
@@ -287,7 +295,7 @@
 	source="15_usage.py → usage/usage.json"
 	note="Cells count occurrences in which that delegation names that people, as grouped from the model's labels."
 	download={{
-		name: ['unsc', 'usage', 'victims-by-delegation'],
+		name: ['unsc', 'usage', 'victims-by-delegation', data.model.run_id],
 		table: () =>
 			exportOf(
 				'Which delegations name which people',
@@ -322,6 +330,8 @@
 			rowName="Delegation"
 			unit="occurrences"
 			upright
+			cellHref={(actor) =>
+				`${resolve('/concordance')}?term=genocide&country=${encodeURIComponent(actor)}`}
 			description="Delegations down the side, peoples across; each cell counts the occurrences in which that delegation names that people."
 		/>
 		{#if byActor.hidden.rows}<p class="disclosure">

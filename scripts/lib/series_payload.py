@@ -9,6 +9,8 @@ artefact ships.
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pandas as pd
 
@@ -226,20 +228,74 @@ def populations(speeches: pd.DataFrame) -> dict[str, pd.DataFrame]:
     }
 
 
+#: Known Repertoire/Sakamoto standing-item renamings that split one continuous
+#: agenda item across the 2011-2012 boundary, distorting decade-to-decade
+#: Kitagawa composition vs within-item decomposition and breaking the June/Dec
+#: tribunal-reporting attribution.
+_CANONICAL_AGENDA_MAP: dict[str, str] = {
+    "civilians in armed conflict": "Protection of civilians in armed conflict",
+    "protection of civilians in armed conflict": "Protection of civilians in armed conflict",
+    "international tribunal - rwanda & yugoslavia": "International Tribunals (ICTY / ICTR / IRMCT)",
+    "international tribunal - yugoslavia & rwanda": "International Tribunals (ICTY / ICTR / IRMCT)",
+    "international residual mechanism for criminal tribunals": "International Tribunals (ICTY / ICTR / IRMCT)",
+    "middle east situation, including the palestinian question": "The situation in the Middle East, including the Palestinian question",
+    "the situation in the middle east, including the palestinian question": "The situation in the Middle East, including the Palestinian question",
+    "bosnia and herzegovina": "The situation in Bosnia and Herzegovina",
+    "the situation in bosnia and herzegovina": "The situation in Bosnia and Herzegovina",
+    "the situation in the republic of bosnia and herzegovina": "The situation in Bosnia and Herzegovina",
+}
+
+_DASH_RE = re.compile(r"[\u2013\u2014\u2212-]+")
+_QUOTE_RE = re.compile(r"[\u2018\u2019`]")
+_PAREN_SPACE_RE = re.compile(r"\(\s+")
+_TRAIL_PUNCT_RE = re.compile(r"[:*.]+$")
+_WS_RE = re.compile(r"\s+")
+
+
+def canonical_agenda(values: pd.Series) -> pd.Series:
+    """Normalise punctuation/dash variants and 2011-2012 standing-item renamings."""
+    def _clean(raw: object) -> str:
+        if pd.isna(raw):
+            return "Unknown"
+        s = str(raw).strip()
+        if not s:
+            return "Unknown"
+        s = _QUOTE_RE.sub("'", s)
+        s = _PAREN_SPACE_RE.sub("(", s)
+        s = _TRAIL_PUNCT_RE.sub("", s).strip()
+        s = _WS_RE.sub(" ", s)
+        # Collapse spacing/dash variants into a stable lookup key.
+        key = _DASH_RE.sub(" - ", s).lower()
+        key = re.sub(r"\s*/\s*", "/", key)
+        key = _WS_RE.sub(" ", key).strip()
+        if key in _CANONICAL_AGENDA_MAP:
+            return _CANONICAL_AGENDA_MAP[key]
+        # Canonicalise non-proliferation/DPRK slash/dash variants cleanly.
+        if "non-proliferation" in key and "democratic people's republic of korea" in key:
+            return "Non-proliferation/Democratic People's Republic of Korea"
+        return s
+
+    return values.map(_clean)
+
+
 def build_decomposition(speeches: pd.DataFrame) -> dict[str, object]:
     """The decade-to-decade change in the genocide speech rate, taken apart.
 
     Is the word rising because the Council spends more of its time on the
     situations it is used about, or because it is used more within them? One
-    Kitagawa decomposition per split: by agenda, coded broadly and in detail,
-    which separates agenda composition from use, and by speaker group, which
+    Kitagawa decomposition per split: by agenda, coded broadly and in detail
+    (with punctuation duplicates and 2011-2012 standing-item renamings unified
+    so naming drift is not misread as composition), and by speaker group, which
     separates who holds the floor from how they speak (docs/ROADMAP.md, RV18).
     Each is taken over both populations.
     """
     has_column = series.columns_for("terms", DECOMPOSED_TERM)[0]
+    normalised = speeches.assign(
+        agenda_item_manual=canonical_agenda(speeches["agenda_item_manual"])
+    ) if "agenda_item_manual" in speeches.columns else speeches
     splits: dict[str, dict[str, object]] = {}
     held = {}
-    for name, rows in populations(speeches).items():
+    for name, rows in populations(normalised).items():
         held[name] = len(rows)
         decades = (rows["year"] // 10 * 10).astype(int)
         splits[name] = {
@@ -307,21 +363,14 @@ def _held(value: float, digits: int, held: int, minimum: int) -> float | None:
     return round(float(value), digits) if held >= minimum else None
 
 
-def build_breakdowns(
+def _build_breakdown_measures(
     speeches: pd.DataFrame,
     freq: str,
     top_agenda: int,
-    minimum: int = MIN_SPEECHES_PER_PERIOD,
+    minimum: int,
 ) -> dict[str, object]:
-    """Per-period splits of the tracked measures by each categorical column.
-
-    A cell is a year's speeches from one group, and many hold a handful: one
-    non-state speech in 1993 that used the word is a rate of 100%. Below
-    `minimum` speeches the counts are written and the rates are null, with
-    `sufficient` beside them, on the rule every other rate here follows.
-    """
     periods = series.period(speeches, freq)
-    out: dict[str, object] = {"freq": freq, "minimum_speeches": minimum, "measures": {}}
+    measures_out: dict[str, object] = {}
 
     for kind, name in TRACKED:
         has_column, count_column = series.columns_for(kind, name)
@@ -359,8 +408,37 @@ def build_breakdowns(
                     for row in frame.itertuples()
                 ],
             }
-        out["measures"][name] = by_column  # type: ignore[index]
+        measures_out[name] = by_column
+    return measures_out
 
+
+def build_breakdowns(
+    speeches: pd.DataFrame,
+    freq: str,
+    top_agenda: int,
+    minimum: int = MIN_SPEECHES_PER_PERIOD,
+) -> dict[str, object]:
+    """Per-period splits of the tracked measures by each categorical column.
+
+    A cell is a year's speeches from one group, and many hold a handful: one
+    non-state speech in 1993 that used the word is a rate of 100%. Below
+    `minimum` speeches the counts are written and the rates are null, with
+    `sufficient` beside them, on the rule every other rate here follows.
+    When `source_procedural` is present, a second `substantive` block is
+    published without procedural presidency turns, which fall exclusively on P5
+    and E10 delegations.
+    """
+    out: dict[str, object] = {
+        "freq": freq,
+        "minimum_speeches": minimum,
+        "measures": _build_breakdown_measures(speeches, freq, top_agenda, minimum),
+    }
+    if "source_procedural" in speeches.columns:
+        substantive = populations(speeches)[SUBSTANTIVE]
+        if not substantive.empty:
+            out[SUBSTANTIVE] = {
+                "measures": _build_breakdown_measures(substantive, freq, top_agenda, minimum)
+            }
     return out
 
 
@@ -389,7 +467,12 @@ def agenda_behind(
         return [[] for _ in range(12)]
 
     labels = months.loc[bearing.index]
-    items = bearing[column].astype("string").fillna("Unknown")
+    raw_items = bearing[column]
+    items = (
+        canonical_agenda(raw_items).astype("string")
+        if column == "agenda_item_manual"
+        else raw_items.astype("string").fillna("Unknown")
+    )
     counts = bearing.groupby([labels.rename("month"), items.rename("item")]).size()
 
     out: list[list[dict[str, object]]] = []
@@ -439,8 +522,9 @@ def build_month_of_year(
     def pooled(frame: pd.DataFrame, has_column: str, count_column: str | None) -> dict:
         labels = series.month_of_year(frame)
         totals = series.denominators(frame, labels, index=list(range(1, 13)))
+        clusters = frame["meeting_symbol"] if "meeting_symbol" in frame.columns else None
         measured = series.withhold_below(
-            series.measure(frame, labels, totals, has_column, count_column),
+            series.measure(frame, labels, totals, has_column, count_column, clusters=clusters),
             totals["speeches"],
             minimum,
         )

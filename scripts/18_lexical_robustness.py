@@ -87,6 +87,7 @@ def run(seed: int, limit: int, lemma_layer: Path | None = None) -> None:
         lemma_effects, _ = robustness.meeting_influence(
             *lemma_documents, *(arm["meeting_symbol"].tolist() for arm in arms),
             [row["word"] for row in lemma_primary],
+            tests=lexical.candidates(lemma_counts[0], stopwords),
         )
         lemma_summary = robustness.influence_summary(
             lemma_primary, lemma_effects, [sum(counts.values()) for counts in lemma_counts],
@@ -106,6 +107,7 @@ def run(seed: int, limit: int, lemma_layer: Path | None = None) -> None:
     effects, deletions = robustness.meeting_influence(
         *documents, *(arm["meeting_symbol"].tolist() for arm in arms),
         [row["word"] for row in primary],
+        tests=lexical.candidates(totals[0], stopwords),
     )
     effect_table = pd.DataFrame(effects, columns=EFFECT_COLUMNS)
     summary = robustness.influence_summary(primary, effects, [sum(counts.values()) for counts in totals])

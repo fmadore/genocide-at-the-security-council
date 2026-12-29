@@ -359,7 +359,7 @@ def actor_rows(rows: pd.DataFrame, minimum: int = MINIMUM_OCCURRENCES) -> list[d
                 "country_org": str(name),
                 "iso3": _first(group.get("iso3", pd.Series(dtype=object))),
                 "group": _modal(group.get("speaker_group", pd.Series(dtype=object))),
-                "entity_type": _first(group.get("entity_type", pd.Series(dtype=object))) or "",
+                "entity_type": _modal(group.get("entity_type", pd.Series(dtype=object))) or "",
                 "occurrences": len(group),
                 "eligible": int(eligible.loc[group.index].sum()),
                 "assigned": int(assigned.loc[group.index].sum()),
@@ -692,6 +692,13 @@ def diffusion_rows(
 
     milestone_rank = {name: position for position, name in enumerate(MILESTONES)}
     referent_rank = {name: position for position, name in enumerate(referent_order)}
+
+    def _line_sort_key(line_id: str) -> tuple[str, int, str]:
+        stem, sep, ordinal = line_id.rpartition("#")
+        if sep and ordinal.isdigit():
+            return (stem, int(ordinal), line_id)
+        return (line_id, 0, line_id)
+
     out: list[dict[str, object]] = []
     for referent in sorted(
         events, key=lambda name: (referent_rank.get(name, len(referent_rank)), name)
@@ -700,7 +707,7 @@ def diffusion_rows(
         entries.sort(
             key=lambda event: (
                 str(event["date"]),
-                str(event["id"]),
+                _line_sort_key(str(event["id"])),
                 milestone_rank[str(event["milestone"])],
             )
         )

@@ -77,6 +77,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
+import numpy as np
 import pandas as pd
 
 from . import series
@@ -111,7 +112,7 @@ _CLOSE_QUOTES: Final = "\"'" + chr(0x2019) + chr(0x201D)
 #: breaches" was counted as accountability until this was added. `Mr.` and
 #: `S/PV.7155` also stop a gap, which is conservative in the right direction:
 #: it withholds a frame rather than asserting one.
-GAP: Final = rf"(?:(?!\.\s)[^{NODE_OPEN}{NODE_CLOSE}])"
+GAP: Final = rf"(?:(?!\.\s)[^{NODE_OPEN}{NODE_CLOSE};?!\)])"
 
 
 @dataclass(frozen=True)
@@ -145,8 +146,9 @@ CODEBOOK: Final[tuple[Frame, ...]] = (
             "happened."
         ),
         pattern=(
-            rf"\b(convention|covenant|statute|protocol|treaty|article\s+[ivx0-9]+)\b"
+            rf"\b(convention|covenant|protocol|rome\s+statute|article\s+[ivx0-9]+\s+of\s+the\s+[\w\s]{{0,30}}?(?:convention|statute))\b"
             rf"{GAP}{{0,70}}{NODE_OPEN}"
+            rf"|\bstatute\s+of\s+the\s+(?:international\s+)?(?:criminal\s+)?(?:court|tribunal)\b{GAP}{{0,50}}{NODE_OPEN}"
             rf"|{NODE_CLOSE}\s*conventions?\b"
         ),
         example="the Convention on the Prevention and Punishment of the Crime of Genocide",
@@ -183,6 +185,7 @@ CODEBOOK: Final[tuple[Frame, ...]] = (
             rf"|fictitious|pretext|pretence)\b{GAP}{{0,25}}{NODE_OPEN}"
             rf"|\b(allegations?|accusations?|claims?|assertions?|rhetoric|narrative|myth|slander"
             rf"|libel|propaganda)\s+(of|about)\s+{GAP}{{0,15}}{NODE_OPEN}"
+            rf"|\baccus(e|es|ed|ing)\s+(?:\w+\s+){{0,4}}of\s+{GAP}{{0,10}}{NODE_OPEN}"
             # A matched pair only. A closing quote alone would take every
             # possessive: `the genocide's 1 million victims` is not scare-quoted.
             rf"|[{_OPEN_QUOTES}]\s*{NODE_OPEN}{GAP}*{NODE_CLOSE}{GAP}{{0,25}}[{_CLOSE_QUOTES}]"
@@ -198,11 +201,12 @@ CODEBOOK: Final[tuple[Frame, ...]] = (
             "nomination in its most explicit form."
         ),
         pattern=(
-            rf"\b(amounts?|amounted|amounting|constitut\w+|tantamount|equivalent|qualif\w+"
-            rf"|characteriz\w+|characteris\w+|describ\w+|labell?\w*|termed|deem\w+|recogniz\w+"
-            rf"|recognis\w+|declar\w+|classif\w+|akin\s+to|equat\w+|synonym\w*"
+            rf"\b(amounts?|amounted|amounting|constitut(?:e|es|ed|ing)|tantamount|equivalent|qualif\w+"
+            rf"|characteriz\w+|characteris\w+|describ\w+|labell?\w*|termed|deem\w+"
+            rf"|recogni[sz](?:e|es|ed|ing)\s+(?:it|this|that|them|the\s+\w+\s+)?as"
+            rf"|declar(?:e|es|ed|ing)|classif\w+|akin\s+to|equat\w+|synonym\w*"
             rf"|nothing\s+less\s+than|nothing\s+short\s+of)\b{GAP}{{0,25}}{NODE_OPEN}"
-            rf"|\b(is|was|are|were|be|been)\s+(a\s+|an\s+|the\s+|not\s+|clearly\s+|indeed\s+"
+            rf"|(?<!\bwhether\s)(?<!\bif\s)\b(is|was|are|were|be|been)\s+(a\s+|an\s+|the\s+|not\s+|clearly\s+|indeed\s+"
             rf"|simply\s+|plain\s+){{0,2}}{NODE_OPEN}"
             rf"|\bcall(s|ed|ing)?\s+(it|this|that|them|these)\s+(a\s+|an\s+|the\s+)?{NODE_OPEN}"
         ),
@@ -309,8 +313,9 @@ CODEBOOK: Final[tuple[Frame, ...]] = (
         ),
         pattern=(
             rf"\b(risks?|threats?|threaten\w*|danger\w*|spectre|specter|imminent|potential"
-            rf"|possibility|warning\s+signs?|another|new|next|repeat|verge|brink|escalat\w+"
+            rf"|possibility|warning\s+signs?|repetition\s+of|repeat\s+of|verge|brink|escalat\w+"
             rf"|lead\s+to|slide|precursors?)\b{GAP}{{0,25}}{NODE_OPEN}"
+            rf"|\b(another|new|next)\s+(?:[\w-]+\s+){{0,2}}{NODE_OPEN}"
         ),
         example="the danger of renewed genocide in the region",
         example_id="SC03987-02-017#1",
@@ -375,7 +380,7 @@ CODEBOOK: Final[tuple[Frame, ...]] = (
             "court has been involved."
         ),
         pattern=(
-            rf"\b(committ\w+|commit|commits|perpetrat\w+|carr\w+\s+out|responsib\w+|accus\w+"
+            rf"\b(committ\w+|commit|commits|perpetrat\w+|carr\w+\s+out|responsib\w+"
             rf"|suspect\w+|architects?|authors?|masterminds?|orchestrat\w+|wag\w+|conduct\w+"
             rf"|engag\w+|planned|planning|inflict\w+|unleash\w+|behind|participat\w+)\b"
             rf"{GAP}{{0,25}}{NODE_OPEN}"
@@ -556,6 +561,8 @@ def share_block(
     total: int,
     minimum: int,
     matched: Mapping[str, int] | None = None,
+    *,
+    occurrences: pd.DataFrame | None = None,
 ) -> list[dict[str, object]]:
     """Every frame's count and share of one slice, zero-filled and in order.
 
@@ -565,9 +572,10 @@ def share_block(
     apart from JSON.
 
     Below `minimum` occurrences the counts stay and the shares are null, on the
-    rule `11_countries.py` withholds a rate. The interval is the honest thing to
-    publish at n = 12, and the interval at n = 12 is most of the range; a reader
-    offered 8.3% will use it.
+    rule `11_countries.py` withholds a rate. When `occurrences` carries a
+    `meeting_symbol` column, each frame's 95% interval is meeting-clustered
+    (:func:`lib.series.design_effect`) rather than treating repeated mentions
+    within one debate as independent draws.
 
     `matched` is the count before precedence, and is written only where it was
     computed — the corpus total. Per slice it would be a second table nobody has
@@ -575,15 +583,47 @@ def share_block(
     """
     observed = [counts.get(name, 0) for name in FRAME_NAMES]
     enough = total >= minimum and total > 0
+    use_clusters = (
+        enough
+        and occurrences is not None
+        and not occurrences.empty
+        and "meeting_symbol" in occurrences.columns
+        and "frame" in occurrences.columns
+    )
     low, high = series.wilson_interval(observed, [total] * len(observed))
+    clustered_bounds: dict[str, tuple[float, float]] = {}
+    if use_clusters:
+        assert occurrences is not None
+        per_meeting = occurrences.groupby("meeting_symbol", sort=True)
+        meeting_sizes = per_meeting.size().to_numpy(dtype=float)
+        frame_counts = (
+            occurrences.groupby(["meeting_symbol", "frame"], sort=True)
+            .size()
+            .unstack(fill_value=0)
+            .reindex(per_meeting.size().index, fill_value=0)
+        )
+        for name in FRAME_NAMES:
+            k = (
+                frame_counts[name].to_numpy(dtype=float)
+                if name in frame_counts.columns
+                else np.zeros_like(meeting_sizes)
+            )
+            eff = series.design_effect(k, meeting_sizes)
+            lo, hi = series.wilson_interval(k.sum() / eff, meeting_sizes.sum() / eff)
+            clustered_bounds[name] = (float(lo), float(hi))
     rows: list[dict[str, object]] = []
     for position, (name, count) in enumerate(zip(FRAME_NAMES, observed, strict=True)):
+        lo_val, hi_val = (
+            clustered_bounds[name]
+            if name in clustered_bounds
+            else (float(low[position]), float(high[position]))
+        )
         row: dict[str, object] = {
             "frame": name,
             "occurrences": int(count),
             "share": count / total if enough else None,
-            "share_low": float(low[position]) if enough else None,
-            "share_high": float(high[position]) if enough else None,
+            "share_low": lo_val if enough else None,
+            "share_high": hi_val if enough else None,
         }
         if matched is not None:
             row["matched"] = int(matched.get(name, 0))
@@ -608,7 +648,9 @@ def slice_rows(
                 "member": str(member),
                 "occurrences": total,
                 "sufficient": total >= minimum,
-                "frames": share_block(Counter(group["frame"]), total, minimum),
+                "frames": share_block(
+                    Counter(group["frame"]), total, minimum, occurrences=group
+                ),
             }
         )
     return sorted(rows, key=lambda row: (-int(row["occurrences"]), str(row["member"])))
@@ -619,32 +661,58 @@ def annual_block(occurrences: pd.DataFrame, minimum: int) -> dict[str, object]:
 
     Parallel arrays rather than a row per (year, frame): eighteen categories over
     thirty-two years is 576 objects of five keys, and the consumer draws one
-    frame's line at a time.
+    frame's line at a time. When `meeting_symbol` is present, each year's frame
+    interval is meeting-clustered via :func:`lib.series.design_effect`.
     """
     years = sorted(int(year) for year in occurrences["year"].unique())
     held = [int((occurrences["year"] == year).sum()) for year in years]
     enough = [total >= minimum for total in held]
+    has_meetings = "meeting_symbol" in occurrences.columns and not occurrences.empty
     out: dict[str, object] = {}
     for name in FRAME_NAMES:
         counts = [
             int(((occurrences["year"] == year) & (occurrences["frame"] == name)).sum())
             for year in years
         ]
-        low, high = series.wilson_interval(counts, held)
+        if has_meetings:
+            low_list: list[float | None] = []
+            high_list: list[float | None] = []
+            for year, ok in zip(years, enough, strict=True):
+                if not ok:
+                    low_list.append(None)
+                    high_list.append(None)
+                    continue
+                sub = occurrences[occurrences["year"] == year]
+                per_m = sub.groupby("meeting_symbol", sort=True)
+                n_m = per_m.size().to_numpy(dtype=float)
+                k_m = (
+                    (sub["frame"] == name)
+                    .groupby(sub["meeting_symbol"], sort=True)
+                    .sum()
+                    .to_numpy(dtype=float)
+                )
+                eff = series.design_effect(k_m, n_m)
+                lo, hi = series.wilson_interval(k_m.sum() / eff, n_m.sum() / eff)
+                low_list.append(float(lo))
+                high_list.append(float(hi))
+        else:
+            low, high = series.wilson_interval(counts, held)
+            low_list = [
+                float(low[position]) if enough[position] else None
+                for position in range(len(years))
+            ]
+            high_list = [
+                float(high[position]) if enough[position] else None
+                for position in range(len(years))
+            ]
         out[name] = {
             "occurrences": counts,
             "share": [
                 count / total if ok else None
                 for count, total, ok in zip(counts, held, enough, strict=True)
             ],
-            "share_low": [
-                float(low[position]) if enough[position] else None
-                for position in range(len(years))
-            ],
-            "share_high": [
-                float(high[position]) if enough[position] else None
-                for position in range(len(years))
-            ],
+            "share_low": low_list,
+            "share_high": high_list,
         }
     return {"years": years, "occurrences": held, "minimum_occurrences": minimum, "frames": out}
 

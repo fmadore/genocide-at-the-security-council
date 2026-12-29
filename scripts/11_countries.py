@@ -589,27 +589,28 @@ def build_note(
             "",
             "## Historical states",
             "",
-            "Three speakers in the corpus no longer exist. The crosswalk gives each its "
-            "successor's ISO 3166 code so it can be placed at all, which makes the code "
-            "ambiguous rather than absent:",
-            "",
-            *notes.table(
-                ["Code", "Speakers sharing it"],
-                [[f"`{code}`", ", ".join(names)] for code, names in sorted(collisions.items())],
-                "ll",
+            *(
+                [
+                    "The following ISO 3166 codes are shared by more than one source affiliation:",
+                    "",
+                    *notes.table(
+                        ["Code", "Speakers sharing it"],
+                        [[f"`{code}`", ", ".join(names)] for code, names in sorted(collisions.items())],
+                        "ll",
+                    ),
+                    "",
+                    f"In every period, at most **{contested}** of the speakers sharing a code carries a "
+                    "rate at all — the rest are below the minimum and blank.",
+                ]
+                if collisions
+                else [
+                    "No ISO 3166 code is shared across multiple affiliations in this build. "
+                    "Note that in Sakamoto-Matsuoka v6.0, COW code 345 maps Yugoslavia, "
+                    "Serbia and Montenegro (2003-2006), and Serbia (2006-2026) onto a single "
+                    "`Yugoslavia` label (and similarly merges Ukrainian SSR into Ukraine and "
+                    "Zaire into the Democratic Republic of the Congo); see `docs/ROADMAP.md` #69.",
+                ]
             ),
-            "",
-            "**They are kept as separate rows.** Merging Yugoslavia into Serbia would build a "
-            "denominator no state ever had, and the successions are not clean: Yugoslavia "
-            "speaks until 2002, Serbia and Montenegro from 2003 to 2006, Serbia from 2006, so "
-            "the 2000-2009 slice contains all three. The collisions are published in "
-            "`iso3_collisions` so that a consumer joining on ISO3 has to decide rather than "
-            "discover.",
-            "",
-            f"In every period, at most **{contested}** of the speakers sharing a code carries a "
-            "rate at all — the rest are below the minimum and blank. So a *rate* map never has "
-            "to choose between them, and a *count* map always does. That asymmetry is worth "
-            "knowing before deciding which quantity to colour.",
             "",
             "## Reconciliation",
             "",
@@ -653,9 +654,9 @@ def build_note(
                 for name, minuend, subtrahends, speeches_lost, occurrences in subtractions
             ],
             "",
-            "A `country_org` absent from `config/entities.csv` stops the run, as it does in "
-            "02. So does a crosswalk edited since 02 last ran, because this table would then "
-            "be built from a file the rest of the payload has never seen.",
+            "The source affiliation crosswalk is built directly from the corpus flags; "
+            "optional geography rows from `config/entities.csv` are validated before enrichment, "
+            "and speakers without a reviewed state centroid remain in the tables with `mappable = false`.",
             "",
             "## What a map may and may not do with this",
             "",
@@ -704,6 +705,12 @@ def run(minimum: int) -> None:
 
     console.step("Reading who held a seat")
     standing, standing_frames = build_standing(speeches, slices, computed)
+
+    console.step("Aggregating substantive turns (excluding procedural presidency turns)")
+    substantive_speeches = speeches.loc[~actors.procedural_mask(speeches["source_procedural"])]
+    sub_measures, sub_computed = actors.build_measures(substantive_speeches, lex, slices, minimum)
+    sub_standing, _ = build_standing(substantive_speeches, slices, sub_computed)
+    sub_periods = actors.build_periods(substantive_speeches, slices, sub_computed, minimum)
 
     console.step("Reading who stays silent when others say it")
     silence, silence_frames = build_silence(speeches, slices)
@@ -761,6 +768,11 @@ def run(minimum: int) -> None:
         "standing": standing,
         "silence": silence,
         "measures": measures,
+        "substantive": {
+            "periods": sub_periods,
+            "standing": sub_standing,
+            "measures": sub_measures,
+        },
     }
 
     with artifacts.atomic_directory(COUNTRIES) as staged:

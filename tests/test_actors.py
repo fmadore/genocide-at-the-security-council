@@ -776,9 +776,10 @@ def test_the_ordered_reading_counts_only_speeches_after_another_first_use() -> N
     assert after.loc["Early"].tolist() == [0, 0]
     assert after.loc["Silent"].tolist() == [1, 0]
     assert after.loc["Follower"].tolist() == [1, 1]
-    # First is exposed by Follower's use at 4 and speaks again at 6, without the
-    # word: its own first use is not what exposed it, and it did not follow.
-    assert after.loc["First"].tolist() == [1, 0]
+    # First introduced the word at turn 2, so speaking again at turn 6 without
+    # repeating it does not count as staying silent after Follower's use at 4
+    # (ROADMAP #29).
+    assert after.loc["First"].tolist() == [0, 0]
     # Returns used the word at 5, after First's use at 2: it followed.
     assert after.loc["Returns"].tolist() == [1, 1]
     assert actors.reconcile_exposure(frame, ordered_corpus(), "has_genocide", "all") == []

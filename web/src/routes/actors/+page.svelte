@@ -8,6 +8,7 @@
 	import CountryMap from '#lib/CountryMap.svelte';
 	import Figure from '#lib/Figure.svelte';
 	import Icon from '#lib/Icon.svelte';
+	import InstitutionalActors from '#lib/InstitutionalActors.svelte';
 	import PageMeta from '#lib/PageMeta.svelte';
 	import SpeakerKeyness from '#lib/SpeakerKeyness.svelte';
 	import Silence from '#lib/Silence.svelte';
@@ -54,7 +55,17 @@
 	$effect(() => {
 		void keyness.load(() => speakerKeyness());
 	});
-	const artefact = $derived(data.countries);
+	let turns = $state<'all' | 'substantive'>('all');
+	const artefact = $derived(
+		turns === 'substantive' && data.countries.substantive
+			? {
+					...data.countries,
+					periods: data.countries.substantive.periods,
+					standing: data.countries.substantive.standing,
+					measures: data.countries.substantive.measures
+				}
+			: data.countries
+	);
 
 	let measure = $state('genocide');
 	let period = $state('all');
@@ -210,8 +221,8 @@
 				'words',
 				'term_bearing_speeches',
 				'speech_rate',
-				'speech_rate_wilson95_low',
-				'speech_rate_wilson95_high',
+				'speech_rate_clustered_wilson95_low',
+				'speech_rate_clustered_wilson95_high',
 				...(has.occurrences ? ['occurrences', `token_rate_per_${artefact.rate_per_tokens}`] : []),
 				'sufficient',
 				'mappable'
@@ -221,6 +232,7 @@
 			filters: [
 				`measure: ${measureLabel(measure)}`,
 				`period: ${result.period?.label ?? period}`,
+				`turns: ${turns === 'substantive' ? 'without procedural turns' : 'all turns'}`,
 				`ranked by: ${label(result.order)}`,
 				`minimum: ${artefact.minimum_speeches} speeches`,
 				...(has.occurrences
@@ -360,6 +372,8 @@
 			{ title: 'Speakers by rate' },
 			{ title: 'Who held a seat when they spoke' },
 			{ title: 'Who stays silent when others say it' },
+			{ title: 'Inside the United Nations seat' },
+			{ title: 'Deliberation vs. decision: outcomes and the Presidency' },
 			{ title: KEYNESS_TITLE }
 		]}
 	/>
@@ -460,6 +474,20 @@
 					{/each}
 				</select>
 			</label>
+			{#if data.countries.substantive}
+				<div class="segmented" role="group" aria-label="Speeches counted">
+					<button type="button" aria-pressed={turns === 'all'} onclick={() => (turns = 'all')}>
+						All turns
+					</button>
+					<button
+						type="button"
+						aria-pressed={turns === 'substantive'}
+						onclick={() => (turns = 'substantive')}
+					>
+						Without procedural turns
+					</button>
+				</div>
+			{/if}
 		{/snippet}
 
 		{#snippet reading()}
@@ -483,8 +511,9 @@
 		{/snippet}
 		{#snippet more()}
 			<p>
-				The minimum applies to total speeches in the selected period, regardless of the term. This
-				prevents a few speeches from dominating the rate ranking.
+				The minimum applies to total speeches in the selected period, regardless of the term.
+				Historical names follow the source record (for example, China includes three November 1950
+				PRC interventions, and <em>personal capacity</em> marks Rule 39 briefers).
 			</p>
 			{#if unmapped.length}<p>
 					{count(unmapped.length)} ranked affiliations have no map position and remain in the table. Historical
@@ -699,6 +728,8 @@
 	     delegation used the word, but whether it used it when another speaker in
 	     the same meeting just had. -->
 	<Silence data={artefact} />
+
+	<InstitutionalActors data={data.institutional} />
 
 	<!-- A second question over a second artefact, on the same page because it is
 	     the same object: what a delegation said, rather than how often it said

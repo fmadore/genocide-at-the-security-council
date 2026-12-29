@@ -746,6 +746,7 @@ describe('every fixture through the accessor a page reads it with', () => {
 		'decomposition',
 		'scopeIndex',
 		'nodeFrames',
+		'institutional',
 		'countries',
 		'kwicIndex',
 		'usage',

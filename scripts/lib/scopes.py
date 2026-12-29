@@ -230,12 +230,14 @@ def comparison_corpora(
     included = speeches[columns].fillna(False).astype(bool).any(axis=1)
     has_genocide = speeches["has_genocide"].fillna(False).astype(bool)
     working = speeches.assign(has_genocide_free_atrocity=included & ~has_genocide)
+    clusters = working["meeting_symbol"] if "meeting_symbol" in working.columns else None
     measured = series.measure(
         working,
         periods,
         totals,
         "has_genocide_free_atrocity",
         None,
+        clusters=clusters,
     )
     if minimum is not None:
         measured = series.withhold_below(measured, totals["speeches"], minimum)

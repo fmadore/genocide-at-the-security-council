@@ -107,6 +107,7 @@ export interface ConsensusSummary {
 		majority: number;
 		noMajority: number;
 		unanimousShareText: string;
+		fleissKappaText: string;
 	}[];
 	functionUnanimous: number;
 	functionShareText: string;
@@ -130,7 +131,8 @@ export function consensusSummary(data: Usage): ConsensusSummary | null {
 			unanimous: row.unanimous,
 			majority: row.majority,
 			noMajority: row.no_majority,
-			unanimousShareText: percent(row.unanimous_share)
+			unanimousShareText: percent(row.unanimous_share),
+			fleissKappaText: orDash(row.fleiss_kappa ?? null, decimal)
 		})),
 		functionUnanimous: block.function_unanimous,
 		functionShareText: orDash(block.function_unanimous_share, percent)

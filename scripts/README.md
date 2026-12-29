@@ -56,8 +56,9 @@ and compares their analytical values with `tests/golden/`. Leave them unset othe
 | 19 | `19_extended_robustness.py` | `speeches_flagged.parquet`, `config/stopwords.txt`, `config/lexicon.yml` | `derived/extended_robustness/` | 🔬 diagnostic, `make robustness-extended` |
 | 20 | `20_actor_year.py` | `speeches_flagged.parquet` | `derived/actor_year/` | ✅ |
 | 21 | `21_semantic_map.py` | `speeches_flagged.parquet`, complete schema-2 embeddings | `derived/semantic/` | 🖥️ CPU projection |
+| 22 | `22_institutional.py` | `speeches_flagged.parquet`, `meetings.parquet`, `config/lexicon.yml` | `derived/institutional/institutional.json` | ✅ |
 | — | `fetch_semantic.py` | `config/semantic-release.json`, GitHub release asset | `derived/semantic/` | ✅ verified restore |
-| — | `export_web.py` | `derived/{series,lexical,kwic,countries,usage,frames,actor_year,semantic}/` | `web/static/data/` | ✅ |
+| — | `export_web.py` | `derived/{series,lexical,kwic,countries,usage,frames,actor_year,semantic,institutional}/` | `web/static/data/` | ✅ |
 | — | `score_intrusion.py` | `derived/topics/intrusion_{task,key}.csv` | `derived/topics/intrusion_score.json` | 🔬 after a human |
 | — | `probe_sampling.py` | the prompt, the population, a local vLLM endpoint | `data/interim/model_annotation_sampling/<id>/sampling.json` | 🖥️ before a run |
 | — | `run_mac_annotate.py` | `speeches_norm.parquet`, local or SSH-tunnelled Ollama | `data/interim/model_annotation_probes/<id>/`, `model_annotations/genocide/runs/<id>/` | 🖥️ Mac Ollama runner |
@@ -451,6 +452,7 @@ What follows from that, worth knowing before you start:
 | [`lib/topics.py`](lib/topics.py) | The frozen sample, both topic models, and the evaluation: NPMI coherence, adjusted Rand, c-TF-IDF, word intrusion. |
 | [`lib/projection.py`](lib/projection.py) | The 2D projection as a diagnostic against a thematic reading: neighbourhood purity, trustworthiness, neighbour loss, and the figures. Step 21 reads it as well as 07. |
 | [`lib/lemmas.py`](lib/lemmas.py) | The lemma layer: offset alignment to `lexical.tokenise`, the stored form, the audit mapping. |
+| [`lib/institutional.py`](lib/institutional.py) | Zero-new-data institutional analyses over existing Sakamoto v6.0 columns: outcomes vs. deliberation, rotating Presidency, UN institutional roles, within-meeting lexical substitution, canonical agenda crosswalk and per-decade OCR-artifact diagnostic. |
 | [`lib/download_models.py`](lib/download_models.py) | Prefetches weights on the cluster login node. |
 
 `embeddings.py`, `topics.py`, `projection.py` and `lemmas.py` import torch, scikit-learn,

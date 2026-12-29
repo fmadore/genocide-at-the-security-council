@@ -55,7 +55,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -120,21 +120,24 @@ PRIOR_REVIEW = model_runs.PRIOR_REVIEW
 PRIOR_REVIEW_FLAG = model_runs.PRIOR_REVIEW_FLAG
 
 
-def reviewed_before_coding(candidates: pd.DataFrame) -> set[str]:
-    """The sampled occurrences 13 marked as read against a model's labels.
+def reviewed_before_coding(
+    candidates: pd.DataFrame, design: pd.DataFrame | None = None
+) -> set[str]:
+    """The occurrences 13 marked as read against a model's labels before coding.
 
-    Read off the candidate file rather than off the committed list, so the
-    occurrences set aside are exactly the ones the sample this step reports on
-    carries the mark for. The file is read as text, where pandas wrote the
-    boolean as `True`.
+    When `design` is available (all corpus occurrences), read the full set of
+    reviewed occurrences (59) rather than only the subset drawn into the sample
+    so `gold_without_prior_review["reviewed"]` reports the true count and the
+    same exclusion applies cleanly to both `candidates` and `design`.
     """
-    if PRIOR_REVIEW_FLAG not in candidates:
+    source = design if design is not None and PRIOR_REVIEW_FLAG in design else candidates
+    if PRIOR_REVIEW_FLAG not in source:
         console.fail(
             f"{rel(GOLD_CANDIDATES)} has no `{PRIOR_REVIEW_FLAG}` column",
             ["re-run 13_gold_sample.py; it marks the passages read before coding"],
         )
-    marked = candidates[PRIOR_REVIEW_FLAG].astype(str) == "True"
-    return set(candidates.loc[marked, "occurrence_id"].astype(str))
+    marked = source[PRIOR_REVIEW_FLAG].astype(str) == "True"
+    return set(source.loc[marked, "occurrence_id"].astype(str))
 
 #: Columns this step needs. The normalised frame is 99 columns and 389 MB of
 #: text; the eleven below are the enumeration's inputs plus the speaker
@@ -344,6 +347,28 @@ def enumerated_frame(
 # --- The artefacts -----------------------------------------------------------
 
 
+def _same_instrument(sibling: Mapping[str, object], current: Mapping[str, object]) -> bool:
+    """Two manifests represent the same instrument when model, prompt, and declared
+    sampling/reasoning settings agree (missing legacy fields do not falsely reject)."""
+    if not all(
+        str(sibling.get(key, "")) == str(current.get(key, ""))
+        for key in ("model", "prompt_sha256")
+    ):
+        return False
+    for key in ("reasoning_effort", "referents_version"):
+        a, b = sibling.get(key), current.get(key)
+        if a is not None and b is not None and str(a) != str(b):
+            return False
+    s_rt, c_rt = sibling.get("runtime"), current.get("runtime")
+    if isinstance(s_rt, Mapping) and isinstance(c_rt, Mapping):
+        s_samp, c_samp = s_rt.get("sampling"), c_rt.get("sampling")
+        if isinstance(s_samp, Mapping) and isinstance(c_samp, Mapping):
+            for key in ("temperature", "top_p", "top_k"):
+                if s_samp.get(key) != c_samp.get(key):
+                    return False
+    return True
+
+
 def earlier_run(run: Run) -> tuple[str, list[dict[str, object]]] | None:
     """The other committed run of the same model and prompt with most passages asked again.
 
@@ -359,11 +384,7 @@ def earlier_run(run: Run) -> tuple[str, list[dict[str, object]]] | None:
     best: tuple[int, int, str, list[dict[str, object]]] | None = None
     for candidate in sorted(RUNS.glob("*/manifest.json")):
         sibling = json.loads(candidate.read_text(encoding="utf-8"))
-        same = all(
-            str(sibling.get(key, "")) == str(run.manifest.get(key, ""))
-            for key in ("model", "prompt_sha256")
-        )
-        if not same or str(sibling.get("run_id")) == run.run_id:
+        if not _same_instrument(sibling, run.manifest) or str(sibling.get("run_id")) == run.run_id:
             continue
         carried_rows = model_runs.carried(
             model_runs.read_rows(candidate.parent / "annotations.jsonl"),
@@ -373,7 +394,8 @@ def earlier_run(run: Run) -> tuple[str, list[dict[str, object]]] | None:
         shared = len(usage_comparison.overlap(run.raw, rows))
         if not shared:
             continue
-        fresh, _ = usage_comparison.asked_again(run.raw, rows)
+        same_day = str(sibling.get("run_id", ""))[:10] == run.run_id[:10]
+        fresh, _ = usage_comparison.asked_again(run.raw, rows, same_day_retest=same_day)
         rank = (len(fresh), shared)
         if best is None or rank > best[:2]:
             best = (len(fresh), shared, str(sibling.get("run_id", "")), rows)
@@ -383,7 +405,13 @@ def earlier_run(run: Run) -> tuple[str, list[dict[str, object]]] | None:
 def retest_block(runs: Sequence[Run]) -> list[dict[str, object]]:
     """Each model asked the same thing twice, wherever one has been."""
     return [
-        usage_comparison.retest_row(run.raw, rows, run_id=run.run_id, retest_run_id=run_id)
+        usage_comparison.retest_row(
+            run.raw,
+            rows,
+            run_id=run.run_id,
+            retest_run_id=run_id,
+            same_day_retest=run_id[:10] == run.run_id[:10],
+        )
         for run in runs
         if (found := earlier_run(run)) is not None
         for run_id, rows in (found,)
@@ -436,10 +464,12 @@ def occurrence_rows(
     return out
 
 
-def read_victim_groups(path: Path) -> victim_groups.VictimGroups:
+def read_victim_groups(
+    path: Path, known_referents: Collection[str] | None = None
+) -> victim_groups.VictimGroups:
     """The grouping table, or the step stops with the rule the table broke."""
     try:
-        return victim_groups.read(path)
+        return victim_groups.read(path, known_referents=known_referents)
     except (OSError, ValueError) as error:
         console.fail(
             "the victim-group table cannot be read",
@@ -454,9 +484,10 @@ def write_victim_group_review(
     pairs = [
         pair
         for run in runs
+        for eligible_rows in (run.rows.loc[usage.eligible_mask(run.rows)],)
         for pair in zip(
-            run.rows["victim_group"].fillna("").astype(str),
-            run.rows["referent"].fillna("").astype(str),
+            eligible_rows["victim_group"].fillna("").astype(str),
+            eligible_rows["referent"].fillna("").astype(str),
             strict=True,
         )
     ]
@@ -496,10 +527,23 @@ def diffusion_block(
                 "a first mention on an invented date is worse than no curve at all",
             ],
         )
-    # The risk set beside each curve: who sat in a debate that named the case.
+    # The risk set beside each curve: who sat in a debate that named the case,
+    # both as a cumulative total and as a dated series for time-varying adoption.
     exposure = {} if speeches is None else usage.exposure_rows(rows, speeches)
     for entry in referents:
-        entry["exposed"] = len(exposure.get(str(entry["id"]), []))
+        exposed_list = exposure.get(str(entry["id"]), [])
+        entry["exposed"] = len(exposed_list)
+        by_date: dict[str, int] = {}
+        for item in exposed_list:
+            date = str(item["date"])
+            if date:
+                by_date[date] = by_date.get(date, 0) + 1
+        cumulative = 0
+        series_points: list[dict[str, object]] = []
+        for date in sorted(by_date):
+            cumulative += by_date[date]
+            series_points.append({"date": date, "exposed": cumulative})
+        entry["exposed_series"] = series_points
     return {"milestones": list(usage.MILESTONES), "referents": referents}
 
 
@@ -590,15 +634,16 @@ def read_gold(*, need_design: bool) -> Gold:
                 ["run 13_gold_sample.py first; the gold block reports on a sample that exists"],
             )
     candidates = pd.read_csv(GOLD_CANDIDATES, dtype="string", keep_default_na=False)
+    design = (
+        pd.read_csv(GOLD_DESIGN, dtype={"occurrence_id": "string"}, keep_default_na=False)
+        if need_design
+        else None
+    )
     return Gold(
         candidates=candidates,
         annotations=audit.read_annotations(GOLD_ANNOTATIONS),
-        design=(
-            pd.read_csv(GOLD_DESIGN, dtype={"occurrence_id": "string"}, keep_default_na=False)
-            if need_design
-            else None
-        ),
-        reviewed=reviewed_before_coding(candidates),
+        design=design,
+        reviewed=reviewed_before_coding(candidates, design),
     )
 
 
@@ -1018,7 +1063,8 @@ def run(args: argparse.Namespace) -> None:
 
     console.step("Reading the gold sample")
     gold = read_gold(need_design=True)
-    groups = read_victim_groups(VICTIM_GROUPS)
+    known_referents = set(referent_list.current) | set(referent_list.retired_in)
+    groups = read_victim_groups(VICTIM_GROUPS, known_referents=known_referents)
     write_victim_group_review(groups, runs)
     shared = Shared(
         speeches=speeches,

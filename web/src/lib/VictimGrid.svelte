@@ -24,13 +24,27 @@
 		description: string;
 		/** Column headings stand on end when there are many and they are long. */
 		upright?: boolean;
+		/** Optional link builder for non-zero cells (e.g. drill-down to Concordance). */
+		cellHref?: (rowKey: string, columnKey: string) => string | null;
 	}
 
-	let { plan, rowName, unit, description, upright = false }: Props = $props();
+	let { plan, rowName, unit, description, upright = false, cellHref }: Props = $props();
 
 	const fill = (value: number) =>
 		plan.high > 0 && value > 0 ? `${(tone(value / plan.high) * 42).toFixed(1)}%` : '0%';
+	const stops = Array.from({ length: 8 }, (_, index) => (index + 0.5) / 8);
 </script>
+
+<div class="key">
+	<span class="label">{unit}</span>
+	<span class="ramp">
+		<span class="zero">0</span>
+		{#each stops as stop (stop)}
+			<i style:--fill={`${(tone(stop) * 42).toFixed(1)}%`}></i>
+		{/each}
+		<span class="top">{plan.high > 0 ? count(plan.high) : ''}</span>
+	</span>
+</div>
 
 <ScrollRegion label={description} tall>
 	<table class={{ upright }}>
@@ -49,6 +63,9 @@
 				<tr class={{ rule: r === plan.ruleAt }}>
 					<th scope="row" class={{ loose: row.unspecified }}>{row.label}</th>
 					{#each row.cells as value, c (plan.columns[c]!.key)}
+						{const href = $derived(
+							value > 0 && cellHref ? cellHref(row.key, plan.columns[c]!.key) : null
+						)}
 						<td
 							class={{ drawn: value > 0 }}
 							style:--fill={fill(value)}
@@ -56,7 +73,11 @@
 								? `${row.label}, ${plan.columns[c]!.label}: ${count(value)} ${unit}`
 								: undefined}
 						>
-							{value > 0 ? count(value) : ''}
+							{#if href}
+								<a class="cell-link" {href}>{count(value)}</a>
+							{:else if value > 0}
+								{count(value)}
+							{/if}
 						</td>
 					{/each}
 					<td class="total">{count(row.total)}</td>
@@ -67,6 +88,37 @@
 </ScrollRegion>
 
 <style>
+	.key {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--sp-2) var(--sp-4);
+		margin-bottom: var(--sp-2);
+		font-family: var(--sans);
+		font-size: var(--step--2);
+		color: var(--ink-2);
+	}
+
+	.ramp {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--sp-1);
+	}
+
+	.ramp i {
+		width: 1rem;
+		height: 0.55rem;
+		display: inline-block;
+		border: var(--hair) solid var(--rule);
+		background: color-mix(in oklab, var(--ink) var(--fill), var(--paper));
+	}
+
+	.zero,
+	.top {
+		font-variant-numeric: tabular-nums lining-nums;
+		color: var(--ink-3);
+	}
+
 	/* The full width of the plate, as every figure on the site takes it: the
 	   count columns share what the row names leave. */
 	table {
@@ -153,12 +205,33 @@
 		background: color-mix(in oklab, var(--ink) var(--fill), var(--paper));
 	}
 
+	.cell-link {
+		display: block;
+		color: inherit;
+		text-decoration: none;
+		line-height: 1.5rem;
+	}
+
+	.cell-link:hover {
+		color: var(--blue);
+		text-decoration: underline;
+	}
+
 	td.total,
 	th.total {
+		position: sticky;
+		right: 0;
+		z-index: 1;
+		background: var(--paper);
 		border: none;
-		padding-left: var(--sp-2);
+		border-left: var(--hair) solid var(--rule);
+		padding: 0 var(--sp-1) 0 var(--sp-2);
 		text-align: right;
 		color: var(--ink-3);
+	}
+
+	thead th.total {
+		z-index: 2;
 	}
 
 	.sr-only {

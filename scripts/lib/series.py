@@ -229,9 +229,11 @@ def design_effect(
     One entry per meeting. Speeches in one debate are not independent draws:
     the ratio estimator's variance over whole meetings is divided by the
     variance the same total would have if every speech stood alone. Never below
-    one, so clustering can widen an interval and not narrow it. A share of none
-    or of all has no spread to measure and gives one; a rate resting on a single
-    meeting has no second meeting to compare it with, and counts as one draw.
+    one, so clustering can widen an interval and not narrow it. A rate resting
+    on a single meeting has no second meeting to compare it with, and counts as
+    one draw even when all or none of its speeches matched; a multi-meeting cell
+    with all or none matched has no observable within-meeting spread and falls
+    back to treating each meeting as one effective draw (`total / n_meetings`).
     """
     c = np.asarray(counts, dtype=float)
     n = np.asarray(exposure, dtype=float)
@@ -240,12 +242,12 @@ def design_effect(
     total = float(n.sum())
     if total <= 0:
         return 1.0
+    if c.size < 2:
+        return max(1.0, total if family == "binomial" else max(float(c.sum()), 1.0))
     rate = float(c.sum()) / total
     alone = rate * (1 - rate) / total if family == "binomial" else rate / total
     if alone <= 0:
-        return 1.0
-    if c.size < 2:
-        return max(1.0, total if family == "binomial" else float(c.sum()))
+        return max(1.0, total / float(c.size)) if family == "binomial" else 1.0
     clustered = c.size / (c.size - 1) * float(((c - rate * n) ** 2).sum()) / total**2
     return max(1.0, clustered / alone)
 

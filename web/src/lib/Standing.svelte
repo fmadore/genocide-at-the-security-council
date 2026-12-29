@@ -41,8 +41,14 @@
 	let period = $state('all');
 	let category = $state<Category | 'all'>('changed');
 	let order = $state<Ordering>('held');
+	let turns = $state<'all' | 'substantive'>('all');
 
-	const result = $derived(plan({ data, period, category, order }));
+	const activeData = $derived(
+		turns === 'substantive' && data.substantive
+			? { ...data, periods: data.substantive.periods, standing: data.substantive.standing }
+			: data
+	);
+	const result = $derived(plan({ data: activeData, period, category, order }));
 	const named = $derived(exemplar(result.rows));
 
 	const CATEGORIES: { id: Category | 'all'; label: string; hint: string }[] = [
@@ -124,6 +130,20 @@
 				<option value="name">Name</option>
 			</select>
 		</label>
+		{#if data.substantive}
+			<div class="segmented" role="group" aria-label="Speeches counted in membership">
+				<button type="button" aria-pressed={turns === 'all'} onclick={() => (turns = 'all')}>
+					All turns
+				</button>
+				<button
+					type="button"
+					aria-pressed={turns === 'substantive'}
+					onclick={() => (turns = 'substantive')}
+				>
+					Without procedural turns
+				</button>
+			</div>
+		{/if}
 		<span class="hint-inline">{CATEGORIES.find((c) => c.id === category)?.hint}</span>
 	{/snippet}
 

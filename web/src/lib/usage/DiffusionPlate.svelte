@@ -10,7 +10,7 @@
 	import ScrollRegion from '#lib/ScrollRegion.svelte';
 	import { provenanceOf } from '#lib/export.js';
 	import type { ExportRequest } from '#lib/export.js';
-	import { count, decimal, isoDate, shortCountry } from '#lib/format.js';
+	import { count, decimal, isoDate, percent, shortCountry } from '#lib/format.js';
 	import type { KwicLine, Usage } from '#lib/types.js';
 	import {
 		DIFFUSION_COLUMNS,
@@ -21,7 +21,7 @@
 		runFile,
 		runParam
 	} from '#lib/usage.js';
-	import type { DiffusionPoint, DiffusionSeries, UsageState } from '#lib/usage.js';
+	import type { DiffusionPoint, DiffusionSeries, DiffusionZoom, UsageState } from '#lib/usage.js';
 
 	interface Props {
 		data: Usage;
@@ -34,7 +34,8 @@
 
 	let { data, status, state: view, lines, onreferent }: Props = $props();
 
-	const diffusion = $derived(diffusionPlan(data, view));
+	let zoom = $state<DiffusionZoom>('case');
+	const diffusion = $derived(diffusionPlan(data, view, zoom));
 	const chronology = $derived(diffusionChronology(diffusion, lines, runParam(data)));
 
 	const stepLabel = (point: DiffusionPoint, series: DiffusionSeries) =>
@@ -88,6 +89,17 @@
 			{/each}
 		</select>
 	</label>
+	<div class="axis-control">
+		<span class="label" id="diffusion-axis">Time axis</span>
+		<div class="segmented" role="group" aria-labelledby="diffusion-axis">
+			<button type="button" aria-pressed={zoom === 'case'} onclick={() => (zoom = 'case')}>
+				From first mention
+			</button>
+			<button type="button" aria-pressed={zoom === 'record'} onclick={() => (zoom = 'record')}>
+				Full record
+			</button>
+		</div>
+	</div>
 {/snippet}
 
 <Figure
@@ -119,9 +131,10 @@
 	{/snippet}
 	{#snippet more()}
 		<p>
-			The time axis stays fixed across cases; the vertical scale adjusts to each case's counts.
-			Changing membership and speaking opportunities can affect the curves. An affiliation can
-			appear in both assertion and rejection curves, and stays counted after its first mention.
+			Switch the time axis between this case's own span and the full record; the vertical scale
+			adjusts to each case's counts. Changing membership and speaking opportunities can affect the
+			curves. An affiliation can appear in both assertion and rejection curves, and stays counted
+			after its first mention.
 		</p>
 		<p>
 			Where several models are published, a case is drawn only if this model and every other place
@@ -163,7 +176,8 @@
 			)} a rejection. An affiliation can appear in both curves if different passages receive those labels.
 			{#if diffusion.exposed}
 				{count(diffusion.exposed)} affiliations spoke in at least one meeting where {diffusion.label}
-				was named; read the curves against that number, not against every state.
+				was named ({percent(diffusion.totals.mention / diffusion.exposed)} placed the word on it); read
+				the curves against that number, not against every state.
 			{/if}
 		</p>
 
@@ -260,7 +274,17 @@
 	}
 
 	.milestone[data-milestone='asserts'] {
-		box-shadow: inset 0 -2px 0 var(--reg-contentious);
+		box-shadow: inset 0 -2px 0 var(--state-bad);
+	}
+
+	.axis-control {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--sp-2);
+	}
+
+	.axis-control .label {
+		display: inline;
 	}
 
 	.milestone[data-milestone='rejects'] {

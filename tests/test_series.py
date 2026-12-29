@@ -800,10 +800,14 @@ class TestDesignEffect:
 
     def test_one_meeting_is_one_draw(self):
         assert series.design_effect([3], [12]) == 12.0
+        assert series.design_effect([0], [12]) == 12.0
+        assert series.design_effect([12], [12]) == 12.0
 
     def test_none_and_all_have_no_spread_to_measure(self):
-        assert series.design_effect([0, 0], [5, 9]) == 1.0
-        assert series.design_effect([5, 9], [5, 9]) == 1.0
+        # Zero-hit and all-hit multi-meeting cells cannot estimate between-meeting
+        # variance; fall back to mean cluster size so each meeting counts as one draw.
+        assert series.design_effect([0, 0], [5, 9]) == 7.0
+        assert series.design_effect([5, 9], [5, 9]) == 7.0
 
     def test_the_rate_split_carries_it(self):
         """The same split with and without meetings: the rate stays, the interval widens."""

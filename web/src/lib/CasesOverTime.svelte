@@ -163,7 +163,7 @@
 					yAxisIndex: 0,
 					data: s.counts,
 					barMaxWidth: 14,
-					itemStyle: { color: fills[at % fills.length] },
+					itemStyle: { color: fills[at % fills.length], borderColor: p.paper, borderWidth: 0.75 },
 					tooltip: { valueFormatter: (v) => count(v as number) }
 				})),
 				{
@@ -173,7 +173,12 @@
 					yAxisIndex: 1,
 					data: plan.noCaseShare,
 					connectNulls: false,
-					showSymbol: false,
+					showSymbol: true,
+					symbol: 'circle',
+					symbolSize: (_val: unknown, params: { dataIndex: number }) => {
+						const i = params.dataIndex;
+						return plan.noCaseShare[i - 1] == null && plan.noCaseShare[i + 1] == null ? 5 : 0;
+					},
 					lineStyle: { color: p.ink, width: 1.5 },
 					itemStyle: { color: p.ink },
 					tooltip: { valueFormatter: (v) => (v == null ? '—' : percent(v as number)) }

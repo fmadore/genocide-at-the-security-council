@@ -157,6 +157,69 @@
     "str"
    ],
    "seated_rule": "str"
+  },
+  "substantive": {
+   "measures": {
+    "*": {
+     "kind": "str",
+     "register": "str",
+     "rows": [
+      {
+       "country_org": "str",
+       "held": "int",
+       "occurrences": "int",
+       "period": "str",
+       "speech_rate": "float|null",
+       "speech_rate_high": "float|null",
+       "speech_rate_low": "float|null",
+       "speeches": "int",
+       "sufficient": "bool",
+       "token_rate": "float|null",
+       "words": "int"
+      }
+     ],
+     "tier": "str"
+    }
+   },
+   "periods": [
+    {
+     "first_year": "int",
+     "key": "str",
+     "label": "str",
+     "last_year": "int",
+     "speakers": "int",
+     "speakers_at_minimum": "int",
+     "speeches": "int",
+     "speeches_at_minimum": "int",
+     "words": "int"
+    }
+   ],
+   "standing": {
+    "groups": [
+     "str"
+    ],
+    "membership_rule": "str",
+    "rows": [
+     {
+      "country_org": "str",
+      "groups": {
+       "E10": "int",
+       "Non-member state": "int",
+       "Non-state": "int",
+       "P5": "int",
+       "UN": "int"
+      },
+      "held": "int",
+      "period": "str",
+      "seated": "int",
+      "seated_share": "float"
+     }
+    ],
+    "seated_groups": [
+     "str"
+    ],
+    "seated_rule": "str"
+   }
   }
  },
  "countries/speaker_keyness.json": {
@@ -764,6 +827,263 @@
   },
   "unframed_rule": "str",
   "window": "int"
+ },
+ "institutional/institutional.json": {
+  "agenda_crosswalk": {
+   "canonical_distinct": "int",
+   "collapsed_variants": "int",
+   "raw_distinct": "int",
+   "speeches_remapped": "int",
+   "unified": [
+    {
+     "canonical": "str",
+     "raw_variants": [
+      {
+       "raw": "str",
+       "speeches": "int"
+      }
+     ],
+     "speeches_remapped": "int"
+    }
+   ]
+  },
+  "meta": {
+   "analysis_hash": "str",
+   "code": [
+    {
+     "bytes": "int",
+     "path": "str",
+     "sha256": "str"
+    }
+   ],
+   "configs": [
+    {
+     "bytes": "int",
+     "path": "str",
+     "sha256": "str"
+    }
+   ],
+   "generated": "str",
+   "git_commit": "str",
+   "inputs": [
+    {
+     "bytes": "int",
+     "path": "str",
+     "sha256": "str"
+    }
+   ],
+   "lexicon_version": "int",
+   "meetings": "int",
+   "packages": {
+    "*": "str"
+   },
+   "python": "str",
+   "script": "str",
+   "speeches": "int"
+  },
+  "ocr_quality": {
+   "baseline_decade": "int",
+   "decades": [
+    {
+     "combined_noise_per_10k": "float",
+     "consonant_garble_per_10k": "float",
+     "decade": "int",
+     "digit_letter_per_10k": "float",
+     "ratio_to_latest": "float",
+     "spaced_runs_per_10k": "float",
+     "speeches": "int",
+     "tokens": "int"
+    }
+   ],
+   "method": "str"
+  },
+  "outcomes": [
+   {
+    "genocide_occurrences": "int",
+    "genocide_speeches": "int",
+    "label": "str",
+    "meetings": "int",
+    "outcome": "str",
+    "speech_rate": "float|null",
+    "speech_rate_high": "float|null",
+    "speech_rate_low": "float|null",
+    "speeches": "int",
+    "sufficient": "bool",
+    "token_rate": "float|null",
+    "top_frames": [
+     {
+      "frame": "str",
+      "occurrences": "int",
+      "share": "float"
+     }
+    ],
+    "words": "int"
+   }
+  ],
+  "presidency": [
+   {
+    "country_org": "str",
+    "presided_genocide": "int",
+    "presided_meetings": "int",
+    "presided_rate": "float",
+    "presided_rate_high": "float",
+    "presided_rate_low": "float",
+    "presided_speeches": "int",
+    "rate_ratio": "float",
+    "same_year_other_rate": "float",
+    "same_year_other_speeches": "int",
+    "years_presided": "int"
+   }
+  ],
+  "substitution": {
+   "alternatives": [
+    "str"
+   ],
+   "by_decade": [
+    {
+     "atrocity_speeches": "int",
+     "counts": {
+      "crimes_against_humanity": "int",
+      "ethnic_cleansing": "int",
+      "genocide": "int",
+      "massacre": "int",
+      "war_crimes": "int"
+     },
+     "decade": "int",
+     "shares": {
+      "crimes_against_humanity": "float",
+      "ethnic_cleansing": "float",
+      "genocide": "float",
+      "massacre": "float",
+      "war_crimes": "float"
+     },
+     "substantive_speeches": "int",
+     "sufficient": "bool"
+    }
+   ],
+   "genocide_meetings": "int",
+   "minimum_speeches": "int",
+   "terms": [
+    "str"
+   ],
+   "within_meeting": {
+    "by_decade": [
+     {
+      "by_term": {
+       "crimes_against_humanity": {
+        "rate": "float",
+        "speeches": "int"
+       },
+       "ethnic_cleansing": {
+        "rate": "float",
+        "speeches": "int"
+       },
+       "massacre": {
+        "rate": "float",
+        "speeches": "int"
+       },
+       "war_crimes": {
+        "rate": "float",
+        "speeches": "int"
+       }
+      },
+      "decade": "int",
+      "meetings": "int",
+      "non_genocide_speeches": "int",
+      "substitute_rate": "float",
+      "substitute_rate_high": "float",
+      "substitute_rate_low": "float",
+      "substitute_speeches": "int",
+      "sufficient": "bool"
+     }
+    ],
+    "by_speaker_group": [
+     {
+      "by_term": {
+       "crimes_against_humanity": {
+        "rate": "float",
+        "speeches": "int"
+       },
+       "ethnic_cleansing": {
+        "rate": "float",
+        "speeches": "int"
+       },
+       "massacre": {
+        "rate": "float",
+        "speeches": "int"
+       },
+       "war_crimes": {
+        "rate": "float",
+        "speeches": "int"
+       }
+      },
+      "meetings": "int",
+      "non_genocide_speeches": "int",
+      "speaker_group": "str",
+      "substitute_rate": "float",
+      "substitute_rate_high": "float",
+      "substitute_rate_low": "float",
+      "substitute_speeches": "int",
+      "sufficient": "bool"
+     }
+    ],
+    "overall": {
+     "by_term": {
+      "crimes_against_humanity": {
+       "rate": "float",
+       "speeches": "int"
+      },
+      "ethnic_cleansing": {
+       "rate": "float",
+       "speeches": "int"
+      },
+      "massacre": {
+       "rate": "float",
+       "speeches": "int"
+      },
+      "war_crimes": {
+       "rate": "float",
+       "speeches": "int"
+      }
+     },
+     "meetings": "int",
+     "non_genocide_speeches": "int",
+     "scope": "str",
+     "substitute_rate": "float",
+     "substitute_rate_high": "float",
+     "substitute_rate_low": "float",
+     "substitute_speeches": "int",
+     "sufficient": "bool"
+    }
+   }
+  },
+  "un_roles": {
+   "branches": [
+    {
+     "branch": "str",
+     "genocide_occurrences": "int",
+     "genocide_speeches": "int",
+     "label": "str",
+     "meetings": "int",
+     "speech_rate": "float",
+     "speech_rate_high": "float",
+     "speech_rate_low": "float",
+     "speeches": "int",
+     "sufficient": "bool",
+     "token_rate": "float",
+     "top_roles": [
+      {
+       "role": "str",
+       "speeches": "int"
+      }
+     ],
+     "words": "int"
+    }
+   ],
+   "minimum_speeches": "int",
+   "total_meetings": "int",
+   "total_speeches": "int"
+  }
  },
  "kwic/genocide.json": {
   "count": "int",
@@ -1420,6 +1740,20 @@
     "word": "str"
    }
   ],
+  "keywords_dispersed": [
+   {
+    "documents": "int",
+    "dp": "float",
+    "g2": "float",
+    "log_ratio": "float",
+    "lrc": "float",
+    "meetings": "int",
+    "node": "bool",
+    "reference": "int",
+    "target": "int",
+    "word": "str"
+   }
+  ],
   "keywords_unmatched": [
    {
     "documents": "int",
@@ -1513,6 +1847,7 @@
   "term": "str",
   "tests": {
    "keywords": "int",
+   "keywords_dispersed": "int",
    "keywords_unmatched": "int"
   }
  },
@@ -2042,7 +2377,108 @@
    "speeches": "int",
    "words": "int"
   },
-  "minimum_speeches": "int"
+  "minimum_speeches": "int",
+  "substantive": {
+   "measures": {
+    "*": {
+     "agenda_item1": {
+      "categories": [
+       "str"
+      ],
+      "rows": [
+       {
+        "category": "str",
+        "held": "int",
+        "occurrences": "int",
+        "period": "int",
+        "speech_rate": "float|null",
+        "speech_rate_high": "float|null",
+        "speech_rate_low": "float|null",
+        "speeches": "int",
+        "sufficient": "bool",
+        "token_rate": "float|null"
+       }
+      ]
+     },
+     "agenda_item_manual": {
+      "categories": [
+       "str"
+      ],
+      "rows": [
+       {
+        "category": "str",
+        "held": "int",
+        "occurrences": "int",
+        "period": "int",
+        "speech_rate": "float|null",
+        "speech_rate_high": "float|null",
+        "speech_rate_low": "float|null",
+        "speeches": "int",
+        "sufficient": "bool",
+        "token_rate": "float|null"
+       }
+      ]
+     },
+     "entity_type": {
+      "categories": [
+       "str"
+      ],
+      "rows": [
+       {
+        "category": "str",
+        "held": "int",
+        "occurrences": "int",
+        "period": "int",
+        "speech_rate": "float|null",
+        "speech_rate_high": "float|null",
+        "speech_rate_low": "float|null",
+        "speeches": "int",
+        "sufficient": "bool",
+        "token_rate": "float|null"
+       }
+      ]
+     },
+     "participanttype": {
+      "categories": [
+       "str"
+      ],
+      "rows": [
+       {
+        "category": "str",
+        "held": "int",
+        "occurrences": "int",
+        "period": "int",
+        "speech_rate": "float|null",
+        "speech_rate_high": "float|null",
+        "speech_rate_low": "float|null",
+        "speeches": "int",
+        "sufficient": "bool",
+        "token_rate": "float|null"
+       }
+      ]
+     },
+     "speaker_group": {
+      "categories": [
+       "str"
+      ],
+      "rows": [
+       {
+        "category": "str",
+        "held": "int",
+        "occurrences": "int",
+        "period": "int",
+        "speech_rate": "float|null",
+        "speech_rate_high": "float|null",
+        "speech_rate_low": "float|null",
+        "speeches": "int",
+        "sufficient": "bool",
+        "token_rate": "float|null"
+       }
+      ]
+     }
+    }
+   }
+  }
  },
  "series/change_points.json": {
   "caveat": "str",
@@ -3074,6 +3510,7 @@
     "fields": [
      {
       "field": "str",
+      "fleiss_kappa": "float",
       "majority": "int",
       "majority_share": "float",
       "n": "int",
@@ -3187,6 +3624,12 @@
       }
      ],
      "exposed": "int",
+     "exposed_series": [
+      {
+       "date": "str",
+       "exposed": "int"
+      }
+     ],
      "id": "str"
     }
    ]
@@ -3208,6 +3651,7 @@
    "frames": [
     {
      "coded": "int",
+     "double_coded": "int",
      "frame": "str",
      "occurrences": "int",
      "rows": "int",
@@ -3226,6 +3670,13 @@
     {
      "fields": [],
      "function_jaccard": "null",
+     "per_frame": [
+      {
+       "fields": [],
+       "frame": "str",
+       "function_jaccard": "null"
+      }
+     ],
      "run_id": "str",
      "weighted_accuracy": [
       {
@@ -3237,7 +3688,8 @@
        "state": "str",
        "units": "int"
       }
-     ]
+     ],
+     "weighted_per_class": []
     }
    ],
    "sample_size": "int",

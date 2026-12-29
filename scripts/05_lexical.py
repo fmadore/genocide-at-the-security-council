@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -151,6 +152,7 @@ COLUMNS = [
     "country_org",
     "agenda_item_manual",
     "speaker_group",
+    "source_procedural",
     "text",
     "body_start",
     # The unit of dispersion: every table's `meetings` column counts it.
@@ -299,10 +301,19 @@ def build_keyness(
     `matrix` counts every speech of `speeches`, by position.
     """
     flag = f"{lexicon.HAS}{term.name}"
+    # Exclude procedural presidency turns from the matched comparison when
+    # available: targets are almost always substantive (~1.6% procedural), so
+    # leaving procedural turns in the control pool pairs long substantive
+    # statements with 60-word gavel turns (ROADMAP #22).
+    pool = (
+        speeches.loc[~speeches["source_procedural"].astype(bool)]
+        if "source_procedural" in speeches.columns
+        else speeches
+    )
     # Grouped once for the published draw and every stability draw.
-    strata = lexical.Strata.of(speeches, lexical.MATCH_ON)
+    strata = lexical.Strata.of(pool, lexical.MATCH_ON)
     positions = speeches.index.get_indexer
-    control = lexical.matched_control(speeches, flag, lexical.MATCH_ON, seed, strata=strata)
+    control = lexical.matched_control(pool, flag, lexical.MATCH_ON, seed, strata=strata)
     console.info(
         f"matched {control.matched:,} of {control.wanted:,} targets "
         f"({control.coverage:.1%}); {len(control.short_strata)} strata short"
@@ -317,6 +328,7 @@ def build_keyness(
     # Dispersion over the target speeches: a keyword is a property of the
     # register only if it is spread across them, and of one debate if not.
     documents = matrix.counters(positions(control.target_index))
+    control_documents = matrix.counters(positions(control.control_index))
     spread = lexical.dispersion(
         documents,
         [sum(counts.values()) for counts in documents],
@@ -331,6 +343,26 @@ def build_keyness(
         combined,
         target_total,
         control_total,
+        stopwords,
+        limit=limit,
+        rank="lrc",
+        dispersion=spread,
+    )
+
+    # Speech-level document-frequency keyness (Egbert & Biber 2019): each word
+    # counts at most once per speech so a handful of 20,000-word marathon
+    # speeches cannot dominate corpus-wide keyness.
+    target_doc_freq: Counter[str] = Counter()
+    for doc in documents:
+        target_doc_freq.update(doc.keys())
+    control_doc_freq: Counter[str] = Counter()
+    for doc in control_documents:
+        control_doc_freq.update(doc.keys())
+    dispersed = lexical.compare(
+        target_doc_freq,
+        target_doc_freq + control_doc_freq,
+        max(len(documents), 1),
+        max(len(control_documents), 1),
         stopwords,
         limit=limit,
         rank="lrc",
@@ -352,9 +384,10 @@ def build_keyness(
     # the term does not match, so a word the term's pattern matches whole has a
     # reference count of zero by construction: its row is the definition of
     # the comparison, not a finding of it.
-    for row in (*rows, *unmatched):
+    for row in (*rows, *dispersed, *unmatched):
         row["node"] = term.regex.fullmatch(str(row["word"])) is not None
     tests = lexical.candidates(target_counts, stopwords)
+    dispersed_tests = lexical.candidates(target_doc_freq, stopwords)
 
     primary_words = [str(row["word"]) for row in rows]
     # Vocabulary ids that are not stopwords, for counting each draw's family.
@@ -368,7 +401,7 @@ def build_keyness(
     coverages = []
     for repetition in range(repetitions):
         sampled = lexical.matched_control(
-            speeches, flag, lexical.MATCH_ON, seed + repetition, strata=strata
+            pool, flag, lexical.MATCH_ON, seed + repetition, strata=strata
         )
         sampled_targets = matrix.totals(positions(sampled.target_index))
         sampled_controls = matrix.totals(positions(sampled.control_index))
@@ -439,8 +472,13 @@ def build_keyness(
         # The Bonferroni family of each table: the words the target uses at
         # least MIN_COUNT times that are not stopwords. Both tables share a
         # target, so both test the same words.
-        "tests": {"keywords": tests, "keywords_unmatched": tests},
+        "tests": {
+            "keywords": tests,
+            "keywords_dispersed": dispersed_tests,
+            "keywords_unmatched": tests,
+        },
         "keywords": rows,
+        "keywords_dispersed": dispersed,
         "keywords_unmatched": unmatched,
         "stability": {
             "repetitions": repetitions,

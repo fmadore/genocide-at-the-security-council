@@ -192,6 +192,12 @@ export interface DiffusionOption {
 }
 
 /**
+ * How the horizontal time axis is framed: across the whole block (so switching
+ * cases keeps dates fixed in place) or zoomed to the chosen case's own span.
+ */
+export type DiffusionZoom = 'record' | 'case';
+
+/**
  * Why there is no curve: the run recorded no first for any referent at all, or
  * the referent the reader selected has none. Two different sentences, so the
  * figure can say which rather than going blank in one voice.
@@ -366,7 +372,11 @@ const blank = (refusal: DiffusionRefusal, referent = '', label = ''): DiffusionP
  * Convention or the legal definition, which have a chronology but not one anyone
  * would call a diffusion.
  */
-export function diffusionPlan(data: Usage, state: UsageState): DiffusionPlan {
+export function diffusionPlan(
+	data: Usage,
+	state: UsageState,
+	zoom: DiffusionZoom = 'record'
+): DiffusionPlan {
 	const known = new Map(data.referents.map((referent) => [referent.id, referent]));
 	const nameOf = (id: string) => known.get(id)?.label ?? termLabel(id);
 
@@ -405,7 +415,8 @@ export function diffusionPlan(data: Usage, state: UsageState): DiffusionPlan {
 		};
 	}
 
-	const { from, to, fromDate, toDate } = spanOf(carried.map((entry) => entry.events));
+	const { from, to, fromDate, toDate } =
+		zoom === 'case' ? spanOf([chosen.events]) : spanOf(carried.map((entry) => entry.events));
 	const width = to - from;
 	// A block holding one dated event has no span to scale against; the step is
 	// drawn down the middle rather than divided by zero.

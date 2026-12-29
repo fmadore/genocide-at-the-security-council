@@ -1,0 +1,259 @@
+{
+	"meta": {
+		"script": "22_institutional.py",
+		"generated": "2026-12-29T00:00:00Z",
+		"git_commit": "fixture",
+		"lexicon_version": 8,
+		"speeches": 700,
+		"meetings": 120
+	},
+	"outcomes": [
+		{
+			"outcome": "resolution",
+			"label": "Adopted resolution (RES)",
+			"meetings": 40,
+			"speeches": 200,
+			"words": 100000,
+			"genocide_speeches": 10,
+			"genocide_occurrences": 18,
+			"sufficient": true,
+			"speech_rate": 0.05,
+			"speech_rate_low": 0.025,
+			"speech_rate_high": 0.095,
+			"token_rate": 18.0,
+			"top_frames": [
+				{ "frame": "atrocity_triad", "occurrences": 6, "share": 0.3333 },
+				{ "frame": "unframed", "occurrences": 5, "share": 0.2778 }
+			]
+		},
+		{
+			"outcome": "deliberative",
+			"label": "Deliberative / open debate",
+			"meetings": 80,
+			"speeches": 500,
+			"words": 250000,
+			"genocide_speeches": 40,
+			"genocide_occurrences": 75,
+			"sufficient": true,
+			"speech_rate": 0.08,
+			"speech_rate_low": 0.055,
+			"speech_rate_high": 0.115,
+			"token_rate": 30.0,
+			"top_frames": [
+				{ "frame": "named_case", "occurrences": 20, "share": 0.2667 },
+				{ "frame": "unframed", "occurrences": 15, "share": 0.2 }
+			]
+		}
+	],
+	"presidency": [
+		{
+			"country_org": "Rwanda",
+			"years_presided": 2,
+			"presided_meetings": 12,
+			"presided_speeches": 120,
+			"presided_genocide": 18,
+			"presided_rate": 0.15,
+			"presided_rate_low": 0.08,
+			"presided_rate_high": 0.25,
+			"same_year_other_speeches": 400,
+			"same_year_other_rate": 0.05,
+			"rate_ratio": 3.0
+		}
+	],
+	"un_roles": {
+		"total_speeches": 400,
+		"total_meetings": 100,
+		"minimum_speeches": 30,
+		"branches": [
+			{
+				"branch": "judicial_and_tribunals",
+				"label": "Judicial & international tribunals",
+				"speeches": 60,
+				"meetings": 20,
+				"words": 40000,
+				"genocide_speeches": 30,
+				"genocide_occurrences": 60,
+				"sufficient": true,
+				"speech_rate": 0.5,
+				"speech_rate_low": 0.35,
+				"speech_rate_high": 0.65,
+				"token_rate": 150.0,
+				"top_roles": [{ "role": "Prosecutor of the ICTR", "speeches": 40 }]
+			},
+			{
+				"branch": "peacekeeping_and_political",
+				"label": "Peacekeeping, political & special envoys",
+				"speeches": 340,
+				"meetings": 80,
+				"words": 180000,
+				"genocide_speeches": 6,
+				"genocide_occurrences": 8,
+				"sufficient": true,
+				"speech_rate": 0.017647,
+				"speech_rate_low": 0.008,
+				"speech_rate_high": 0.038,
+				"token_rate": 4.4444,
+				"top_roles": [
+					{ "role": "Special Representative of the Secretary-General", "speeches": 200 }
+				]
+			}
+		]
+	},
+	"substitution": {
+		"terms": ["genocide", "crimes_against_humanity", "war_crimes", "ethnic_cleansing", "massacre"],
+		"alternatives": ["crimes_against_humanity", "war_crimes", "ethnic_cleansing", "massacre"],
+		"minimum_speeches": 30,
+		"genocide_meetings": 40,
+		"by_decade": [
+			{
+				"decade": 1990,
+				"substantive_speeches": 300,
+				"atrocity_speeches": 60,
+				"sufficient": true,
+				"counts": {
+					"genocide": 30,
+					"crimes_against_humanity": 12,
+					"war_crimes": 18,
+					"ethnic_cleansing": 15,
+					"massacre": 20
+				},
+				"shares": {
+					"genocide": 0.5,
+					"crimes_against_humanity": 0.2,
+					"war_crimes": 0.3,
+					"ethnic_cleansing": 0.25,
+					"massacre": 0.3333
+				}
+			},
+			{
+				"decade": 2020,
+				"substantive_speeches": 400,
+				"atrocity_speeches": 80,
+				"sufficient": true,
+				"counts": {
+					"genocide": 40,
+					"crimes_against_humanity": 32,
+					"war_crimes": 40,
+					"ethnic_cleansing": 12,
+					"massacre": 8
+				},
+				"shares": {
+					"genocide": 0.5,
+					"crimes_against_humanity": 0.4,
+					"war_crimes": 0.5,
+					"ethnic_cleansing": 0.15,
+					"massacre": 0.1
+				}
+			}
+		],
+		"within_meeting": {
+			"overall": {
+				"scope": "all_genocide_meetings",
+				"meetings": 40,
+				"non_genocide_speeches": 200,
+				"substitute_speeches": 30,
+				"sufficient": true,
+				"substitute_rate": 0.15,
+				"substitute_rate_low": 0.1,
+				"substitute_rate_high": 0.22,
+				"by_term": {
+					"crimes_against_humanity": { "speeches": 14, "rate": 0.07 },
+					"war_crimes": { "speeches": 16, "rate": 0.08 },
+					"ethnic_cleansing": { "speeches": 6, "rate": 0.03 },
+					"massacre": { "speeches": 8, "rate": 0.04 }
+				}
+			},
+			"by_speaker_group": [
+				{
+					"speaker_group": "P5",
+					"meetings": 40,
+					"non_genocide_speeches": 100,
+					"substitute_speeches": 10,
+					"sufficient": true,
+					"substitute_rate": 0.1,
+					"substitute_rate_low": 0.05,
+					"substitute_rate_high": 0.18,
+					"by_term": {
+						"crimes_against_humanity": { "speeches": 5, "rate": 0.05 },
+						"war_crimes": { "speeches": 6, "rate": 0.06 },
+						"ethnic_cleansing": { "speeches": 2, "rate": 0.02 },
+						"massacre": { "speeches": 3, "rate": 0.03 }
+					}
+				},
+				{
+					"speaker_group": "Non-state",
+					"meetings": 25,
+					"non_genocide_speeches": 50,
+					"substitute_speeches": 12,
+					"sufficient": true,
+					"substitute_rate": 0.24,
+					"substitute_rate_low": 0.13,
+					"substitute_rate_high": 0.39,
+					"by_term": {
+						"crimes_against_humanity": { "speeches": 6, "rate": 0.12 },
+						"war_crimes": { "speeches": 6, "rate": 0.12 },
+						"ethnic_cleansing": { "speeches": 2, "rate": 0.04 },
+						"massacre": { "speeches": 3, "rate": 0.06 }
+					}
+				}
+			],
+			"by_decade": [
+				{
+					"decade": 1990,
+					"meetings": 20,
+					"non_genocide_speeches": 100,
+					"substitute_speeches": 12,
+					"sufficient": true,
+					"substitute_rate": 0.12,
+					"substitute_rate_low": 0.06,
+					"substitute_rate_high": 0.21,
+					"by_term": {
+						"crimes_against_humanity": { "speeches": 4, "rate": 0.04 },
+						"war_crimes": { "speeches": 6, "rate": 0.06 },
+						"ethnic_cleansing": { "speeches": 3, "rate": 0.03 },
+						"massacre": { "speeches": 4, "rate": 0.04 }
+					}
+				}
+			]
+		}
+	},
+	"agenda_crosswalk": {
+		"raw_distinct": 12,
+		"canonical_distinct": 10,
+		"collapsed_variants": 2,
+		"speeches_remapped": 45,
+		"unified": [
+			{
+				"canonical": "International Tribunals (ICTY / ICTR / IRMCT)",
+				"speeches_remapped": 45,
+				"raw_variants": [{ "raw": "International Tribunal - Rwanda", "speeches": 45 }]
+			}
+		]
+	},
+	"ocr_quality": {
+		"method": "Deterministic lexical-artifact proxy per 10,000 tokens over substantive speech bodies.",
+		"baseline_decade": 2020,
+		"decades": [
+			{
+				"decade": 1990,
+				"speeches": 300,
+				"tokens": 150000,
+				"digit_letter_per_10k": 0.2,
+				"consonant_garble_per_10k": 0.45,
+				"spaced_runs_per_10k": 0.0,
+				"combined_noise_per_10k": 0.65,
+				"ratio_to_latest": 1.0
+			},
+			{
+				"decade": 2020,
+				"speeches": 400,
+				"tokens": 200000,
+				"digit_letter_per_10k": 0.2,
+				"consonant_garble_per_10k": 0.45,
+				"spaced_runs_per_10k": 0.0,
+				"combined_noise_per_10k": 0.65,
+				"ratio_to_latest": 1.0
+			}
+		]
+	}
+}

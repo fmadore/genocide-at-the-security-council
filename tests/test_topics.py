@@ -95,13 +95,17 @@ def test_words_that_never_co_occur_score_low() -> None:
 def test_coherence_is_a_single_pair_worked_by_hand() -> None:
     """Four documents, two of which contain both words.
 
-    p(joint) = (2+1)/4, p(a) = p(b) = (3+1)/4 after +1 smoothing.
-    npmi = log(0.75 / 1.0) / -log(0.75)
+    Exact empirical probabilities without Laplace distortion:
+    p(joint) = 2/4 = 0.5, p(a) = p(b) = 3/4 = 0.75.
+    npmi = log(0.5 / (0.75 * 0.75)) / -log(0.5) ≈ -0.1699.
     """
     documents = [["a", "b"], ["a", "b"], ["a"], ["b"]]
-    expected = math.log(0.75 / (1.0 * 1.0)) / -math.log(0.75)
+    expected = math.log(0.5 / (0.75 * 0.75)) / -math.log(0.5)
     result = topics.npmi_coherence({0: [("a", 1.0), ("b", 1.0)]}, documents)
     assert result["per_topic"]["0"] == pytest.approx(round(expected, 4), abs=1e-4)
+    # Unobserved pair evaluates directly to -1.0 without divide-by-zero.
+    disjoint = topics.npmi_coherence({0: [("a", 1.0), ("b", 1.0)]}, [["a"], ["b"]])
+    assert disjoint["per_topic"]["0"] == pytest.approx(-1.0)
 
 
 def test_coherence_of_nothing_is_not_an_error() -> None:

@@ -122,7 +122,18 @@
 						</a>
 						<a href="{resolve('/concordance')}?{row.concordance.query}">concordance</a>
 					</p>
-					<Readings fields={row.contested} shown={data.model.label} />
+					<div class="detail">
+						{#if row.sentence}
+							<blockquote class="snippet">{row.sentence}</blockquote>
+						{/if}
+						<Readings fields={row.contested} shown={data.model.label} />
+						{#if row.cascades}
+							<p class="cascade-note">
+								Includes a root-gate disagreement (verdict or concrete case), which cascades into
+								downstream fields.
+							</p>
+						{/if}
+					</div>
 				</li>
 			{/each}
 		</ol>
@@ -186,5 +197,27 @@
 	code {
 		font-family: var(--mono);
 		font-size: var(--step--2);
+	}
+
+	.detail {
+		min-width: 0;
+	}
+
+	.snippet {
+		margin: 0 0 var(--sp-2);
+		padding-left: var(--sp-3);
+		border-left: 2px solid var(--rule-strong);
+		font-family: var(--sans);
+		font-size: var(--step--1);
+		line-height: 1.5;
+		color: var(--ink-2);
+		max-width: var(--measure);
+	}
+
+	.cascade-note {
+		margin: var(--sp-2) 0 0;
+		font-family: var(--sans);
+		font-size: var(--step--2);
+		color: var(--ink-3);
 	}
 </style>

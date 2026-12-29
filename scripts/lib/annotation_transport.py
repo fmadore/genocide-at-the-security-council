@@ -646,6 +646,7 @@ def live(
     reasoning_location: str,
     temperature: float,
     top_p: float,
+    top_k: int | None = None,
     workers: int,
     raw: Path,
     cache_key: str = "",
@@ -664,6 +665,7 @@ def live(
             reasoning_location=reasoning_location,
             temperature=temperature,
             top_p=top_p,
+            top_k=top_k,
         )
 
         try:

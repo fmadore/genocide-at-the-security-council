@@ -60,25 +60,38 @@ def bootstrap_ratios(
             size = min(32, repetitions - start)
             weights = rng.multinomial(len(names), np.full(len(names), 1 / len(names)), size=size)
             ta, tb = weights @ a, weights @ b
+            arms_open = (ta[:, -1:] > 0) & (tb[:, -1:] > 0)
+            a_cnt, b_cnt = ta[:, :-1], tb[:, :-1]
             with np.errstate(divide="ignore", invalid="ignore"):
-                values = np.log2((ta[:, :-1] / ta[:, -1:]) / (tb[:, :-1] / tb[:, -1:]))
-            valid = np.isfinite(values) & (ta[:, :-1] > 0) & (tb[:, :-1] > 0) & eligible
-            samples[start:start + size] = np.where(valid, values, np.nan)
+                values = np.log2((a_cnt / ta[:, -1:]) / (b_cnt / tb[:, -1:]))
+            # One-sided zero draws belong in the upper (+inf) or lower (-inf)
+            # tail rather than being dropped as missing at random, which would
+            # bias the empirical quantiles inward. Only both-zero or empty-arm
+            # draws are genuinely undefined (NaN).
+            defined = arms_open & ((a_cnt > 0) | (b_cnt > 0)) & eligible
+            samples[start:start + size] = np.where(defined, values, np.nan)
     rows = []
     for i, word in enumerate(words):
         values = samples[:, i]
-        values = values[np.isfinite(values)]
-        reason = (
-            "too few meetings in an arm" if not arms_sufficient else
-            "too few word-supporting meetings in an arm" if not eligible[i] else
-            "more than 5% undefined draws" if len(values) < repetitions * .95 else None
-        )
-        low, high = np.quantile(values, [.025, .975]) if reason is None else (None, None)
+        defined_values = values[~np.isnan(values)]
+        finite_count = int(np.isfinite(defined_values).sum())
+        if not arms_sufficient:
+            reason: str | None = "too few meetings in an arm"
+        elif not eligible[i]:
+            reason = "too few word-supporting meetings in an arm"
+        elif len(defined_values) < repetitions * .95:
+            reason = "more than 5% undefined draws"
+        else:
+            q_low, q_high = np.quantile(defined_values, [.025, .975])
+            if np.isfinite(q_low) and np.isfinite(q_high):
+                reason = None
+            else:
+                reason = "infinite quantile from zero-count tail draws"
+        low, high = (float(q_low), float(q_high)) if reason is None else (None, None)
         rows.append({
-            "word": word, "low": float(low) if low is not None else None,
-            "high": float(high) if high is not None else None,
+            "word": word, "low": low, "high": high,
             "target_support_meetings": int(support_a[i]), "control_support_meetings": int(support_b[i]),
-            "valid_repetitions": len(values), "repetitions": repetitions,
+            "valid_repetitions": finite_count, "repetitions": repetitions,
             "withheld_because": reason,
         })
     return rows

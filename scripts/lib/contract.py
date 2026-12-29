@@ -68,6 +68,7 @@ TRACKED: list[str] = [
     # an artefact tracked here that nothing reads, rightly: a shape promised to
     # no consumer is a promise nobody can break.
     "frames/frames.json",
+    "institutional/institutional.json",
     "kwic/index.json",
     "kwic/genocide.json",
     "meetings.json",

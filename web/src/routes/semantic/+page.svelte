@@ -20,7 +20,7 @@
 		type SemanticMap,
 		type Point
 	} from '#lib/semantic.js';
-	import { categoricalData, colours, dataZoom, neutral } from '#lib/theme.js';
+	import { categoricalData, colours, neutral, tooltip } from '#lib/theme.js';
 	/* The map, or null for a release that does not carry it: a 404, or the
 	   pipeline's own placeholder while the map is still being made. */
 	const semanticMap = new Resource<SemanticMap | null>({ loading: true });
@@ -147,31 +147,53 @@
 			symbolSize: 5,
 			progressive: 5000,
 			itemStyle: { color: group.color, opacity: 0.65 },
-			data: group.rows.map((p) => [p[1], p[2], p[0]])
+			data: group.rows.map((p) => [p[1], p[2], p[0], p[3], p[4], p[5]])
 		}))
 	);
 	/* Read once on mount: a coarse primary pointer is a finger. */
 	let touch = $state(false);
+	/** Symmetric 2D zoom factor (1 = full view, >1 = zoomed in equally on X and Y). */
+	let zoomLevel = $state(1);
+	const viewBounds = $derived.by(() => {
+		const [x0, x1, y0, y1] = bounds;
+		const cx = (x0! + x1!) / 2;
+		const cy = (y0! + y1!) / 2;
+		const halfX = (x1! - x0!) / (2 * zoomLevel);
+		const halfY = (y1! - y0!) / (2 * zoomLevel);
+		return [cx - halfX, cx + halfX, cy - halfY, cy + halfY];
+	});
+	const escapeHtml = (s: string) =>
+		s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 	const option: EChartsOption = $derived({
 		animation: false,
 		color: fills,
-		tooltip: { show: false },
-		grid: { left: 6, right: 6, top: 6, bottom: 26 },
-		xAxis: { type: 'value', show: false, min: bounds[0], max: bounds[1] },
-		yAxis: { type: 'value', show: false, min: bounds[2], max: bounds[3] },
+		tooltip: {
+			...tooltip($colours),
+			trigger: 'item',
+			formatter: (params: unknown) => {
+				const item = params as { value?: unknown[] };
+				const v = item.value;
+				if (!Array.isArray(v) || typeof v[2] !== 'string' || !map) return '';
+				const who = shortCountry(map.countries[Number(v[4])] ?? '');
+				const yr = v[3];
+				const ag = map.agendas[Number(v[5])] ?? '';
+				return `<strong>${escapeHtml(who)} · ${yr}</strong><br>${escapeHtml(ag)}<br><code>${escapeHtml(v[2])}</code>`;
+			}
+		},
+		grid: { left: 6, right: 6, top: 6, bottom: 6 },
+		xAxis: { type: 'value', show: false, min: viewBounds[0], max: viewBounds[1] },
+		yAxis: { type: 'value', show: false, min: viewBounds[2], max: viewBounds[3] },
 		/* The map must not take the page's own scrolling. On a touch screen the
 		   plot takes no gestures at all, so a swipe over it scrolls the page and
-		   the slider beneath is the zoom. On a desk a drag pans, and the wheel
+		   the symmetric zoom buttons above scale X and Y together without
+		   stretching UMAP geometry. On a desk a drag pans, and the wheel
 		   reaches the plot only with Ctrl held: see `wheel` in Chart.svelte. */
-		dataZoom: [
-			...(touch
-				? []
-				: [
-						{ type: 'inside' as const, xAxisIndex: 0 },
-						{ type: 'inside' as const, yAxisIndex: 0 }
-					]),
-			{ ...dataZoom($colours), xAxisIndex: 0 }
-		],
+		dataZoom: touch
+			? []
+			: [
+					{ type: 'inside' as const, xAxisIndex: 0 },
+					{ type: 'inside' as const, yAxisIndex: 0 }
+				],
 		series: [
 			...scatter,
 			{
@@ -183,7 +205,16 @@
 				itemStyle: { color: $colours.ink, borderColor: $colours.paper, borderWidth: 2 },
 				data:
 					selectedPoint && selectionVisible
-						? [[selectedPoint[1], selectedPoint[2], selectedPoint[0]]]
+						? [
+								[
+									selectedPoint[1],
+									selectedPoint[2],
+									selectedPoint[0],
+									selectedPoint[3],
+									selectedPoint[4],
+									selectedPoint[5]
+								]
+							]
 						: []
 			}
 		]
@@ -360,9 +391,23 @@
 							</ol>
 						</aside>
 					{:else}
-						<p class="prompt">
-							Choose a speech from the table or the map to see the speeches most similar to it.
-						</p>
+						<div class="prompt">
+							<p>
+								Choose a speech from the table or the map to see the speeches most similar to it.
+							</p>
+							{#if rows.length}
+								<p class="starter-label">Or start with one from the current view:</p>
+								<ul class="starters">
+									{#each rows.slice(0, 3) as p (p[0])}
+										<li>
+											<button type="button" class="starter" onclick={() => void choose(p[0])}>
+												{shortCountry(map.countries[p[4]]!)} · {p[3]} ({p[0]})
+											</button>
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						</div>
 					{/if}
 				</div>
 				<div class="finder">
@@ -449,6 +494,25 @@
 						</option><option value="year">Decade</option>
 					</select>
 				</label>
+				<div class="zoom-controls" role="group" aria-label="Map zoom">
+					<button
+						type="button"
+						onclick={() => (zoomLevel = Math.min(8, Number((zoomLevel * 1.5).toFixed(2))))}
+						disabled={zoomLevel >= 8}
+					>
+						Zoom in
+					</button>
+					<button
+						type="button"
+						onclick={() => (zoomLevel = Math.max(1, Number((zoomLevel / 1.5).toFixed(2))))}
+						disabled={zoomLevel <= 1}
+					>
+						Zoom out
+					</button>
+					{#if zoomLevel > 1}
+						<button type="button" onclick={() => (zoomLevel = 1)}>Reset view</button>
+					{/if}
+				</div>
 			{/snippet}
 			<p aria-live="polite">
 				{rows.length.toLocaleString()} speeches shown. Colours stay fixed when affiliation, agenda or
@@ -571,6 +635,7 @@
 			top: 0;
 			bottom: calc(2.75rem + var(--sp-3));
 			overflow-y: auto;
+			padding-bottom: var(--sp-3);
 			border-bottom: 1px solid var(--rule);
 		}
 		.finder nav {
@@ -597,6 +662,60 @@
 	.prompt {
 		color: var(--ink-2);
 		max-width: var(--measure);
+	}
+	.prompt p {
+		margin: 0 0 var(--sp-2);
+	}
+	.starter-label {
+		font-family: var(--sans);
+		font-size: var(--step--1);
+		color: var(--ink-3);
+	}
+	.starters {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--sp-2);
+	}
+	.starter {
+		background: var(--paper);
+		border: var(--hair) solid var(--rule-strong);
+		padding: 0.35rem var(--sp-2);
+		font-family: var(--sans);
+		font-size: var(--step--1);
+		color: var(--ink);
+		cursor: pointer;
+		text-align: left;
+	}
+	.starter:hover {
+		border-color: var(--blue);
+		color: var(--blue);
+	}
+	.zoom-controls {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--sp-2);
+	}
+	.zoom-controls button {
+		background: var(--paper);
+		border: var(--hair) solid var(--rule-strong);
+		padding: 0 var(--sp-2);
+		min-height: 2rem;
+		font-family: var(--sans);
+		font-size: var(--step--1);
+		color: var(--ink);
+		cursor: pointer;
+	}
+	.zoom-controls button:hover:not(:disabled) {
+		border-color: var(--blue);
+		color: var(--blue);
+	}
+	.zoom-controls button:disabled {
+		opacity: 0.45;
+		cursor: default;
 	}
 	.table-wrap {
 		overflow-x: auto;

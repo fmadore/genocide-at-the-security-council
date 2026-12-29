@@ -2,7 +2,7 @@
 
 A guide for reviewers and collaborators. It lists each kind of figure the website
 publishes, what the figure rests on, and how far it can be trusted today. State on
-15 December 2026.
+29 December 2026.
 
 ## Three kinds of status
 
@@ -12,15 +12,17 @@ publishes, what the figure rests on, and how far it can be trusted today. State 
 | **Model-derived, unvalidated** | Rests on labels a language model assigned, or on embeddings a model produced. No person has yet checked the labels against the text. | "Model-derived · experimental", or "Computed and model-derived" where both enter |
 | **Validated** | Model labels whose accuracy has been measured on the coded gold sample and passed the thresholds of [EVALUATION_PLAN.md](EVALUATION_PLAN.md). | — |
 
-**No figure is validated yet.** The gold sample is uncoded (0 of 469 rows), and the
-model run behind every model-derived figure, `2026-11-03-qwen-131k`, covers all 4,576
-speeches and 8,611 occurrences but has had no human check
+**No figure is validated yet.** The gold sample is uncoded (0 of 469 rows). Three
+model runs cover the same occurrences — default Mistral 5 Flash
+(`2026-12-18-mistral5-flash`), Gemma 4 31B (`2026-11-03-gemma4`), and Qwen 3.8 27B
+(`2026-11-03-qwen-131k`) — and none has had a human check yet
 ([model_annotations/README.md](../model_annotations/README.md)).
 
 ## Limits that apply to every figure
 
 - **Counts are minimums** of words in the English record: scanning can damage a
-  word, and no measure of scanning quality by decade exists.
+  word. True OCR recall against page images is unmeasured, though `22_institutional.py`
+  tracks deterministic per-decade OCR-artefact proxies (shown on the Methods page).
 - **The record is English.** For speakers of other languages, *genocide* is the UN
   translator's word.
 - **Formal meetings only.** Informal consultations leave no record.
@@ -42,27 +44,36 @@ Details: [CORPUS.md](CORPUS.md#limitations-that-must-remain-visible).
 | Composition and use (drawn under the chronology) | The change in the speech rate split into agenda composition and use within agenda items | Computed |
 | Testing for a change in the rate | A search for the year the rate changes most, tested against shuffled meetings and corrected for the number of tests | Computed. "No accepted split" means not enough evidence under the test, not a constant rate. |
 | The vocabulary's calendar; The same twelve months, pooled | Monthly counts and rates; months with too few speeches have no rate | Computed |
-| Who says it, and in what debate | Rates by speaker group and agenda category | Computed |
+| Who says it, and in what debate | Rates by speaker group and agenda category (with meeting-clustered Wilson intervals and a substantive-turn toggle) | Computed |
 | The reading set, year by year | Speeches and meetings that use the word, the vocabulary, or belong to a debate where it is used (step 09) | Computed |
 
 ### Words in context (Language page)
 
 | Figure | Rests on | Status |
 |---|---|---|
-| What the word is doing | Seventeen grammatical constructions found by fixed patterns around each occurrence (step 17) | Computed. No person has yet read a sample of the classifications, and occurrences that match no construction form a residue whose share drifts over time. |
+| What the word is doing | Seventeen grammatical constructions found by fixed patterns around each occurrence, with meeting-clustered Wilson intervals (step 17) | Computed. No person has yet read a sample of the classifications, and occurrences that match no construction form a residue whose share drifts over time. |
 | The words that sit near a term; The profile of a term; The same word in two mouths | Collocates within a window, filtered by G² ≥ 10.83 and ranked by logDice (step 05) | Computed. The G² cut-off is a filter, not a significance test of each word. |
-| Compared with a like-for-like speech | Keyness of genocide-bearing speeches against matched speeches from the same stratum, filtered by G² ≥ 10.83 and ranked by the conservative log ratio, the smallest rate ratio the counts support once every word tested is allowed for (step 05) | Computed. The matched controls are a seeded draw; the stability block shows how much the list varies between draws. The selection word's own forms are marked: the controls cannot contain them. |
+| Compared with a like-for-like speech | Keyness of genocide-bearing speeches against matched speeches from the same stratum (both token-level conservative log ratio and speech-level dispersed binary keyness), filtered by G² ≥ 10.83 with 50-draw stability intervals (step 05) | Computed. The matched controls are a seeded draw; the stability block shows how much the list varies between draws. The selection word's own forms are marked: the controls cannot contain them. |
 | Which terms travel together | Co-occurrence of lexicon terms in speeches; pairs linked by the lexicon's own definitions are left out | Computed |
+| Saying atrocity without saying genocide | Within-meeting lexical substitution in genocide-bearing meetings: share of non-genocide substantive speeches that use *crimes against humanity*, *war crimes*, *ethnic cleansing*, or *massacre*, by speaker group and decade with meeting-clustered Wilson intervals (step 22) | Computed. Measures co-occurrence of alternative atrocity vocabulary in the same meeting, not speaker intent or avoidance. |
 
 ### Actors
 
 | Figure | Rests on | Status |
 |---|---|---|
 | The reading set, by delegation | Step 09's reading sets per source affiliation | Computed |
-| Speakers by rate | Each affiliation's rate against its own speeches; rates withheld below 125 speeches (step 11). The map is navigation only. | Computed |
+| Speakers by rate | Each affiliation's rate against its own speeches (all turns or without procedural turns) with meeting-clustered Wilson intervals; rates withheld below 125 speeches (step 11). The map is navigation only. | Computed |
 | What a delegation says that the room does not | Keyness of a delegation's speeches against matched speeches by others, filtered by G² ≥ 10.83 and ranked by the conservative log ratio (step 12) | Computed. Translation affects delegations that did not speak English. A word used a handful of times cannot rank, so some tables hold fewer than 40 words. |
-| Who held a seat when they spoke | The source's permanent and elected member flags, per speech | Computed |
+| Who held a seat when they spoke | The source's permanent and elected member flags, per speech (all turns or without procedural turns) | Computed |
 | Who stays silent when others say it | For each delegation, the meetings in which it took the floor while another speaker used the word, and the share of them in which it used the word too; procedural turns by the presidency left out on both sides; Wilson intervals; shares withheld below 30 such meetings (step 11) | Computed. Not using the word is a fact about the record, not about intent: for speakers of other languages the word is the UN translator's, and a delegation may have spoken to another point of the same meeting. |
+| Inside the United Nations seat | Deterministic disaggregation of the UN-affiliated participant bucket into six institutional branches (judicial/tribunals, prevention/human rights, humanitarian, Executive Secretariat, peacekeeping/political, other) using speaker titles and names, with meeting-clustered Wilson intervals (step 22) | Computed |
+| Deliberation vs. decision: outcomes and the Presidency | Genocide speech shares and top rhetorical frames across meeting outcomes (deliberative debate, PRST, adopted resolution, vetoed/rejected draft) and rotating Presidency same-year non-procedural speech ratios (step 22) | Computed. Observational comparisons; agenda timing and draft scheduling vary across outcomes and Presidencies. |
+
+### Methods
+
+| Figure | Rests on | Status |
+|---|---|---|
+| Scanning-quality proxy by decade | Deterministic per-decade text-level OCR artefact rates (digit-letter hybrids, internal punctuation, consonant runs, replacement glyphs) per 10,000 words and indexed against the 2020s (step 22) | Computed. Tracks surface scanning noise, not direct recall of *genocide*. |
 
 ### Concordance and Reader
 

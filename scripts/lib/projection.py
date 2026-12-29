@@ -405,7 +405,7 @@ def local_fidelity(
     query: a thousand queries against 182,684 vectors of 1,024 dimensions is
     under a minute of matrix products.
     """
-    high = np.asarray(original, dtype=np.float32)
+    high = np.asarray(original, dtype=np.float64)
     low = np.asarray(projected, dtype=np.float64)
     if len(high) != len(low):
         raise ValueError(
@@ -418,7 +418,7 @@ def local_fidelity(
         return {
             "measured_against": "every point, for a sample of query points",
             "queries": take, "points": int(n), "k": k, "query_seed": None,
-            "trustworthiness": None, "neighbours_lost_share": None,
+            "trustworthiness": None, "continuity": None, "neighbours_lost_share": None,
         }
     sampled = take < n
     chosen = (
@@ -426,36 +426,49 @@ def local_fidelity(
         if sampled
         else np.arange(n)
     )
-    high_norms = np.einsum("ij,ij->i", high, high, dtype=np.float64)
+    high_norms = np.einsum("ij,ij->i", high, high)
     low_norms = np.einsum("ij,ij->i", low, low)
     block = max(1, 8_000_000 // max(n, 1))
     lost = 0.0
-    penalty = 0.0
+    trust_penalty = 0.0
+    cont_penalty = 0.0
     for start in range(0, take, block):
         rows = chosen[start : start + block]
         here = np.arange(len(rows))
-        far = high_norms[rows, None] + high_norms[None, :] - 2.0 * (high[rows] @ high.T)
-        near = low_norms[rows, None] + low_norms[None, :] - 2.0 * (low[rows] @ low.T)
+        far = np.maximum(
+            0.0,
+            high_norms[rows, None] + high_norms[None, :] - 2.0 * (high[rows] @ high.T),
+        )
+        near = np.maximum(
+            0.0,
+            low_norms[rows, None] + low_norms[None, :] - 2.0 * (low[rows] @ low.T),
+        )
         far[here, rows] = np.inf
         near[here, rows] = np.inf
-        # Stable sorts, so ties break by index as they do in `nearest_neighbours`.
-        in_original = np.argsort(far, axis=1, kind="stable")[:, :k]
-        on_map = np.argsort(near, axis=1, kind="stable")[:, :k]
+        # Single stable sort per space (ties break by index, matching `nearest_neighbours`).
+        high_order = np.argsort(far, axis=1, kind="stable")
+        low_order = np.argsort(near, axis=1, kind="stable")
+        in_original = high_order[:, :k]
+        on_map = low_order[:, :k]
         kept = (in_original[:, :, None] == on_map[:, None, :]).any(axis=2)
         lost += float((~kept).sum())
-        # Rank in the original space of each map neighbour: 1 for the nearest.
-        order = np.argsort(far, axis=1, kind="stable")
-        ranks = np.empty_like(order)
-        np.put_along_axis(ranks, order, np.arange(1, n + 1)[None, :], axis=1)
-        promoted = np.take_along_axis(ranks, on_map, axis=1) - k
-        penalty += float(np.clip(promoted, 0, None).sum())
+        # Trustworthiness: original-space rank of each map neighbour.
+        high_ranks = np.empty_like(high_order)
+        np.put_along_axis(high_ranks, high_order, np.arange(1, n + 1)[None, :], axis=1)
+        trust_penalty += float(np.clip(np.take_along_axis(high_ranks, on_map, axis=1) - k, 0, None).sum())
+        # Continuity: map-space rank of each original-space neighbour.
+        low_ranks = np.empty_like(low_order)
+        np.put_along_axis(low_ranks, low_order, np.arange(1, n + 1)[None, :], axis=1)
+        cont_penalty += float(np.clip(np.take_along_axis(low_ranks, in_original, axis=1) - k, 0, None).sum())
+    scale = take * k * (2 * n - 3 * k - 1)
     return {
         "measured_against": "every point, for a sample of query points",
         "queries": int(take),
         "points": int(n),
         "k": int(k),
         "query_seed": int(seed) if sampled else None,
-        "trustworthiness": round(1.0 - 2.0 * penalty / (take * k * (2 * n - 3 * k - 1)), 4),
+        "trustworthiness": round(1.0 - 2.0 * trust_penalty / scale, 4),
+        "continuity": round(1.0 - 2.0 * cont_penalty / scale, 4),
         "neighbours_lost_share": round(lost / (take * k), 4),
     }
 

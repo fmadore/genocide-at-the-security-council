@@ -31,17 +31,17 @@
 	/* Live chart handles, for the image half of the export. */
 	let contrastFigure = $state<Chart | null>(null);
 	let vocabularyFigure = $state<SmallMultiples | null>(null);
+	/** Which population the Overview Plate 1 share line divides by. */
+	let contrastPopulation = $state<'all' | 'substantive'>('all');
 
 	/**
 	 * Both overview figures read the same annual artefact, so both export it
-	 * whole: every term, in all four units. The two figures are two readings of
-	 * one table, and handing over two different subsets would hide exactly the
-	 * relationship they are here to show. The second figure draws six of those
-	 * terms, and a reader who wants the other twenty-three has them here.
+	 * whole: every term, in all four units, plus the substantive-turn rates.
 	 */
 	function annualTable(title: string, filters: string[]): ExportRequest {
 		const rows: (string | number | null)[][] = [];
 		for (const [name, measure] of Object.entries(data.series.terms) as [string, Measure][]) {
+			const sub = data.series.substantive?.terms[name];
 			data.series.periods.forEach((period, index) => {
 				rows.push([
 					String(period),
@@ -51,6 +51,9 @@
 					data.series.corpus.words[index]!,
 					measure.speeches[index] ?? null,
 					measure.speech_rate[index] ?? null,
+					data.series.substantive?.speeches[index] ?? null,
+					sub?.speeches[index] ?? null,
+					sub?.speech_rate[index] ?? null,
 					measure.occurrences?.[index] ?? null,
 					measure.token_rate?.[index] ?? null
 				]);
@@ -67,13 +70,16 @@
 				'corpus_words',
 				'speeches',
 				'speech_rate',
+				'substantive_corpus_speeches',
+				'substantive_speeches',
+				'substantive_speech_rate',
 				'occurrences',
 				'token_rate_per_100k'
 			],
 			rows,
 			provenance: provenanceOf(data.series.meta, 'series/annual.json'),
 			filters,
-			scope: 'every term in the annual artefact, in all four units'
+			scope: 'every term in the annual artefact, in all four units plus substantive-turn shares'
 		};
 	}
 
@@ -118,23 +124,63 @@
 	   for what a reader can act on, so it never enters the plot; the two series
 	   are told apart by mark and by weight, which survives greyscale and print
 	   in a way a two-colour key does not. */
+	const activeShareRates = $derived(
+		contrastPopulation === 'substantive' && data.series.substantive?.terms[headline]
+			? data.series.substantive.terms[headline]!.speech_rate
+			: genocide.speech_rate
+	);
+
 	const contrast: EChartsOption = $derived.by(() => {
 		const p = $colours;
+		const partial = final.partial;
+		const rates = activeShareRates;
+		const mainRates =
+			partial !== null ? rates.map((v, idx) => (idx === partial ? null : v)) : rates;
+		const partialRates =
+			partial !== null && partial > 0
+				? rates.map((v, idx) =>
+						idx === partial - 1
+							? { value: v, symbol: 'none' }
+							: idx === partial
+								? {
+										value: v,
+										symbol: 'emptyCircle',
+										symbolSize: 6,
+										itemStyle: { color: p.paper, borderColor: p.ink, borderWidth: 2 }
+									}
+								: null
+					)
+				: null;
+		const shareAxisName =
+			contrastPopulation === 'substantive'
+				? 'share of substantive speeches that year'
+				: 'share of all speeches held that year';
 		return {
 			textStyle,
-			// No hatch. `Chart.svelte` turns on `aria.decal`, which lays a pattern
-			// over every bar, and this is the only bar series on the site: two
-			// series told apart by mark, bar and line, gain nothing from it, and on
-			// this site a hatch means a month withheld for want of speeches. It also
-			// travelled into every downloaded SVG as 79 pattern fills (review of 19
-			// September 2026). ECharts 6 refuses `decal: 'none'` on the series, so
-			// the switch is the chart's own.
 			aria: { enabled: true, decal: { show: false } },
-			// No end labels here: the two axis names already sit at the two ends of
-			// the plot and name a series each, and the right-hand axis owns the
-			// margin an end label would need.
 			grid: grid(false),
-			tooltip: { ...tooltip(p), trigger: 'axis', axisPointer: { type: 'shadow' } },
+			tooltip: {
+				...tooltip(p),
+				trigger: 'axis',
+				axisPointer: { type: 'shadow' },
+				formatter: (params: unknown) => {
+					const items = (Array.isArray(params) ? params : [params]) as { dataIndex?: number }[];
+					const idx = items[0]?.dataIndex ?? 0;
+					const yr = years[idx];
+					const occ = genocide.occurrences?.[idx] ?? 0;
+					const rate = rates[idx];
+					const tag = idx === partial ? ' (partial year)' : '';
+					const shareLabel =
+						contrastPopulation === 'substantive'
+							? 'Share of substantive speeches'
+							: 'Share of speeches';
+					return (
+						`<strong>${yr}${tag}</strong><br>` +
+						`Occurrences: <strong>${count(occ)}</strong><br>` +
+						`${shareLabel}: <strong>${rate == null ? 'withheld' : percent(rate)}</strong>`
+					);
+				}
+			},
 			xAxis: { ...axisX(p), type: 'category', data: years },
 			yAxis: [
 				{
@@ -146,11 +192,7 @@
 				{
 					...axisY(p),
 					type: 'value',
-					// The base, on the axis. A second reader of this page took this
-					// line for a share of the speeches that used the word rather than
-					// of the speeches held, having been told otherwise at length in the
-					// prose beside it — so the correction belongs where the eye is.
-					name: 'share of all speeches held that year',
+					name: shareAxisName,
 					nameTextStyle: { color: p.inkFaint, fontSize: 11, align: 'right' },
 					splitLine: { show: false },
 					axisLabel: { ...axisY(p).axisLabel, formatter: (v: number) => `${(v * 100).toFixed(0)}%` }
@@ -160,11 +202,8 @@
 				{
 					name: 'Occurrences',
 					type: 'bar',
-					// The record stops part-way through its last year, and a bar is read
-					// against its neighbours: the partial year is drawn as an outline,
-					// a count still open, where a solid bar would say the word fell away.
 					data: (genocide.occurrences ?? []).map((value, index) =>
-						index === final.partial
+						index === partial
 							? {
 									value,
 									itemStyle: {
@@ -176,28 +215,34 @@
 								}
 							: value
 					),
-					// The headline number, drawn in a solid weight of ink. It used to
-					// sit at a third of its opacity under a full-ink line, so the eye
-					// took the derived share for the count (review of 14 September
-					// 2026). Two weights of one ink now: the count solid, the share
-					// as the line over it.
 					itemStyle: { color: p.inkSoft },
 					barMaxWidth: 22,
-					tooltip: { valueFormatter: (v) => count(v as number) },
 					markLine: undefined
 				},
 				{
 					name: 'Share of speeches',
 					type: 'line',
 					yAxisIndex: 1,
-					data: genocide.speech_rate,
+					data: mainRates,
 					smooth: false,
 					symbol: 'circle',
 					symbolSize: 5,
 					lineStyle: { color: p.ink, width: 2 },
-					itemStyle: { color: p.ink },
-					tooltip: { valueFormatter: (v) => (v == null ? 'withheld' : percent(v as number)) }
-				}
+					itemStyle: { color: p.ink }
+				},
+				...(partialRates
+					? [
+							{
+								name: 'Partial year share',
+								type: 'line' as const,
+								yAxisIndex: 1,
+								data: partialRates,
+								smooth: false,
+								lineStyle: { color: p.ink, width: 2, type: 'dashed' as const },
+								itemStyle: { color: p.ink }
+							}
+						]
+					: [])
 			]
 		};
 	});
@@ -407,18 +452,43 @@
 		question="Did the Council come to talk about genocide more, or only to talk more?"
 		source="04_series.py → series/annual.json"
 		download={{
-			name: ['unsc', 'occurrences-and-share'],
+			name:
+				contrastPopulation === 'substantive'
+					? ['unsc', 'occurrences-and-share', 'substantive']
+					: ['unsc', 'occurrences-and-share'],
 			table: () =>
 				annualTable('Occurrences and share of speeches', [
-					`drawn: ${headline} — occurrences and share of speeches`
+					`drawn: ${headline} — occurrences and ${contrastPopulation === 'substantive' ? 'substantive ' : ''}share of speeches`
 				]),
 			chart: () => contrastFigure?.svg() ?? null
 		}}
 	>
+		{#snippet controls()}
+			{#if data.series.substantive?.terms[headline]}
+				<div class="segmented" role="group" aria-label="Speeches counted in the share">
+					<button
+						type="button"
+						aria-pressed={contrastPopulation === 'all'}
+						onclick={() => (contrastPopulation = 'all')}
+					>
+						All turns
+					</button>
+					<button
+						type="button"
+						aria-pressed={contrastPopulation === 'substantive'}
+						onclick={() => (contrastPopulation = 'substantive')}
+					>
+						Without procedural turns
+					</button>
+				</div>
+			{/if}
+		{/snippet}
 		{#snippet reading()}
 			<p>
-				Bars count occurrences (left axis); the line shows the percentage of speeches using the term
-				(right axis). Select a year to read matching passages.
+				Bars count occurrences (left axis); the line shows the percentage of {contrastPopulation ===
+				'substantive'
+					? 'substantive'
+					: 'all'} speeches using the term (right axis). Select a year to read matching passages.
 			</p>
 		{/snippet}
 		{#snippet caveat()}
@@ -441,7 +511,11 @@
 			<table>
 				<thead>
 					<tr>
-						<th>Year</th><th class="num">Occurrences</th><th class="num">Share of speeches</th>
+						<th>Year</th><th class="num">Occurrences</th><th class="num">
+							{contrastPopulation === 'substantive'
+								? 'Share of substantive speeches'
+								: 'Share of speeches'}
+						</th>
 					</tr>
 				</thead><tbody>
 					{#each years as year, index (year)}<tr>
@@ -450,7 +524,7 @@
 									{year}
 								</a>
 							</td><td class="num">{count(genocide.occurrences?.[index] ?? 0)}</td><td class="num">
-								{rateCell(genocide.speech_rate[index])}
+								{rateCell(activeShareRates[index])}
 							</td>
 						</tr>{/each}
 				</tbody>
