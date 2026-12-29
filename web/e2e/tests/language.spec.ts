@@ -97,3 +97,55 @@ test('a word read in a slice opens the lines of that slice', async ({ page }) =>
 	await expect(page).toHaveURL(/\/concordance\/\?.*country=Rwanda/);
 	await expect(page.getByRole('combobox', { name: 'Speaker', exact: true })).toHaveValue('Rwanda');
 });
+
+test(
+	'clicking a square in the term matrix highlights its pair and updates across periods',
+	{ tag: '@a11y' },
+	async ({ page }) => {
+		await page.goto(`${base}/language/`);
+		await hydrated(page);
+
+		const matrixPlate = plate(page, 'Which terms travel together');
+		const cell = matrixPlate.getByRole('button', {
+			name: /^genocide & crimes against humanity:/
+		});
+		await expect(cell).toHaveAttribute('aria-pressed', 'false');
+		await expect(matrixPlate.locator('svg .crosshair')).toHaveCount(0);
+
+		await cell.click();
+		await expect(cell).toHaveAttribute('aria-pressed', 'true');
+		await expect(matrixPlate.locator('svg .crosshair')).toHaveCount(1);
+		await expect(matrixPlate.locator('svg a.active')).toHaveCount(2);
+
+		const selection = matrixPlate.locator('.selection');
+		await expect(selection).toContainText('genocide & crimes against humanity');
+		await expect(selection).toContainText('1,618 shared speeches');
+		await expect(
+			selection.getByRole('link', { name: /Read crimes against humanity in concordance/ })
+		).toBeVisible();
+
+		const { violations } = await new AxeBuilder({ page }).analyze();
+		expect(violations).toEqual([]);
+
+		// Switching period keeps the selected pair active and refreshes its numbers.
+		await matrixPlate.getByRole('combobox', { name: 'Period' }).selectOption('2020-2024');
+		await expect(selection).toContainText('339 shared speeches');
+
+		// Clicking Clear returns to the quiet prompt and drops the crosshair.
+		await selection.getByRole('button', { name: 'Clear' }).click();
+		await expect(matrixPlate.locator('.selection')).toHaveCount(0);
+		await expect(matrixPlate.locator('svg .crosshair')).toHaveCount(0);
+		await expect(cell).toHaveAttribute('aria-pressed', 'false');
+
+		// Keyboard navigation inside the grid: arrow right then Enter selects a cell, Escape clears it.
+		const first = matrixPlate.locator('g.cell[data-row="0"][data-col="0"]');
+		await first.focus();
+		await page.keyboard.press('ArrowRight');
+		const neighbour = matrixPlate.locator('g.cell[data-row="0"][data-col="1"]');
+		await expect(neighbour).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(neighbour).toHaveAttribute('aria-pressed', 'true');
+		await page.keyboard.press('Escape');
+		await expect(neighbour).toHaveAttribute('aria-pressed', 'false');
+	}
+);

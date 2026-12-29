@@ -4,10 +4,23 @@
 	 * pair, the same position on every load; shaded by normalised PMI, hatched
 	 * where too few speeches share the pair to say anything, crossed where the
 	 * pair is written into the lexicon and so is not a finding.
+	 *
+	 * Clicking any square locks its row and column crosshair, highlights both
+	 * labels and opens a compact pair summary below the grid. Hover previews the
+	 * crosshair when nothing is locked. The matrix is one tab stop with arrow-key
+	 * navigation so keyboard users can traverse cells without passing hundreds of
+	 * stops.
 	 */
 	import { REGISTER_ORDER, colours, registerColour, sequential, tone } from './theme';
-	import { matrixCells, orderTerms } from './matrix';
-	import type { MatrixCell, MatrixTerm } from './matrix';
+	import {
+		MATRIX_NAV_KEYS,
+		cellHighlight,
+		matrixCells,
+		orderTerms,
+		stepCell,
+		toggleSelection
+	} from './matrix';
+	import type { MatrixCell, MatrixSelection, MatrixTerm } from './matrix';
 	import { count, decimal, termLabel } from './format';
 	import type { Edge, Network } from './types';
 
@@ -47,8 +60,29 @@
 	const keyTop = $derived(TOP + size + 20);
 	const refusals = $derived(keyTop + 36);
 	const index = $derived(new Map(ordered.map((term, i) => [term.name, i])));
+	const cellMap = $derived(new Map(cells.map((cell) => [`${cell.row}\0${cell.col}`, cell])));
 	const ramp = $derived(sequential($colours));
 	const registerOf = $derived(new Map(ordered.map((term) => [term.name, term.register])));
+
+	let selected = $state<MatrixSelection | null>(null);
+	let hovered = $state<MatrixSelection | null>(null);
+	let wanted = $state({ row: 0, col: 0 });
+
+	/** Keeps a locked selection alive across period changes when both terms remain present. */
+	const selectedCell = $derived(
+		selected ? (cellMap.get(`${selected.row}\0${selected.col}`) ?? null) : null
+	);
+	const lockedSelection = $derived(
+		selectedCell ? { row: selectedCell.row, col: selectedCell.col } : null
+	);
+	const active = $derived<MatrixSelection | null>(lockedSelection ?? hovered);
+	const activeRow = $derived(active ? (index.get(active.row) ?? null) : null);
+	const activeCol = $derived(active ? (index.get(active.col) ?? null) : null);
+
+	const focusAt = $derived({
+		row: Math.min(Math.max(wanted.row, 0), Math.max(0, ordered.length - 1)),
+		col: Math.min(Math.max(wanted.col, 0), Math.max(0, ordered.length - 1))
+	});
 
 	/* One pattern per instance, so two matrices on one page do not share an id. */
 	// `$props.id()`, not a random string: the server and the browser must agree
@@ -83,13 +117,45 @@
 				return $colours.paper;
 		}
 	};
+
+	function pick(cell: MatrixCell, row: number, col: number) {
+		wanted = { row, col };
+		selected = toggleSelection(lockedSelection, cell.row, cell.col);
+	}
+
+	function clear() {
+		selected = null;
+	}
+
+	function onCellKey(event: KeyboardEvent, cell: MatrixCell, row: number, col: number) {
+		if (event.key === 'Enter' || event.key === ' ') {
+			event.preventDefault();
+			pick(cell, row, col);
+			return;
+		}
+		if (event.key === 'Escape') {
+			if (lockedSelection) {
+				event.preventDefault();
+				clear();
+			}
+			return;
+		}
+		if (!MATRIX_NAV_KEYS.has(event.key)) return;
+		event.preventDefault();
+		const next = stepCell(ordered.length, row, col, event.key);
+		if (!next) return;
+		wanted = next;
+		element
+			?.querySelector<SVGGElement>(`g.cell[data-row='${next.row}'][data-col='${next.col}']`)
+			?.focus();
+	}
 </script>
 
 <!-- A square grid cannot reflow, so it is never drawn smaller than its own
      cells: below that width the plate scrolls sideways instead of shrinking
      the matrix to 0.4 of itself, which set its terms at under 5px on a phone
-     and left 56 links 8px tall. Every term inside is a link, so the keyboard
-     scrolls it by moving through them. -->
+     and left 56 links 8px tall. Every term inside is a link, and the cells
+     share one roving tab stop. -->
 <div class="frame">
 	<svg
 		bind:this={element}
@@ -100,6 +166,7 @@
 		aria-label={description}
 		style:font-family="var(--sans)"
 		class="matrix"
+		onmouseleave={() => (hovered = null)}
 	>
 		<defs>
 			<pattern
@@ -114,34 +181,90 @@
 				<line x1="0" y1="0" x2="0" y2="6" stroke={$colours.ruleSoft} stroke-width="1" />
 			</pattern>
 		</defs>
+
+		<!-- Row and column labels. Matching terms turn bold and carry a small
+		     accent indicator beside the grid edge so the selected pair reads at a
+		     glance without eye-tracing across the matrix. -->
 		{#each ordered as term, i (term.name)}
-			<a href={href(term.name)}>
+			{const isRowActive = $derived(active?.row === term.name)}
+			{const isColActive = $derived(active?.col === term.name)}
+			<a href={href(term.name)} class={{ active: isRowActive }}>
+				{#if isRowActive}
+					<rect
+						x={LABEL - 5}
+						y={TOP + i * CELL + CELL / 2 - 2.5}
+						width="3"
+						height="5"
+						fill={$colours.accent}
+					/>
+				{/if}
 				<text
 					x={LABEL - 8}
 					y={TOP + i * CELL + CELL / 2 + 4}
 					text-anchor="end"
 					font-size="11"
+					font-weight={isRowActive ? 700 : 400}
+					text-decoration={isRowActive ? 'underline' : undefined}
 					fill={registerColour(term.register, $colours)}
 				>
 					{termLabel(term.name)}
 				</text>
 			</a>
-			<a href={href(term.name)}>
+			<a href={href(term.name)} class={{ active: isColActive }}>
+				{#if isColActive}
+					<rect
+						x={LABEL + i * CELL + CELL / 2 - 2.5}
+						y={TOP - 5}
+						width="5"
+						height="3"
+						fill={$colours.accent}
+					/>
+				{/if}
 				<text
 					transform="rotate(-60 {LABEL + i * CELL + CELL / 2} {TOP - 8})"
 					x={LABEL + i * CELL + CELL / 2}
 					y={TOP - 8}
 					font-size="11"
+					font-weight={isColActive ? 700 : 400}
+					text-decoration={isColActive ? 'underline' : undefined}
 					fill={registerColour(term.register, $colours)}
 				>
 					{termLabel(term.name)}
 				</text>
 			</a>
 		{/each}
+
+		<!-- Cells. Off-crosshair cells soften gently while an active pair is shown;
+		     the selected cell and its symmetric mirror are framed on top below so
+		     neighbouring strokes never clip them. -->
 		{#each cells as cell (cell.row + ' ' + cell.col)}
-			{const cx = $derived(LABEL + (index.get(cell.col) ?? 0) * CELL)}
-			{const cy = $derived(TOP + (index.get(cell.row) ?? 0) * CELL)}
-			<g>
+			{const r = $derived(index.get(cell.row) ?? 0)}
+			{const c = $derived(index.get(cell.col) ?? 0)}
+			{const cx = $derived(LABEL + c * CELL)}
+			{const cy = $derived(TOP + r * CELL)}
+			{const relation = $derived(cellHighlight(cell, active))}
+			{const isSelected = $derived(
+				lockedSelection !== null &&
+					lockedSelection.row === cell.row &&
+					lockedSelection.col === cell.col
+			)}
+			{const dimmed = $derived(relation === 'dim')}
+			<g
+				class={['cell', { selected: isSelected }]}
+				role="button"
+				tabindex={focusAt.row === r && focusAt.col === c ? 0 : -1}
+				aria-pressed={isSelected}
+				aria-label={explain(cell)}
+				data-row={r}
+				data-col={c}
+				opacity={dimmed ? (lockedSelection ? 0.42 : 0.78) : 1}
+				onclick={() => pick(cell, r, c)}
+				onkeydown={(event) => onCellKey(event, cell, r, c)}
+				onmouseenter={() => (hovered = { row: cell.row, col: cell.col })}
+				onmouseleave={() => {
+					if (hovered?.row === cell.row && hovered?.col === cell.col) hovered = null;
+				}}
+			>
 				<title>{explain(cell)}</title>
 				<rect
 					x={cx + 0.5}
@@ -160,12 +283,76 @@
 						text-anchor="middle"
 						font-size="12"
 						fill={$colours.inkFaint}
+						aria-hidden="true"
 					>
 						{cell.state === 'definitional' ? 'x' : '-'}
 					</text>
 				{/if}
 			</g>
 		{/each}
+
+		<!-- Crosshair bands and selected-cell outlines, painted above cells with
+		     pointer-events disabled so clicks always land on the squares beneath. -->
+		{#if activeRow !== null && activeCol !== null}
+			<g pointer-events="none" class="crosshair">
+				<rect
+					x={LABEL}
+					y={TOP + activeRow * CELL}
+					width={size}
+					height={CELL}
+					fill={$colours.accent}
+					fill-opacity={lockedSelection ? 0.06 : 0.04}
+					stroke={$colours.accent}
+					stroke-opacity={lockedSelection ? 0.45 : 0.28}
+					stroke-width="1"
+				/>
+				<rect
+					x={LABEL + activeCol * CELL}
+					y={TOP}
+					width={CELL}
+					height={size}
+					fill={$colours.accent}
+					fill-opacity={lockedSelection ? 0.06 : 0.04}
+					stroke={$colours.accent}
+					stroke-opacity={lockedSelection ? 0.45 : 0.28}
+					stroke-width="1"
+				/>
+				{#if activeRow !== activeCol}
+					<!-- Symmetric mirror cell across the diagonal -->
+					<rect
+						x={LABEL + activeRow * CELL + 1}
+						y={TOP + activeCol * CELL + 1}
+						width={CELL - 2}
+						height={CELL - 2}
+						fill="none"
+						stroke={$colours.accent}
+						stroke-opacity={lockedSelection ? 0.75 : 0.45}
+						stroke-width="1.25"
+						stroke-dasharray="3 2"
+					/>
+				{/if}
+				<!-- Primary active cell: paper inner hairline + accent outer frame so
+				     it holds contrast on both light paper and full-ink cells. -->
+				<rect
+					x={LABEL + activeCol * CELL + 2}
+					y={TOP + activeRow * CELL + 2}
+					width={CELL - 4}
+					height={CELL - 4}
+					fill="none"
+					stroke={$colours.paper}
+					stroke-width="1"
+				/>
+				<rect
+					x={LABEL + activeCol * CELL + 0.75}
+					y={TOP + activeRow * CELL + 0.75}
+					width={CELL - 1.5}
+					height={CELL - 1.5}
+					fill="none"
+					stroke={$colours.accent}
+					stroke-width={lockedSelection ? 2 : 1.5}
+				/>
+			</g>
+		{/if}
 
 		<!-- The key, inside the picture so a downloaded file still says what its
 		     shades mean, drawn the way the calendar's is: swatches at even steps of
@@ -234,6 +421,53 @@
 	</svg>
 </div>
 
+<div class="readout" aria-live="polite">
+	{#if selectedCell}
+		<div class="selection">
+			<div class="selection-body">
+				<strong class="pair">
+					{#if selectedCell.state === 'self'}
+						{termLabel(selectedCell.row)}
+					{:else}
+						{termLabel(selectedCell.row)} &amp; {termLabel(selectedCell.col)}
+					{/if}
+				</strong>
+				<span class="detail">
+					{#if selectedCell.state === 'self'}
+						{count(selectedCell.speeches ?? 0)} speeches use this term.
+					{:else if selectedCell.state === 'drawn'}
+						nPMI {decimal(selectedCell.npmi ?? 0)} &middot; {count(selectedCell.speeches ?? 0)} shared
+						speeches.
+					{:else if selectedCell.state === 'negative'}
+						nPMI {decimal(selectedCell.npmi ?? 0)} &middot; {count(selectedCell.speeches ?? 0)} shared
+						speeches (below chance).
+					{:else if selectedCell.state === 'below'}
+						Fewer than {count(minimum)} shared speeches; not shaded.
+					{:else}
+						Overlapping search patterns ({selectedCell.reason}); not drawn.
+					{/if}
+				</span>
+				<span class="links">
+					<a href={href(selectedCell.row)}>
+						Read <em>{termLabel(selectedCell.row)}</em> in concordance
+					</a>
+					{#if selectedCell.row !== selectedCell.col}
+						<a href={href(selectedCell.col)}>
+							Read <em>{termLabel(selectedCell.col)}</em> in concordance
+						</a>
+					{/if}
+				</span>
+			</div>
+			<button type="button" class="ghost clear" onclick={clear}>Clear</button>
+		</div>
+	{:else}
+		<p class="hint">
+			Select a square to highlight its row and column and inspect the pair. Use arrow keys to move
+			inside the grid.
+		</p>
+	{/if}
+</div>
+
 <style>
 	.frame {
 		overflow-x: auto;
@@ -248,5 +482,73 @@
 	.matrix a:hover text,
 	.matrix a:focus-visible text {
 		text-decoration: underline;
+	}
+
+	.cell {
+		cursor: pointer;
+	}
+
+	.cell:hover rect {
+		stroke: var(--blue);
+		stroke-width: 1;
+	}
+
+	.cell:focus-visible {
+		outline: 2px solid var(--blue-flag);
+		outline-offset: 1px;
+	}
+
+	.readout {
+		margin-top: var(--sp-2);
+	}
+
+	.hint {
+		margin: 0;
+		font-family: var(--sans);
+		font-size: var(--step--2);
+		color: var(--ink-3);
+	}
+
+	.selection {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--sp-2) var(--sp-4);
+		padding: var(--sp-2) var(--sp-3);
+		background: var(--paper-sunk);
+		border-left: var(--heavy) solid var(--blue);
+		font-family: var(--sans);
+		font-size: var(--step--1);
+	}
+
+	.selection-body {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--sp-1) var(--sp-4);
+	}
+
+	.pair {
+		color: var(--ink);
+		font-weight: 600;
+	}
+
+	.detail {
+		color: var(--ink-2);
+		font-variant-numeric: tabular-nums lining-nums;
+	}
+
+	.links {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: var(--sp-3);
+		font-size: var(--step--2);
+	}
+
+	.clear {
+		min-height: 2rem;
+		padding: 0 var(--sp-3);
+		font-size: var(--step--2);
 	}
 </style>

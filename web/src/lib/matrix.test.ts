@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matrixCells, orderTerms } from './matrix';
+import { cellHighlight, matrixCells, orderTerms, stepCell, toggleSelection } from './matrix';
 
 const terms = [
 	{ name: 'impunity', register: 'accountability', speeches: 900 },
@@ -69,5 +69,44 @@ describe('the cells', () => {
 	it('carries the speech count on the diagonal', () => {
 		expect(at('genocide', 'genocide')).toMatchObject({ state: 'self', speeches: 3000 });
 		expect(cells).toHaveLength(25);
+	});
+});
+
+describe('cell selection and keyboard movement', () => {
+	it('toggles a clicked cell off when clicked again and switches on another cell', () => {
+		const picked = toggleSelection(null, 'genocide', 'war_crimes');
+		expect(picked).toEqual({ row: 'genocide', col: 'war_crimes' });
+		expect(toggleSelection(picked, 'genocide', 'war_crimes')).toBeNull();
+		expect(toggleSelection(picked, 'war_crimes', 'genocide')).toEqual({
+			row: 'war_crimes',
+			col: 'genocide'
+		});
+	});
+
+	it('classifies selected, mirror, crosshair and dimmed cells', () => {
+		const active = { row: 'genocide', col: 'war_crimes' };
+		expect(cellHighlight({ row: 'genocide', col: 'war_crimes' }, active)).toBe('selected');
+		expect(cellHighlight({ row: 'war_crimes', col: 'genocide' }, active)).toBe('mirror');
+		expect(cellHighlight({ row: 'genocide', col: 'impunity' }, active)).toBe('crosshair');
+		expect(cellHighlight({ row: 'denial', col: 'war_crimes' }, active)).toBe('crosshair');
+		expect(cellHighlight({ row: 'denial', col: 'impunity' }, active)).toBe('dim');
+		expect(cellHighlight({ row: 'genocide', col: 'war_crimes' }, null)).toBe('none');
+	});
+
+	it('never marks a diagonal cell as having a mirror', () => {
+		const self = { row: 'genocide', col: 'genocide' };
+		expect(cellHighlight({ row: 'genocide', col: 'genocide' }, self)).toBe('selected');
+		expect(cellHighlight({ row: 'genocide', col: 'war_crimes' }, self)).toBe('crosshair');
+	});
+
+	it('steps roving focus across the matrix and clamps at the edges', () => {
+		expect(stepCell(5, 0, 0, 'ArrowUp')).toEqual({ row: 0, col: 0 });
+		expect(stepCell(5, 0, 0, 'ArrowLeft')).toEqual({ row: 0, col: 0 });
+		expect(stepCell(5, 0, 0, 'ArrowRight')).toEqual({ row: 0, col: 1 });
+		expect(stepCell(5, 0, 0, 'ArrowDown')).toEqual({ row: 1, col: 0 });
+		expect(stepCell(5, 2, 2, 'Home')).toEqual({ row: 2, col: 0 });
+		expect(stepCell(5, 2, 2, 'End')).toEqual({ row: 2, col: 4 });
+		expect(stepCell(5, 4, 4, 'ArrowDown')).toEqual({ row: 4, col: 4 });
+		expect(stepCell(5, 2, 2, 'Tab')).toBeNull();
 	});
 });

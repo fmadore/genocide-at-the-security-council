@@ -121,3 +121,70 @@ export function matrixCells(
 	}
 	return out;
 }
+
+export interface MatrixSelection {
+	row: string;
+	col: string;
+}
+
+export type CellHighlight = 'selected' | 'mirror' | 'crosshair' | 'dim' | 'none';
+
+/** Click a selected square again to clear it; click any other square to select it. */
+export function toggleSelection(
+	current: MatrixSelection | null,
+	row: string,
+	col: string
+): MatrixSelection | null {
+	if (current && current.row === row && current.col === col) return null;
+	return { row, col };
+}
+
+/** How a cell relates to the active (selected or hovered) cell. */
+export function cellHighlight(
+	cell: Pick<MatrixCell, 'row' | 'col'>,
+	active: MatrixSelection | null
+): CellHighlight {
+	if (!active) return 'none';
+	if (cell.row === active.row && cell.col === active.col) return 'selected';
+	if (active.row !== active.col && cell.row === active.col && cell.col === active.row) {
+		return 'mirror';
+	}
+	if (cell.row === active.row || cell.col === active.col) return 'crosshair';
+	return 'dim';
+}
+
+export const MATRIX_NAV_KEYS = new Set([
+	'ArrowUp',
+	'ArrowDown',
+	'ArrowLeft',
+	'ArrowRight',
+	'Home',
+	'End'
+]);
+
+/** Move roving focus inside an `n × n` matrix, clamped at the edges. */
+export function stepCell(
+	size: number,
+	row: number,
+	col: number,
+	key: string
+): { row: number; col: number } | null {
+	if (size <= 0 || !MATRIX_NAV_KEYS.has(key)) return null;
+	const last = size - 1;
+	switch (key) {
+		case 'ArrowUp':
+			return { row: Math.max(0, row - 1), col };
+		case 'ArrowDown':
+			return { row: Math.min(last, row + 1), col };
+		case 'ArrowLeft':
+			return { row, col: Math.max(0, col - 1) };
+		case 'ArrowRight':
+			return { row, col: Math.min(last, col + 1) };
+		case 'Home':
+			return { row, col: 0 };
+		case 'End':
+			return { row, col: last };
+		default:
+			return null;
+	}
+}

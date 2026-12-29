@@ -1238,7 +1238,7 @@
 				Each cell compares two terms. Darker shading means they share a speech more often than
 				expected from their individual rates (nPMI; read values from the key below). Hatched cells
 				have fewer than {data.network.min_speeches} shared speeches. Crossed cells mark overlapping search
-				terms, such as a word inside a longer phrase. Hover for counts and scores.
+				terms, such as a word inside a longer phrase. Select a square to highlight its pair.
 			</p>
 		{/snippet}
 		{#snippet caveat()}
