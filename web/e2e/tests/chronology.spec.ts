@@ -46,14 +46,17 @@ test(
 		await expect(
 			page.getByRole('navigation', { name: 'Figures on this page' }).getByRole('link')
 		).toHaveText([
-			'The reading set, year by year',
-			'The word list over time',
-			'Testing for a change in the rate',
+			'Reading set',
+			'Word list',
+			'Rate change',
 			'Agenda or usage?',
-			"The vocabulary's calendar",
-			'The same twelve months, pooled',
-			'Who says it, and in what debate'
+			'Calendar',
+			'Monthly pattern',
+			'Speakers & debates'
 		]);
+		await expect(
+			page.getByRole('navigation', { name: 'Figures on this page' }).getByRole('link').first()
+		).toHaveAttribute('title', 'The reading set, year by year');
 
 		const { violations } = await new AxeBuilder({ page }).analyze();
 		expect(violations).toEqual([]);

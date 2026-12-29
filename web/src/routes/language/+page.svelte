@@ -453,13 +453,13 @@
 
 	<Contents
 		figures={[
-			{ title: 'What the word is doing' },
-			{ title: 'The words that sit near a term' },
-			{ title: 'The profile of a term' },
-			{ title: 'The same word in two mouths' },
-			{ title: 'Compared with a like-for-like speech' },
-			{ title: 'Which terms travel together' },
-			{ title: 'Saying atrocity without saying genocide' }
+			{ title: 'What the word is doing', short: 'Frames' },
+			{ title: 'The words that sit near a term', short: 'Collocates' },
+			{ title: 'The profile of a term', short: 'Term profile' },
+			{ title: 'The same word in two mouths', short: 'Compare slices' },
+			{ title: 'Compared with a like-for-like speech', short: 'Matched keyness' },
+			{ title: 'Which terms travel together', short: 'Co-occurrence' },
+			{ title: 'Saying atrocity without saying genocide', short: 'Substitution' }
 		]}
 	/>
 

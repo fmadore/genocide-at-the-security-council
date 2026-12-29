@@ -871,13 +871,13 @@
 	/* "Agenda or usage?" is listed only where the payload carries the
 	   decomposition, so the contents never names a plate the page cannot print. */
 	const FIGURES = $derived([
-		{ title: 'The reading set, year by year' },
-		{ title: 'The word list over time' },
-		{ title: 'Testing for a change in the rate' },
+		{ title: 'The reading set, year by year', short: 'Reading set' },
+		{ title: 'The word list over time', short: 'Word list' },
+		{ title: 'Testing for a change in the rate', short: 'Rate change' },
 		...(partsSplits.length ? [{ title: 'Agenda or usage?' }] : []),
-		{ title: "The vocabulary's calendar" },
-		{ title: 'The same twelve months, pooled' },
-		{ title: 'Who says it, and in what debate' }
+		{ title: "The vocabulary's calendar", short: 'Calendar' },
+		{ title: 'The same twelve months, pooled', short: 'Monthly pattern' },
+		{ title: 'Who says it, and in what debate', short: 'Speakers & debates' }
 	]);
 
 	const genocideBreaks = $derived(data.breaks.series.genocide ?? {});

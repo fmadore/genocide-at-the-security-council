@@ -368,13 +368,16 @@
 
 	<Contents
 		figures={[
-			{ title: 'The reading set, by delegation' },
+			{ title: 'The reading set, by delegation', short: 'Reading set' },
 			{ title: 'Speakers by rate' },
-			{ title: 'Who held a seat when they spoke' },
-			{ title: 'Who stays silent when others say it' },
-			{ title: 'Inside the United Nations seat' },
-			{ title: 'Deliberation vs. decision: outcomes and the Presidency' },
-			{ title: KEYNESS_TITLE }
+			{ title: 'Who held a seat when they spoke', short: 'Council seat' },
+			{ title: 'Who stays silent when others say it', short: 'Silence' },
+			{ title: 'Inside the United Nations seat', short: 'UN branches' },
+			{
+				title: 'Deliberation vs. decision: outcomes and the Presidency',
+				short: 'Outcomes & Presidency'
+			},
+			{ title: KEYNESS_TITLE, short: 'Delegation keyness' }
 		]}
 	/>
 

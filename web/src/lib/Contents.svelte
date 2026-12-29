@@ -20,8 +20,11 @@
 	 * 375px and a disclosure would hide the position it exists to show; a running
 	 * head is what a long printed work uses, and it costs one line of height.
 	 */
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
+	import Icon from './Icon.svelte';
 	import { figureId } from './figures';
 	import type { FigureEntry } from './figures';
 	import { currentFigure } from './contents';
@@ -32,8 +35,30 @@
 	let band = $state.raw<HTMLElement>();
 	let strip = $state.raw<HTMLElement>();
 	let current = $state<string | null>(null);
+	let canLeft = $state(false);
+	let canRight = $state(false);
 
 	const ids = $derived(figures.map(figureId));
+
+	function updateEdges() {
+		if (!strip) {
+			canLeft = false;
+			canRight = false;
+			return;
+		}
+		const max = strip.scrollWidth - strip.clientWidth;
+		canLeft = strip.scrollLeft > 2;
+		canRight = max - strip.scrollLeft > 2;
+	}
+
+	function nudge(direction: -1 | 1) {
+		if (!strip) return;
+		const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+			? 'auto'
+			: 'smooth';
+		const delta = Math.max(180, Math.round(strip.clientWidth * 0.55));
+		strip.scrollBy({ left: direction * delta, behavior });
+	}
 
 	/**
 	 * Where the marked entry has to be, and the band's own height, both read from
@@ -139,23 +164,68 @@
 		void current;
 		follow();
 	});
+
+	$effect(() => {
+		void figures;
+		const el = strip;
+		if (!el) return;
+		updateEdges();
+		const observer = new ResizeObserver(updateEdges);
+		observer.observe(el);
+		el.addEventListener('scroll', updateEdges, { passive: true });
+		void document.fonts?.ready.then(updateEdges);
+		return () => {
+			observer.disconnect();
+			el.removeEventListener('scroll', updateEdges);
+		};
+	});
 </script>
 
 <nav class="contents" aria-label="Figures on this page" bind:this={band}>
 	<span class="label">On this page</span>
-	<ol bind:this={strip}>
-		{#each figures as figure (figureId(figure))}
-			<li>
-				<a
-					href="#{figureId(figure)}"
-					data-figure={figureId(figure)}
-					aria-current={figureId(figure) === current ? 'location' : undefined}
-				>
-					{figure.title}
-				</a>
-			</li>
-		{/each}
-	</ol>
+	<div class="strip-wrap">
+		{#if canLeft}
+			<button
+				type="button"
+				class="nudge prev"
+				aria-label="Scroll figure list left"
+				onclick={() => nudge(-1)}
+			>
+				<Icon icon={ChevronLeft} />
+			</button>
+		{/if}
+		<ol
+			bind:this={strip}
+			class={{
+				'fade-left': canLeft && !canRight,
+				'fade-right': !canLeft && canRight,
+				'fade-both': canLeft && canRight
+			}}
+		>
+			{#each figures as figure (figureId(figure))}
+				<li>
+					<a
+						href="#{figureId(figure)}"
+						data-figure={figureId(figure)}
+						title={figure.short ? figure.title : undefined}
+						aria-current={figureId(figure) === current ? 'location' : undefined}
+					>
+						{figure.short ?? figure.title}
+					</a>
+				</li>
+			{/each}
+		</ol>
+		{#if canRight}
+			<button
+				type="button"
+				class="nudge next"
+				aria-label="Scroll figure list right"
+				onclick={() => nudge(1)}
+			>
+				<Icon icon={ChevronRight} />
+			</button>
+		{/if}
+	</div>
 	{#if tools}<div class="tools">{@render tools()}</div>{/if}
 </nav>
 
@@ -169,7 +239,7 @@
 		top: var(--masthead-h);
 		z-index: var(--z-contents);
 		display: flex;
-		align-items: baseline;
+		align-items: center;
 		gap: var(--sp-2) var(--sp-4);
 		margin: 0 calc(-1 * var(--gutter)) var(--sp-4);
 		padding: var(--sp-2) var(--gutter);
@@ -187,6 +257,15 @@
 		color: var(--ink);
 	}
 
+	.strip-wrap {
+		position: relative;
+		flex: 1 1 auto;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		gap: var(--sp-1);
+	}
+
 	.tools {
 		flex: none;
 		margin-inline-start: auto;
@@ -201,17 +280,58 @@
 	}
 
 	ol {
+		flex: 1 1 auto;
 		display: flex;
 		flex-wrap: nowrap;
 		gap: var(--sp-4);
 		min-width: 0;
 		margin: 0;
-		padding: 0 1.5rem 0 0;
+		padding: 0;
 		overflow-x: auto;
-		scrollbar-width: thin;
+		scrollbar-width: none;
 		list-style: none;
 		counter-reset: figure;
-		mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+	}
+
+	ol::-webkit-scrollbar {
+		display: none;
+	}
+
+	ol.fade-right {
+		mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+	}
+
+	ol.fade-left {
+		mask-image: linear-gradient(to left, #000 calc(100% - 2rem), transparent);
+	}
+
+	ol.fade-both {
+		mask-image: linear-gradient(
+			to right,
+			transparent,
+			#000 2rem,
+			#000 calc(100% - 2rem),
+			transparent
+		);
+	}
+
+	.nudge {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.75rem;
+		min-height: 1.75rem;
+		padding: 0;
+		background: var(--paper);
+		border: var(--hair) solid var(--rule-strong);
+		border-radius: 0;
+		color: var(--ink);
+		cursor: pointer;
+	}
+
+	.nudge:hover {
+		background: var(--paper-sunk);
 	}
 
 	li {
@@ -260,7 +380,8 @@
 	}
 
 	@media print {
-		.tools {
+		.tools,
+		.nudge {
 			display: none;
 		}
 
@@ -273,7 +394,6 @@
 		ol {
 			flex-wrap: wrap;
 			overflow-x: visible;
-			padding-right: 0;
 			mask-image: none;
 		}
 	}

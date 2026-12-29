@@ -33,9 +33,7 @@ test('the plate renders its three decade pairs and sits after the rate test', as
 
 	const links = page.getByRole('navigation', { name: 'Figures on this page' }).getByRole('link');
 	const titles = await links.allTextContents();
-	expect(titles.indexOf('Agenda or usage?')).toBe(
-		titles.indexOf('Testing for a change in the rate') + 1
-	);
+	expect(titles.indexOf('Agenda or usage?')).toBe(titles.indexOf('Rate change') + 1);
 });
 
 test('the split switch redraws the parts and is carried in the URL', async ({ page }) => {

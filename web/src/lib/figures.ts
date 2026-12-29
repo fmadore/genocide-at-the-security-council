@@ -12,6 +12,8 @@ export function slug(title: string): string {
 
 export interface FigureEntry {
 	title: string;
+	/** Optional concise label for the sticky contents strip; full `title` remains the tooltip and anchor source. */
+	short?: string;
 	/** Defaults to `slug(title)`; a figure that sets its own `id` passes it here too. */
 	id?: string;
 }

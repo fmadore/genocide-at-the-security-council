@@ -168,16 +168,16 @@
 
 	<Contents
 		figures={[
-			{ title: 'Which genocide each delegation means' },
-			{ title: 'When each delegation first said it' },
+			{ title: 'Which genocide each delegation means', short: 'Delegation × case' },
+			{ title: 'When each delegation first said it', short: 'First mentions' },
 			{ title: 'Cases over time' },
-			{ title: 'Who rejects the word' },
-			{ title: 'Who is named as the victim' },
-			{ title: 'Naming a people, or not' },
-			{ title: 'Which delegations name which people' },
+			{ title: 'Who rejects the word', short: 'Rejections' },
+			{ title: 'Who is named as the victim', short: 'Victims by decade' },
+			{ title: 'Naming a people, or not', short: 'Naming share' },
+			{ title: 'Which delegations name which people', short: 'Victims by actor' },
 			...(compared
 				? [
-						{ title: 'The contested passages' },
+						{ title: 'The contested passages', short: 'Contested' },
 						{ title: 'How the models compare', id: 'model-agreement' }
 					]
 				: [])
